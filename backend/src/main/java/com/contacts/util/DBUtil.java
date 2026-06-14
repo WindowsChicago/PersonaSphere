@@ -1,0 +1,915 @@
+package com.contacts.util;
+
+import com.contacts.model.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import javax.sql.DataSource;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 数据库访问工具类
+ * 封装所有数据库访问功能，提供统一的数据库操作接口
+ * 严格按照实习指导书要求实现19个数据库访问方法
+ */
+@Component
+public class DBUtil {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(DBUtil.class);
+
+    @Autowired
+    private DataSource dataSource;
+
+    /**
+     * 获取数据库连接
+     */
+    private Connection getConnection() throws SQLException {
+        return dataSource.getConnection();
+    }
+
+    /**
+     * 安全关闭数据库资源
+     */
+    private void closeResources(Connection conn, PreparedStatement ps, ResultSet rs) {
+        try {
+            if (rs != null) {
+                rs.close();
+            }
+        } catch (SQLException e) {
+            LOGGER.error("关闭ResultSet异常", e);
+        }
+        try {
+            if (ps != null) {
+                ps.close();
+            }
+        } catch (SQLException e) {
+            LOGGER.error("关闭PreparedStatement异常", e);
+        }
+        try {
+            if (conn != null) {
+                conn.close();
+            }
+        } catch (SQLException e) {
+            LOGGER.error("关闭Connection异常", e);
+        }
+    }
+
+    // =============================================
+    // 1. getUser - 获取用户登录账号密码
+    // =============================================
+    /**
+     * 获取用户登录账号密码
+     * @param userId 用户输入的账号
+     * @return 当前账号的密码，若不存在返回null
+     */
+    public String getUser(String userId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getUser: userId参数为空");
+            return null;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT user_password FROM user_info WHERE user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getString("user_password");
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getUser查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return null;
+    }
+
+    // =============================================
+    // 2. getUserPic - 获取登录用户头像图片信息
+    // =============================================
+    /**
+     * 获取登录用户头像图片信息
+     * @param userId 用户ID
+     * @return 用户图片名称，若不存在返回null
+     */
+    public String getUserPic(String userId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getUserPic: userId参数为空");
+            return null;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT pic_name FROM user_pic_info WHERE user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getString("pic_name");
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getUserPic查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return null;
+    }
+
+    // =============================================
+    // 3. getTotalContactPage - 获取联系人总页数
+    // =============================================
+    /**
+     * 获取当前登录账户中联系人的总页数，服务于分页功能
+     * @param userId 当前登录用户ID
+     * @param pageSize 每页联系人个数
+     * @param ctDelete 联系人状态（0-正常, 1-屏蔽）
+     * @return 总页数
+     */
+    public int getTotalContactPage(String userId, int pageSize, int ctDelete) {
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getTotalContactPage: userId参数为空");
+            return 0;
+        }
+        if (pageSize <= 0) {
+            pageSize = 6;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT COUNT(*) AS total FROM contact_info WHERE user_id = ? AND ct_delete = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setInt(2, ctDelete);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                int total = rs.getInt("total");
+                return (int) Math.ceil((double) total / pageSize);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getTotalContactPage查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return 0;
+    }
+
+    // =============================================
+    // 4. getContact - 获取当前用户所有联系人信息（分页）
+    // =============================================
+    /**
+     * 获取当前用户所有联系人信息（支持分页）
+     * @param userId 用户ID
+     * @param page 当前页数（从1开始）
+     * @param pageSize 每页联系人个数
+     * @param ctDelete 联系人状态
+     * @return 联系人列表，包含姓名、性别、电话
+     */
+    public List<Contact> getContact(String userId, int page, int pageSize, int ctDelete) {
+        List<Contact> contactList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getContact: userId参数为空");
+            return contactList;
+        }
+        if (page < 1) page = 1;
+        if (pageSize <= 0) pageSize = 6;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            int offset = (page - 1) * pageSize;
+            String sql = "SELECT ct_id, ct_name, ct_mf, ct_phone FROM contact_info " +
+                         "WHERE user_id = ? AND ct_delete = ? " +
+                         "ORDER BY ct_id " +
+                         "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setInt(2, ctDelete);
+            ps.setInt(3, offset);
+            ps.setInt(4, pageSize);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Contact contact = new Contact();
+                contact.setCtId(rs.getString("ct_id"));
+                contact.setCtName(rs.getString("ct_name"));
+                contact.setCtMf(rs.getString("ct_mf"));
+                contact.setCtPhone(rs.getString("ct_phone"));
+                contactList.add(contact);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getContact查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return contactList;
+    }
+
+    // =============================================
+    // 5. getOneContact - 获取当前联系人详细信息
+    // =============================================
+    /**
+     * 获取当前联系人详细信息
+     * @param ctId 联系人ID
+     * @param ctDelete 联系人状态
+     * @return 联系人详细信息，若不存在返回null
+     */
+    public Contact getOneContact(String ctId, int ctDelete) {
+        if (ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("getOneContact: ctId参数为空");
+            return null;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT ct_name, ct_mf, ct_em, ct_yb, ct_wx, ct_qq, ct_ad, ct_birth, ct_phone " +
+                         "FROM contact_info WHERE ct_id = ? AND ct_delete = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId.trim());
+            ps.setInt(2, ctDelete);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                Contact contact = new Contact();
+                contact.setCtId(ctId);
+                contact.setCtName(rs.getString("ct_name"));
+                contact.setCtMf(rs.getString("ct_mf"));
+                contact.setCtEm(rs.getString("ct_em"));
+                contact.setCtYb(rs.getString("ct_yb"));
+                contact.setCtWx(rs.getString("ct_wx"));
+                contact.setCtQq(rs.getString("ct_qq"));
+                contact.setCtAd(rs.getString("ct_ad"));
+                contact.setCtBirth(rs.getString("ct_birth"));
+                contact.setCtPhone(rs.getString("ct_phone"));
+                return contact;
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getOneContact查询异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return null;
+    }
+
+    // =============================================
+    // 6. getContactPic - 获取当前联系人头像图片信息
+    // =============================================
+    /**
+     * 获取当前联系人头像图片信息
+     * @param ctId 联系人ID
+     * @return 联系人图片名称，若不存在返回null
+     */
+    public String getContactPic(String ctId) {
+        if (ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("getContactPic: ctId参数为空");
+            return null;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT pic_name FROM contact_pic_info WHERE ct_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId.trim());
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getString("pic_name");
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getContactPic查询异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return null;
+    }
+
+    // =============================================
+    // 7. getMaxContactID - 获取数据库中当前最大的联系人ID
+    // =============================================
+    /**
+     * 获取数据库中当前最大的联系人ID，服务于插入新的联系人
+     * 新增联系人的ID值应为数据库中当前最大联系人ID加1
+     * @return 当前最大联系人ID的数字部分
+     */
+    public int getMaxContactID() {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT ISNULL(MAX(CAST(SUBSTRING(ct_id, 3, LEN(ct_id) - 2) AS INT)), 0) AS max_id FROM contact_info";
+            ps = conn.prepareStatement(sql);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt("max_id");
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getMaxContactID查询异常", e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return 0;
+    }
+
+    // =============================================
+    // 8. getMaxContactPicID - 获取数据库中当前最大的联系人图片ID
+    // =============================================
+    /**
+     * 获取数据库中当前最大的联系人图片ID，服务于增加新的联系人图片记录
+     * 工作原理与getMaxContactID类似
+     * @return 当前最大联系人图片ID的数字部分
+     */
+    public int getMaxContactPicID() {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT ISNULL(MAX(CAST(SUBSTRING(pic_id, 3, LEN(pic_id) - 2) AS INT)), 0) AS max_id FROM contact_pic_info";
+            ps = conn.prepareStatement(sql);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt("max_id");
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getMaxContactPicID查询异常", e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return 0;
+    }
+
+    // =============================================
+    // 9. updateContact - 更新联系人信息
+    // =============================================
+    /**
+     * 更新联系人信息
+     * @param ctId 联系人ID
+     * @param ctName 联系人姓名
+     * @param ctMf 性别
+     * @param ctEm 邮箱
+     * @param ctYb 邮编
+     * @param ctWx 微信
+     * @param ctQq QQ
+     * @param ctAd 地址
+     * @param ctBirth 生日
+     * @param ctPhone 电话
+     * @return 更新是否成功
+     */
+    public boolean updateContact(String ctId, String ctName, String ctMf, String ctEm,
+                                  String ctYb, String ctWx, String ctQq, String ctAd,
+                                  String ctBirth, String ctPhone) {
+        if (ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("updateContact: ctId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE contact_info SET ct_name = ?, ct_mf = ?, ct_em = ?, ct_yb = ?, " +
+                         "ct_wx = ?, ct_qq = ?, ct_ad = ?, ct_birth = ?, ct_phone = ? WHERE ct_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctName);
+            ps.setString(2, ctMf);
+            ps.setString(3, ctEm);
+            ps.setString(4, ctYb);
+            ps.setString(5, ctWx);
+            ps.setString(6, ctQq);
+            ps.setString(7, ctAd);
+            ps.setString(8, ctBirth);
+            ps.setString(9, ctPhone);
+            ps.setString(10, ctId.trim());
+            int rows = ps.executeUpdate();
+            LOGGER.info("updateContact: ctId={}, 影响行数={}", ctId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updateContact更新异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 10. updateContactPic - 更新联系人头像图片信息
+    // =============================================
+    /**
+     * 更新联系人头像图片信息
+     * @param ctId 联系人ID
+     * @param picId 图片ID
+     * @param picName 图片名称
+     * @return 更新是否成功
+     */
+    public boolean updateContactPic(String ctId, String picId, String picName) {
+        if (ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("updateContactPic: ctId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            // 先检查是否存在该联系人的图片记录
+            String checkSql = "SELECT COUNT(*) FROM contact_pic_info WHERE ct_id = ?";
+            ps = conn.prepareStatement(checkSql);
+            ps.setString(1, ctId.trim());
+            ResultSet rs = ps.executeQuery();
+            boolean exists = false;
+            if (rs.next()) {
+                exists = rs.getInt(1) > 0;
+            }
+            rs.close();
+            ps.close();
+
+            if (exists) {
+                // 更新现有记录
+                String updateSql = "UPDATE contact_pic_info SET pic_name = ? WHERE ct_id = ?";
+                ps = conn.prepareStatement(updateSql);
+                ps.setString(1, picName);
+                ps.setString(2, ctId.trim());
+            } else {
+                // 插入新记录
+                String insertSql = "INSERT INTO contact_pic_info (pic_id, ct_id, pic_name) VALUES (?, ?, ?)";
+                ps = conn.prepareStatement(insertSql);
+                ps.setString(1, picId);
+                ps.setString(2, ctId.trim());
+                ps.setString(3, picName);
+            }
+            int rows = ps.executeUpdate();
+            LOGGER.info("updateContactPic: ctId={}, picName={}, 影响行数={}", ctId, picName, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updateContactPic更新异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 11. addContact - 添加联系人
+    // =============================================
+    /**
+     * 添加联系人
+     * @param userId 用户ID
+     * @param ctId 联系人ID
+     * @param ctName 联系人姓名
+     * @param ctMf 性别
+     * @param ctEm 邮箱
+     * @param ctYb 邮编
+     * @param ctWx 微信
+     * @param ctQq QQ
+     * @param ctAd 地址
+     * @param ctBirth 生日
+     * @param ctPhone 电话
+     * @return 添加是否成功
+     */
+    public boolean addContact(String userId, String ctId, String ctName, String ctMf, String ctEm,
+                               String ctYb, String ctWx, String ctQq, String ctAd,
+                               String ctBirth, String ctPhone) {
+        if (userId == null || userId.trim().isEmpty() || ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("addContact: userId或ctId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, ct_em, ct_mf, ct_birth, ct_phone, ct_delete) " +
+                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId.trim());
+            ps.setString(2, userId.trim());
+            ps.setString(3, ctName);
+            ps.setString(4, ctAd);
+            ps.setString(5, ctYb);
+            ps.setString(6, ctQq);
+            ps.setString(7, ctWx);
+            ps.setString(8, ctEm);
+            ps.setString(9, ctMf);
+            ps.setString(10, ctBirth);
+            ps.setString(11, ctPhone);
+            int rows = ps.executeUpdate();
+            LOGGER.info("addContact: ctId={}, ctName={}, 影响行数={}", ctId, ctName, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("addContact插入异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 12. addContactPic - 添加联系人头像图片
+    // =============================================
+    /**
+     * 添加联系人头像图片
+     * @param ctId 联系人ID
+     * @param picId 图片ID
+     * @param picName 图片名称
+     * @return 添加是否成功
+     */
+    public boolean addContactPic(String ctId, String picId, String picName) {
+        if (ctId == null || ctId.trim().isEmpty() || picId == null || picId.trim().isEmpty()) {
+            LOGGER.warn("addContactPic: ctId或picId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "INSERT INTO contact_pic_info (pic_id, ct_id, pic_name) VALUES (?, ?, ?)";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, picId.trim());
+            ps.setString(2, ctId.trim());
+            ps.setString(3, picName);
+            int rows = ps.executeUpdate();
+            LOGGER.info("addContactPic: picId={}, ctId={}, 影响行数={}", picId, ctId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("addContactPic插入异常, picId: {}", picId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 13. deleteContact - 联系人放入黑名单（屏蔽）
+    // =============================================
+    /**
+     * 联系人放入黑名单（将ct_delete设为1）
+     * @param ctId 联系人ID
+     * @return 操作是否成功
+     */
+    public boolean deleteContact(String ctId) {
+        if (ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("deleteContact: ctId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE contact_info SET ct_delete = 1 WHERE ct_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId.trim());
+            int rows = ps.executeUpdate();
+            LOGGER.info("deleteContact: ctId={}, 影响行数={}", ctId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("deleteContact更新异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 14. cancelDeleteContact - 恢复黑名单联系人
+    // =============================================
+    /**
+     * 恢复黑名单联系人（将ct_delete设为0）
+     * @param ctId 联系人ID
+     * @return 操作是否成功
+     */
+    public boolean cancelDeleteContact(String ctId) {
+        if (ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("cancelDeleteContact: ctId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE contact_info SET ct_delete = 0 WHERE ct_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId.trim());
+            int rows = ps.executeUpdate();
+            LOGGER.info("cancelDeleteContact: ctId={}, 影响行数={}", ctId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("cancelDeleteContact更新异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 15. getMatterUser - 获取当前用户所有事项
+    // =============================================
+    /**
+     * 获取当前用户所有事项
+     * @param userId 用户ID
+     * @param matterDelete 事项状态（0-待完成, 1-取消, 2-已完成）
+     * @return 事项列表，包含事项联系人、事项时间、事项内容
+     */
+    public List<Matter> getMatterUser(String userId, int matterDelete) {
+        List<Matter> matterList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getMatterUser: userId参数为空");
+            return matterList;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name " +
+                         "FROM matter_info m " +
+                         "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                         "WHERE c.user_id = ? AND m.matter_delete = ? " +
+                         "ORDER BY m.matter_time";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setInt(2, matterDelete);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Matter matter = new Matter();
+                matter.setMatterId(rs.getString("matter_id"));
+                matter.setCtId(rs.getString("ct_id"));
+                matter.setMatterTime(rs.getString("matter_time"));
+                matter.setMatter(rs.getString("matter"));
+                matter.setMatterDelete(rs.getInt("matter_delete"));
+                matter.setCtName(rs.getString("ct_name"));
+                matterList.add(matter);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getMatterUser查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return matterList;
+    }
+
+    // =============================================
+    // 16. getMatterContact - 获取当前联系人所有事项
+    // =============================================
+    /**
+     * 获取当前联系人所有事项
+     * @param ctId 联系人ID
+     * @param matterDelete 事项状态（0-待完成, 1-取消, 2-已完成）
+     * @return 事项列表，包含事项联系人、事项时间、事项内容
+     */
+    public List<Matter> getMatterContact(String ctId, int matterDelete) {
+        List<Matter> matterList = new ArrayList<>();
+        if (ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("getMatterContact: ctId参数为空");
+            return matterList;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name " +
+                         "FROM matter_info m " +
+                         "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                         "WHERE m.ct_id = ? AND m.matter_delete = ? " +
+                         "ORDER BY m.matter_time";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId.trim());
+            ps.setInt(2, matterDelete);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Matter matter = new Matter();
+                matter.setMatterId(rs.getString("matter_id"));
+                matter.setCtId(rs.getString("ct_id"));
+                matter.setMatterTime(rs.getString("matter_time"));
+                matter.setMatter(rs.getString("matter"));
+                matter.setMatterDelete(rs.getInt("matter_delete"));
+                matter.setCtName(rs.getString("ct_name"));
+                matterList.add(matter);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getMatterContact查询异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return matterList;
+    }
+
+    // =============================================
+    // 17. deleteMatter - 删除当前事项
+    // =============================================
+    /**
+     * 删除当前事项（将matter_delete设为1，即取消状态）
+     * @param matterId 事项ID
+     * @return 操作是否成功
+     */
+    public boolean deleteMatter(String matterId) {
+        if (matterId == null || matterId.trim().isEmpty()) {
+            LOGGER.warn("deleteMatter: matterId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE matter_info SET matter_delete = 1 WHERE matter_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, matterId.trim());
+            int rows = ps.executeUpdate();
+            LOGGER.info("deleteMatter: matterId={}, 影响行数={}", matterId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("deleteMatter更新异常, matterId: {}", matterId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 18. addMatter - 添加事项
+    // =============================================
+    /**
+     * 添加事项
+     * @param matterId 事项ID
+     * @param matterTime 事项时间
+     * @param matter 事项内容
+     * @param ctId 联系人ID
+     * @return 添加是否成功
+     */
+    public boolean addMatter(String matterId, String matterTime, String matter, String ctId) {
+        if (matterId == null || matterId.trim().isEmpty() || ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("addMatter: matterId或ctId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "INSERT INTO matter_info (matter_id, ct_id, matter_time, matter, matter_delete) VALUES (?, ?, ?, ?, 0)";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, matterId.trim());
+            ps.setString(2, ctId.trim());
+            ps.setString(3, matterTime);
+            ps.setString(4, matter);
+            int rows = ps.executeUpdate();
+            LOGGER.info("addMatter: matterId={}, ctId={}, 影响行数={}", matterId, ctId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("addMatter插入异常, matterId: {}", matterId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 19. getMaxMatterID - 获取数据库中当前最大的事项ID
+    // =============================================
+    /**
+     * 获取数据库中当前最大的事项ID，服务于新增新的事项
+     * @return 当前最大事项ID的数字部分
+     */
+    public int getMaxMatterID() {
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT ISNULL(MAX(CAST(SUBSTRING(matter_id, 2, LEN(matter_id) - 1) AS INT)), 0) AS max_id FROM matter_info";
+            ps = conn.prepareStatement(sql);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt("max_id");
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getMaxMatterID查询异常", e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return 0;
+    }
+
+    // =============================================
+    // 扩展方法：搜索联系人
+    // =============================================
+    /**
+     * 搜索联系人（按姓名或电话）
+     * @param userId 用户ID
+     * @param keyword 搜索关键词
+     * @param ctDelete 联系人状态
+     * @return 匹配的联系人列表
+     */
+    public List<Contact> searchContact(String userId, String keyword, int ctDelete) {
+        List<Contact> contactList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) {
+            return contactList;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT ct_id, ct_name, ct_mf, ct_phone FROM contact_info " +
+                         "WHERE user_id = ? AND ct_delete = ? AND (ct_name LIKE ? OR ct_phone LIKE ?) " +
+                         "ORDER BY ct_id";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setInt(2, ctDelete);
+            ps.setString(3, "%" + keyword + "%");
+            ps.setString(4, "%" + keyword + "%");
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Contact contact = new Contact();
+                contact.setCtId(rs.getString("ct_id"));
+                contact.setCtName(rs.getString("ct_name"));
+                contact.setCtMf(rs.getString("ct_mf"));
+                contact.setCtPhone(rs.getString("ct_phone"));
+                contactList.add(contact);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("searchContact查询异常", e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return contactList;
+    }
+
+    // =============================================
+    // 扩展方法：获取联系人总数（用于搜索后分页）
+    // =============================================
+    /**
+     * 获取搜索后联系人的总页数
+     */
+    public int getSearchTotalPage(String userId, String keyword, int pageSize, int ctDelete) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return 0;
+        }
+        if (pageSize <= 0) pageSize = 6;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT COUNT(*) AS total FROM contact_info " +
+                         "WHERE user_id = ? AND ct_delete = ? AND (ct_name LIKE ? OR ct_phone LIKE ?)";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setInt(2, ctDelete);
+            ps.setString(3, "%" + keyword + "%");
+            ps.setString(4, "%" + keyword + "%");
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                int total = rs.getInt("total");
+                return (int) Math.ceil((double) total / pageSize);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getSearchTotalPage查询异常", e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return 0;
+    }
+
+    // =============================================
+    // 扩展方法：更新事项状态
+    // =============================================
+    /**
+     * 更新事项状态
+     * @param matterId 事项ID
+     * @param status 状态值（0-待完成, 1-取消, 2-已完成）
+     * @return 操作是否成功
+     */
+    public boolean updateMatterStatus(String matterId, int status) {
+        if (matterId == null || matterId.trim().isEmpty()) {
+            LOGGER.warn("updateMatterStatus: matterId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE matter_info SET matter_delete = ? WHERE matter_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setInt(1, status);
+            ps.setString(2, matterId.trim());
+            int rows = ps.executeUpdate();
+            LOGGER.info("updateMatterStatus: matterId={}, status={}, 影响行数={}", matterId, status, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updateMatterStatus更新异常, matterId: {}", matterId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+}

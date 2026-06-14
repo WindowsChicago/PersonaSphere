@@ -1,0 +1,98 @@
+import axios from 'axios'
+
+const apiClient = axios.create({
+  baseURL: '/api',
+  timeout: 10000,
+  headers: {
+    'Content-Type': 'application/json'
+  }
+})
+
+// 响应拦截器
+apiClient.interceptors.response.use(
+  response => response.data,
+  error => {
+    console.error('API请求错误:', error)
+    return Promise.reject(error)
+  }
+)
+
+export default {
+  // 用户相关
+  login(userId, password) {
+    return apiClient.post('/user/login', { userId, password })
+  },
+
+  // 联系人相关
+  getContactList(userId, page = 1, pageSize = 6, ctDelete = 0) {
+    return apiClient.get('/contact/list', { params: { userId, page, pageSize, ctDelete } })
+  },
+
+  searchContact(userId, keyword, page = 1, pageSize = 6, ctDelete = 0) {
+    return apiClient.get('/contact/search', { params: { userId, keyword, page, pageSize, ctDelete } })
+  },
+
+  getContactDetail(ctId, ctDelete = 0) {
+    return apiClient.get('/contact/detail', { params: { ctId, ctDelete } })
+  },
+
+  addContact(contact) {
+    return apiClient.post('/contact/add', contact)
+  },
+
+  updateContact(contact) {
+    return apiClient.put('/contact/update', contact)
+  },
+
+  blockContact(ctId) {
+    return apiClient.put('/contact/block', { ctId })
+  },
+
+  restoreContact(ctId) {
+    return apiClient.put('/contact/restore', { ctId })
+  },
+
+  getMaxContactId() {
+    return apiClient.get('/contact/maxId')
+  },
+
+  // 事项相关
+  getMattersByUser(userId, matterDelete = 0) {
+    return apiClient.get('/matter/user', { params: { userId, matterDelete } })
+  },
+
+  getMattersByContact(ctId, matterDelete = 0) {
+    return apiClient.get('/matter/contact', { params: { ctId, matterDelete } })
+  },
+
+  addMatter(ctId, matterTime, matter) {
+    return apiClient.post('/matter/add', { ctId, matterTime, matter })
+  },
+
+  cancelMatter(matterId) {
+    return apiClient.put('/matter/cancel', { matterId })
+  },
+
+  completeMatter(matterId) {
+    return apiClient.put('/matter/complete', { matterId })
+  },
+
+  // 文件上传
+  uploadContactPic(file, ctId) {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('ctId', ctId)
+    return axios.post('/api/file/uploadContactPic', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+
+  uploadUserPic(file, userId) {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('userId', userId)
+    return axios.post('/api/file/uploadUserPic', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  }
+}
