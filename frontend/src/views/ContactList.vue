@@ -2,12 +2,12 @@
   <div class="page-container">
       <!-- 天气信息 -->
       <div class="weather-card">
-        <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">⏳ 获取天气中...</div>
+        <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">获取天气中...</div>
         <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">{{ weatherError }}</div>
         <template v-else>
           <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px;">
-            <span style="font-size:13px;font-weight:600;opacity:0.9;">📍 {{ weatherCityName || '当前位置' }}</span>
-            <button @click="refreshWeather" :disabled="weatherLoading" style="background:none;border:none;cursor:pointer;font-size:13px;opacity:0.6;padding:2px 4px;" title="重新定位">🔄</button>
+            <span style="font-size:13px;font-weight:600;opacity:0.9;">{{ weatherCityName || '当前位置' }}</span>
+            <button @click="refreshWeather" :disabled="weatherLoading" style="background:none;border:none;cursor:pointer;opacity:0.6;padding:2px 4px;" title="重新定位"><span v-html="$icons.refresh" style="vertical-align:middle;"></span></button>
           </div>
           <div v-for="(day, idx) in weatherDays" :key="idx" class="weather-day">
             <div style="font-size:13px;">{{ day.label }}</div>
@@ -40,18 +40,18 @@
             <option value="男">男</option>
             <option value="女">女</option>
           </select>
-          <button class="btn btn-primary btn-sm" @click="toggleSort">🔄 排序</button>
-          <button class="btn btn-primary btn-sm" @click="handleSearch">🔍 搜索</button>
-          <button class="btn btn-secondary btn-sm" @click="handleReset">🔄 重置</button>
+          <button class="btn btn-primary btn-sm" @click="toggleSort"><span v-html="$icons.sort"></span> 排序</button>
+          <button class="btn btn-primary btn-sm" @click="handleSearch"><span v-html="$icons.search"></span> 搜索</button>
+          <button class="btn btn-secondary btn-sm" @click="handleReset"><span v-html="$icons.refresh"></span> 重置</button>
           <div style="flex:1;"></div>
-          <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')">➕ 添加联系人</button>
-          <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')">📋 事项提醒</button>
+          <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')"><span v-html="$icons.add"></span> 添加联系人</button>
+          <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')"><span v-html="$icons.list"></span> 事项提醒</button>
         </div>
 
         <!-- 批量操作栏 -->
         <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
           <span>已选 <b>{{ selectedCount }}</b> 个</span>
-          <button class="btn btn-danger btn-sm" @click="batchBlock">🚫 批量屏蔽</button>
+          <button class="btn btn-danger btn-sm" @click="batchBlock"><span v-html="$icons.block"></span> 批量屏蔽</button>
           <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
         </div>
 
@@ -88,10 +88,10 @@
                 <td><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
                 <td>
                   <div class="btn-group">
-                    <button class="btn btn-sm" :style="{background:ct.ctFavorite?'#fbbc04':'transparent',border:'1px solid #fbbc04',color:ct.ctFavorite?'#333':'#fbbc04'}" @click="toggleFavorite(ct)" :title="ct.ctFavorite?'取消收藏':'收藏'">{{ ct.ctFavorite ? '⭐' : '☆' }}</button>
-                    <button class="btn btn-primary btn-sm" @click="viewDetail(ct.ctId)">📄 详情</button>
-                    <button class="btn btn-warning btn-sm" @click="goMatter(ct.ctId)">📋 事项</button>
-                    <button class="btn btn-danger btn-sm" @click="blockContact(ct.ctId)">🚫 屏蔽</button>
+                    <button class="btn btn-sm" :style="{background:ct.ctFavorite?'#fbbc04':'transparent',border:'1px solid #fbbc04',color:ct.ctFavorite?'#fff':'#fbbc04'}" @click="toggleFavorite(ct)" :title="ct.ctFavorite?'取消收藏':'收藏'"><span v-html="ct.ctFavorite ? $icons.starFilled : $icons.star"></span></button>
+                    <button class="btn btn-primary btn-sm" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span> 详情</button>
+                    <button class="btn btn-warning btn-sm" @click="goMatter(ct.ctId)"><span v-html="$icons.list"></span> 事项</button>
+                    <button class="btn btn-danger btn-sm" @click="blockContact(ct.ctId)"><span v-html="$icons.block"></span> 屏蔽</button>
                   </div>
                 </td>
               </tr>
@@ -200,7 +200,7 @@ export default {
           const d = res.data
           this.statsCards = [
             { label: '联系人', value: d.activeContacts || 0 },
-            { label: '⭐ 收藏', value: d.favoriteContacts || 0 },
+            { label: '收藏', value: d.favoriteContacts || 0 },
             { label: '待办事项', value: d.pendingMatters || 0 },
             { label: '今日待办', value: d.todayMatters || 0 },
             { label: '已完成', value: d.completedMatters || 0 },
@@ -228,7 +228,7 @@ export default {
           if (p !== 'granted') return
         }
         const first = urgent[0]
-        new Notification('⏰ 事项提醒', {
+        new Notification('事项提醒', {
           body: `${first.ctName}: ${first.matter}`,
           icon: '/favicon.ico',
           tag: 'matter-reminder'

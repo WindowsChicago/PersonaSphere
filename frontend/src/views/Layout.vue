@@ -14,7 +14,14 @@
         <router-link v-for="item in menuItems" :key="item.path" :to="item.path"
           class="metro-nav-item" :class="{ active: isActive(item.path) }" :title="item.title"
           @click="item.path === '/ContactList' && isActive('/ContactList') ? refreshContactList() : null">
-          <span class="nav-icon">{{ item.icon }}</span>
+          <span class="nav-icon">
+            <svg v-if="item.icon==='contacts'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
+            <svg v-else-if="item.icon==='add'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/><line x1="19" y1="2" x2="19" y2="8" /><line x1="16" y1="5" x2="22" y2="5" /></svg>
+            <svg v-else-if="item.icon==='block'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/></svg>
+            <svg v-else-if="item.icon==='bell'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+            <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
+          </span>
           <span v-show="!isCollapse" class="nav-label">{{ item.title }}</span>
           <span v-if="isActive(item.path)" class="nav-indicator"></span>
         </router-link>
@@ -45,7 +52,7 @@
         </div>
         <div class="header-right">
           <span class="header-user">{{ userId }}</span>
-          <button class="logout-btn" @click="handleLogout">退出</button>
+          <button class="logout-btn" @click="handleLogout"><span v-html="$icons.logout" style="vertical-align:middle;margin-right:4px;"></span>退出</button>
         </div>
       </header>
       <main class="metro-content">
@@ -70,12 +77,12 @@ export default {
       userPic: '',
       isCollapse: false,
       menuItems: [
-        { path: '/ContactList', title: '联系人列表', icon: '📇' },
-        { path: '/AddNewCt', title: '添加联系人', icon: '➕' },
-        { path: '/BlackCtList', title: '黑名单', icon: '🚫' },
-        { path: '/Matter', title: '事项提醒', icon: '📋' },
-        { path: '/AddMatter', title: '添加事项', icon: '📝' },
-        { path: '/Profile', title: '账户设置', icon: '⚙️' }
+        { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
+        { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
+        { path: '/BlackCtList', title: '黑名单', icon: 'block' },
+        { path: '/Matter', title: '事项提醒', icon: 'bell' },
+        { path: '/AddMatter', title: '添加事项', icon: 'edit' },
+        { path: '/Profile', title: '账户设置', icon: 'settings' }
       ]
     }
   },
@@ -152,7 +159,7 @@ export default {
 }
 .metro-nav-item:hover { color: #fff; background: rgba(255,255,255,0.05); }
 .metro-nav-item.active { color: #fff; background: rgba(26,115,232,0.2); }
-.nav-icon { flex-shrink: 0; font-size: 18px; width: 24px; text-align: center; }
+.nav-icon { flex-shrink: 0; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
 .nav-label { white-space: nowrap; }
 .nav-indicator {
   position: absolute; left: 0; top: 8px; bottom: 8px;

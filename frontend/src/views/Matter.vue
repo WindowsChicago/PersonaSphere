@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-      <h2 class="page-title">📋 联系人事项提醒</h2>
+      <h2 class="page-title"><span v-html="$icons.list" style="vertical-align:middle;margin-right:6px;"></span>联系人事项提醒</h2>
 
       <div class="card">
         <!-- 操作栏 -->
@@ -18,17 +18,17 @@
             <option :value="-1">全部状态</option>
           </select>
           <button class="btn btn-primary btn-sm" @click="toggleSortOrder">
-            🕐 {{ sortAsc ? '升序 ↑' : '降序 ↓' }}
+            <span v-html="$icons.sort"></span> {{ sortAsc ? '升序 ↑' : '降序 ↓' }}
           </button>
           <div style="flex:1;"></div>
-          <button class="btn btn-success btn-sm" @click="$router.push('/AddMatter')">➕ 添加事项</button>
+          <button class="btn btn-success btn-sm" @click="$router.push('/AddMatter')"><span v-html="$icons.add"></span> 添加事项</button>
         </div>
 
         <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
           <span>已选 <b>{{ selectedCount }}</b> 个</span>
-          <button v-if="hasSelectedPending" class="btn btn-success btn-sm" @click="batchComplete">✅ 批量完成</button>
-          <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel">❌ 批量取消</button>
-          <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete">🗑️ 批量删除</button>
+          <button v-if="hasSelectedPending" class="btn btn-success btn-sm" @click="batchComplete"><span v-html="$icons.complete"></span> 批量完成</button>
+          <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel"><span v-html="$icons.cancel"></span> 批量取消</button>
+          <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
           <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
         </div>
 
@@ -69,17 +69,17 @@
                       v-if="item.matterDelete === 0"
                       class="btn btn-success btn-sm"
                       @click="completeMatter(item.matterId)"
-                    >✅ 完成</button>
+                    ><span v-html="$icons.complete"></span> 完成</button>
                     <button
                       v-if="item.matterDelete === 0"
                       class="btn btn-danger btn-sm"
                       @click="cancelMatter(item.matterId)"
-                    >❌ 取消</button>
+                    ><span v-html="$icons.cancel"></span> 取消</button>
                     <button
                       v-if="item.matterDelete !== 0"
                       class="btn btn-danger btn-sm"
                       @click="hardDeleteMatter(item.matterId)"
-                    >🗑️ 删除</button>
+                    ><span v-html="$icons.trash"></span> 删除</button>
                   </div>
                 </td>
               </tr>

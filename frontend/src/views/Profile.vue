@@ -1,66 +1,55 @@
 <template>
-  <div class="page-container" style="max-width:500px;">
-      <h2 class="page-title">👤 账户设置</h2>
-
+  <div class="page-container uwp-profile">
+      <h2 class="page-title"><span v-html="$icons.detail" style="vertical-align:middle;margin-right:6px;"></span>账户设置</h2>
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
       <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
 
-      <!-- 头像 -->
-      <div class="card" style="text-align:center;">
-        <div class="upload-area" style="margin-bottom:8px;">
-          <img :src="avatarPreview || avatarUrl" class="avatar" alt="头像" @click="$refs.fileInput.click()" @error="e => e.target.src = defaultAvatar" />
-          <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleAvatarChange" />
-          <div class="btn-group" style="margin-top:8px;">
-            <button v-if="avatarFile" class="btn btn-primary btn-sm" @click="saveAvatar" :disabled="savingAvatar">
-              {{ savingAvatar ? '保存中...' : '💾 保存' }}
-            </button>
-            <button v-if="userPic" class="btn btn-outline btn-sm" @click="resetAvatar" :disabled="resetting">
-              {{ resetting ? '...' : '🔄 重置' }}
-            </button>
+      <div class="uwp-columns">
+        <!-- 左栏：头像 + 基本信息 + 注销 -->
+        <div class="uwp-left">
+          <div class="card" style="text-align:center;">
+            <div class="upload-area">
+              <img :src="avatarPreview || avatarUrl" class="avatar" alt="头像" @click="$refs.fileInput.click()" @error="e => e.target.src = defaultAvatar" />
+              <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleAvatarChange" />
+              <div class="btn-group" style="margin-top:8px;justify-content:center;">
+                <button v-if="avatarFile" class="btn btn-primary btn-sm" @click="saveAvatar" :disabled="savingAvatar">{{ savingAvatar ? '...' : '' }}<span v-html="$icons.save"></span> 保存</button>
+                <button v-if="userPic" class="btn btn-outline btn-sm" @click="resetAvatar" :disabled="resetting"><span v-html="$icons.refresh"></span> 重置</button>
+              </div>
+            </div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:10px;font-size:15px;font-weight:500;">基本信息</h3>
+            <div class="form-group" style="margin-bottom:0;"><label class="form-label">用户ID</label><input class="form-input" :value="userId" disabled style="background:#eee;" /></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:10px;font-size:15px;font-weight:500;color:#ea4335;"><span v-html="$icons.alert" style="vertical-align:middle;margin-right:4px;"></span>注销账户</h3>
+            <p style="font-size:12px;color:#999;margin-bottom:8px;">注销后永久删除所有数据，不可恢复。</p>
+            <div class="form-group"><input v-model="deletePwd" class="form-input" type="password" placeholder="输入密码确认" maxlength="20" /></div>
+            <button class="btn btn-danger btn-sm" @click="handleDeleteAccount" :disabled="deleting"><span v-html="$icons.trash"></span> {{ deleting ? '注销中...' : '永久注销' }}</button>
           </div>
         </div>
-      </div>
 
-      <!-- 基本信息 -->
-      <div class="card">
-        <h3 style="margin-bottom:16px;font-size:16px;">基本信息</h3>
-        <div class="form-group">
-          <label class="form-label">用户ID</label>
-          <input class="form-input" :value="userId" disabled style="background:#eee;" />
+        <!-- 右栏：修改密码 + 数据备份 -->
+        <div class="uwp-right">
+          <div class="card">
+            <h3 style="margin-bottom:12px;font-size:15px;font-weight:500;"><span v-html="$icons.lock" style="vertical-align:middle;margin-right:4px;"></span>修改密码</h3>
+            <div class="form-group"><label class="form-label">旧密码</label><input v-model="oldPassword" class="form-input" type="password" placeholder="请输入旧密码" maxlength="20" /></div>
+            <div class="grid-2" style="gap:10px;">
+              <div class="form-group"><label class="form-label">新密码</label><input v-model="newPassword" class="form-input" type="password" placeholder="新密码" maxlength="20" /></div>
+              <div class="form-group"><label class="form-label">确认密码</label><input v-model="confirmPassword" class="form-input" type="password" placeholder="确认新密码" maxlength="20" /></div>
+            </div>
+            <button class="btn btn-primary" @click="handleChangePassword" :disabled="changingPwd"><span v-html="$icons.lock"></span> {{ changingPwd ? '修改中...' : '修改密码' }}</button>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:12px;font-size:15px;font-weight:500;">数据备份与恢复</h3>
+            <div class="btn-group">
+              <button class="btn btn-primary btn-sm" @click="handleExport"><span v-html="$icons.download"></span> 导出备份</button>
+              <button class="btn btn-outline btn-sm" @click="$refs.importFile.click()"><span v-html="$icons.upload"></span> 从备份恢复</button>
+              <input ref="importFile" type="file" accept=".json" style="display:none;" @change="handleImport" />
+            </div>
+            <p v-if="backupMsg" :class="backupOk ? 'alert alert-success' : 'alert alert-error'" style="margin-top:10px;margin-bottom:0;padding:8px 12px;font-size:12px;">{{ backupMsg }}</p>
+          </div>
         </div>
-      </div>
-
-      <!-- 注销账户 -->
-      <div class="card">
-        <h3 style="margin-bottom:16px;font-size:16px;color:#ea4335;">⚠️ 注销账户</h3>
-        <p style="font-size:13px;color:#999;margin-bottom:12px;">注销后将永久删除账户及所有联系人、事项数据，不可恢复。</p>
-        <div class="form-group">
-          <label class="form-label">输入密码确认</label>
-          <input v-model="deletePwd" class="form-input" type="password" placeholder="请输入当前密码" maxlength="20" />
-        </div>
-        <button class="btn btn-danger" @click="handleDeleteAccount" :disabled="deleting">
-          {{ deleting ? '注销中...' : '🗑️ 永久注销账户' }}
-        </button>
-      </div>
-
-      <!-- 修改密码 -->
-      <div class="card">
-        <h3 style="margin-bottom:16px;font-size:16px;">🔒 修改密码</h3>
-        <div class="form-group">
-          <label class="form-label">旧密码</label>
-          <input v-model="oldPassword" class="form-input" type="password" placeholder="请输入旧密码" maxlength="20" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">新密码</label>
-          <input v-model="newPassword" class="form-input" type="password" placeholder="请输入新密码" maxlength="20" />
-        </div>
-        <div class="form-group">
-          <label class="form-label">确认新密码</label>
-          <input v-model="confirmPassword" class="form-input" type="password" placeholder="请再次输入新密码" maxlength="20" />
-        </div>
-        <button class="btn btn-primary" @click="handleChangePassword" :disabled="changingPwd">
-          {{ changingPwd ? '修改中...' : '🔒 修改密码' }}
-        </button>
       </div>
   </div>
 </template>

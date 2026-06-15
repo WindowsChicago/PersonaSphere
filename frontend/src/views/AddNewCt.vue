@@ -1,85 +1,36 @@
 <template>
-  <div class="page-container" style="max-width:600px;">
-      <h2 class="page-title">➕ 添加联系人</h2>
+  <div class="page-container">
+    <h2 class="page-title"><span v-html="$icons.add" style="vertical-align:middle;margin-right:6px;"></span>添加联系人</h2>
+    <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
+    <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
 
-      <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
-      <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
+    <div class="card uwp-add-card">
+      <!-- 头像（桌面左侧，手机顶部居中） -->
+      <div class="uwp-add-avatar">
+        <img :src="avatarPreview || defaultAvatar" @error="e => e.target.src = defaultAvatar" class="avatar" alt="头像" @click="$refs.fileInput.click()" />
+        <span style="font-size:12px;color:#999;margin-top:4px;">点击头像上传</span>
+        <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleFileChange" />
+      </div>
 
-      <div class="card">
-        <!-- 头像上传 -->
-        <div class="upload-area" style="margin-bottom:20px;">
-          <img
-            :src="avatarPreview || defaultAvatar" @error="e => e.target.src = defaultAvatar"
-            class="avatar"
-            alt="头像"
-            @click="$refs.fileInput.click()"
-          />
-          <span style="font-size:12px;color:#999;">点击头像上传</span>
-          <input
-            ref="fileInput"
-            type="file"
-            accept="image/*"
-            style="display:none;"
-            @change="handleFileChange"
-          />
+      <!-- 表单（桌面双列，手机单列） -->
+      <div class="uwp-add-form">
+        <div class="grid-2">
+          <div class="form-group"><label class="form-label">姓名 *</label><input v-model="form.ctName" class="form-input" placeholder="姓名" maxlength="10" /></div>
+          <div class="form-group"><label class="form-label">性别 *</label><select v-model="form.ctMf" class="form-select"><option value="">请选择</option><option value="男">男</option><option value="女">女</option></select></div>
+          <div class="form-group"><label class="form-label">电话 *</label><input v-model="form.ctPhone" class="form-input" placeholder="11位手机号" maxlength="11" /></div>
+          <div class="form-group"><label class="form-label">邮箱</label><input v-model="form.ctEm" class="form-input" placeholder="邮箱地址" maxlength="20" /></div>
+          <div class="form-group"><label class="form-label">QQ</label><input v-model="form.ctQq" class="form-input" placeholder="QQ号" maxlength="11" /></div>
+          <div class="form-group"><label class="form-label">微信</label><input v-model="form.ctWx" class="form-input" placeholder="微信号" maxlength="11" /></div>
+          <div class="form-group"><label class="form-label">邮编</label><input v-model="form.ctYb" class="form-input" placeholder="6位邮编" maxlength="6" type="text" /></div>
+          <div class="form-group"><label class="form-label">出生日期</label><input v-model="form.ctBirth" class="form-input" type="date" /></div>
         </div>
-
-        <div class="form-group">
-          <label class="form-label">姓名 *</label>
-          <input v-model="form.ctName" class="form-input" placeholder="请输入联系人姓名" maxlength="10" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">性别 *</label>
-          <select v-model="form.ctMf" class="form-select">
-            <option value="">请选择性别</option>
-            <option value="男">男</option>
-            <option value="女">女</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">电话 *</label>
-          <input v-model="form.ctPhone" class="form-input" placeholder="请输入11位手机号" maxlength="11" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">邮箱</label>
-          <input v-model="form.ctEm" class="form-input" placeholder="请输入邮箱地址" maxlength="20" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">QQ</label>
-          <input v-model="form.ctQq" class="form-input" placeholder="请输入QQ号码" maxlength="11" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">微信</label>
-          <input v-model="form.ctWx" class="form-input" placeholder="请输入微信号" maxlength="11" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">邮编</label>
-          <input v-model="form.ctYb" class="form-input" placeholder="请输入6位邮编" maxlength="6" type="text" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">出生日期</label>
-          <input v-model="form.ctBirth" class="form-input" placeholder="如: 1990-01-15" maxlength="10" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">地址</label>
-          <textarea v-model="form.ctAd" class="form-textarea" placeholder="请输入地址" maxlength="100"></textarea>
-        </div>
-
-        <div class="btn-group" style="margin-top:20px;">
-          <button class="btn btn-primary" @click="handleAdd" :disabled="loading">
-            {{ loading ? '添加中...' : '✅ 添加' }}
-          </button>
-          <button class="btn btn-secondary" @click="$router.push('/ContactList')">↩ 返回</button>
+        <div class="form-group"><label class="form-label">地址</label><textarea v-model="form.ctAd" class="form-textarea" placeholder="请输入地址" maxlength="100"></textarea></div>
+        <div class="btn-group" style="margin-top:8px;">
+          <button class="btn btn-primary" @click="handleAdd" :disabled="loading">{{ loading ? '添加中...' : '' }}<span v-html="$icons.save"></span> {{ loading ? '添加中...' : '添加' }}</button>
+          <button class="btn btn-secondary" @click="$router.push('/ContactList')"><span v-html="$icons.back"></span> 返回</button>
         </div>
       </div>
+    </div>
   </div>
 </template>
 

@@ -1,6 +1,6 @@
 <template>
   <div class="page-container" style="max-width:600px;">
-      <h2 class="page-title">📋 联系人详情</h2>
+      <h2 class="page-title"><span v-html="$icons.detail" style="vertical-align:middle;margin-right:6px;"></span>联系人详情</h2>
 
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
       <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
@@ -15,7 +15,7 @@
             @click="$refs.fileInput.click()"
           />
           <span style="font-size:12px;color:#999;">点击更换头像</span>
-          <button v-if="picName" class="btn btn-outline btn-sm" style="margin-top:6px;" @click="resetContactAvatar">🔄 重置</button>
+          <button v-if="picName" class="btn btn-outline btn-sm" style="margin-top:6px;" @click="resetContactAvatar"><span v-html="$icons.refresh"></span> 重置</button>
           <input
             ref="fileInput"
             type="file"
@@ -47,7 +47,7 @@
           <label class="form-label">电话 *</label>
           <div style="display:flex;gap:6px;align-items:center;">
             <input v-model="form.ctPhone" class="form-input" maxlength="11" style="flex:1;" />
-            <a :href="'tel:' + form.ctPhone" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="拨号">📞</a>
+            <a :href="'tel:' + form.ctPhone" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="拨号"><span v-html="$icons.phone"></span></a>
           </div>
         </div>
 
@@ -55,7 +55,7 @@
           <label class="form-label">邮箱</label>
           <div style="display:flex;gap:6px;align-items:center;">
             <input v-model="form.ctEm" class="form-input" maxlength="20" style="flex:1;" />
-            <a :href="'mailto:' + form.ctEm" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="发邮件">✉️</a>
+            <a :href="'mailto:' + form.ctEm" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="发邮件"><span v-html="$icons.mail"></span></a>
           </div>
         </div>
 
@@ -86,10 +86,10 @@
 
         <div class="btn-group" style="margin-top:20px;">
           <button class="btn btn-primary" @click="handleUpdate" :disabled="loading">
-            {{ loading ? '更新中...' : '💾 更新' }}
+            {{ loading ? '更新中...' : '' }}<span v-html="$icons.save"></span> {{ loading ? '更新中...' : '更新' }}
           </button>
-          <button class="btn btn-warning" @click="goMatter">📋 事项</button>
-          <button class="btn btn-secondary" @click="goBack">↩ 返回</button>
+          <button class="btn btn-warning" @click="goMatter"><span v-html="$icons.list"></span> 事项</button>
+          <button class="btn btn-secondary" @click="goBack"><span v-html="$icons.back"></span> 返回</button>
         </div>
       </div>
 

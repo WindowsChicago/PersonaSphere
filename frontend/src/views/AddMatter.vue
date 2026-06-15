@@ -1,6 +1,6 @@
 <template>
   <div class="page-container" style="max-width:500px;">
-      <h2 class="page-title">➕ 添加事项</h2>
+      <h2 class="page-title"><span v-html="$icons.add" style="vertical-align:middle;margin-right:6px;"></span>添加事项</h2>
 
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
       <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
@@ -38,9 +38,9 @@
 
         <div class="btn-group" style="margin-top:20px;">
           <button class="btn btn-primary" @click="handleAdd" :disabled="loading">
-            {{ loading ? '添加中...' : '✅ 添加' }}
+            {{ loading ? '添加中...' : '' }}<span v-html="$icons.save"></span> {{ loading ? '添加中...' : '添加' }}
           </button>
-          <button class="btn btn-secondary" @click="$router.push('/Matter')">↩ 返回</button>
+          <button class="btn btn-secondary" @click="$router.push('/Matter')"><span v-html="$icons.back"></span> 返回</button>
         </div>
       </div>
   </div>

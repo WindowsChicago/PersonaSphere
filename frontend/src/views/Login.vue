@@ -2,7 +2,7 @@
   <div class="page-container" style="display:flex;align-items:center;justify-content:center;min-height:100vh;">
     <div class="card" style="width:400px;max-width:90vw;">
       <div style="text-align:center;margin-bottom:28px;">
-        <div style="font-size:48px;margin-bottom:8px;">📇</div>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="1" style="margin-bottom:8px;"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
         <h2 style="color:#1a73e8;">联系人管理系统</h2>
       </div>
 

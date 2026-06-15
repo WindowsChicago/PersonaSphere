@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-      <h2 class="page-title">🚫 黑名单列表</h2>
+      <h2 class="page-title"><span v-html="$icons.block" style="vertical-align:middle;margin-right:6px;"></span>黑名单列表</h2>
 
       <div class="card">
         <div class="search-bar">
@@ -15,15 +15,15 @@
             <option value="男">男</option>
             <option value="女">女</option>
           </select>
-          <button class="btn btn-primary btn-sm" @click="toggleSort">🔄 排序</button>
-          <button class="btn btn-primary btn-sm" @click="handleSearch">🔍 搜索</button>
-          <button class="btn btn-secondary btn-sm" @click="handleReset">🔄 重置</button>
+          <button class="btn btn-primary btn-sm" @click="toggleSort"><span v-html="$icons.sort"></span> 排序</button>
+          <button class="btn btn-primary btn-sm" @click="handleSearch"><span v-html="$icons.search"></span> 搜索</button>
+          <button class="btn btn-secondary btn-sm" @click="handleReset"><span v-html="$icons.refresh"></span> 重置</button>
         </div>
 
         <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
           <span>已选 <b>{{ selectedCount }}</b> 个</span>
-          <button class="btn btn-success btn-sm" @click="batchRestore">🔄 批量还原</button>
-          <button class="btn btn-danger btn-sm" @click="batchHardDelete">🗑️ 批量删除</button>
+          <button class="btn btn-success btn-sm" @click="batchRestore"><span v-html="$icons.restore"></span> 批量还原</button>
+          <button class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
           <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
         </div>
 
@@ -59,9 +59,9 @@
                 <td><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
                 <td>
                   <div class="btn-group">
-                    <button class="btn btn-primary btn-sm" @click="viewDetail(ct.ctId)">📄 详情</button>
-                    <button class="btn btn-success btn-sm" @click="restoreContact(ct.ctId)">🔄 还原</button>
-                    <button class="btn btn-danger btn-sm" @click="hardDelete(ct.ctId)">🗑️ 删除</button>
+                    <button class="btn btn-primary btn-sm" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span> 详情</button>
+                    <button class="btn btn-success btn-sm" @click="restoreContact(ct.ctId)"><span v-html="$icons.restore"></span> 还原</button>
+                    <button class="btn btn-danger btn-sm" @click="hardDelete(ct.ctId)"><span v-html="$icons.trash"></span> 删除</button>
                   </div>
                 </td>
               </tr>

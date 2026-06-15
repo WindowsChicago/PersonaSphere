@@ -15,19 +15,25 @@ body {
 
 /* --- 页面容器 --- */
 .page-container {
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 20px;
-  min-height: 100vh;
+  padding: 16px 20px;
 }
 
-/* --- 页面标题 (Metro 细体大标题) --- */
+/* --- 双列网格（桌面端表单/内容分栏） --- */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* --- 页面标题 --- */
 .page-title {
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 300;
   color: #1a73e8;
-  margin-bottom: 24px;
-  padding-bottom: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
   border-bottom: 2px solid #1a73e8;
   display: flex;
   align-items: center;
@@ -35,16 +41,16 @@ body {
   letter-spacing: 1px;
 }
 
-/* --- 卡片 (扁平无圆角无阴影) --- */
+/* --- 卡片 --- */
 .card {
   background: #fff;
   border: 1px solid #e0e0e0;
-  padding: 24px;
-  margin-bottom: 20px;
+  padding: 16px 20px;
+  margin-bottom: 12px;
 }
 
 /* --- 表单 --- */
-.form-group { margin-bottom: 18px; }
+.form-group { margin-bottom: 12px; }
 
 .form-label {
   display: block;
@@ -226,7 +232,36 @@ table tr:hover { background: #f5f8ff; transition: background 0.1s ease; }
   display: flex; align-items: center; gap: 10px; font-size: 13px;
 }
 
-/* --- 过渡动画 (Metro 风格) --- */
+/* --- UWP 自适应双栏布局 --- */
+.uwp-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.uwp-left, .uwp-right { min-width: 0; }
+
+/* UWP 添加联系人：头像左 + 表单右 */
+.uwp-add-card {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+.uwp-add-avatar {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8px;
+}
+.uwp-add-form { flex: 1; min-width: 0; }
+
+@media (max-width: 768px) {
+  .uwp-columns { grid-template-columns: 1fr; }
+  .uwp-add-card { flex-direction: column; align-items: center; }
+  .uwp-add-avatar { padding-top: 0; margin-bottom: 12px; }
+  .uwp-add-form { width: 100%; }
+}
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
@@ -259,3 +294,37 @@ table tr:hover { background: #f5f8ff; transition: background 0.1s ease; }
   .table-container th, .table-container td { padding: 8px 6px; }
 }
 @media (min-width: 769px) { .nav-bar .nav-toggle { display: none; } }
+
+/* --- 桌面端优化 --- */
+@media (min-width: 1024px) {
+  .page-container { padding: 16px 24px; }
+  .weather-card { margin-bottom: 12px; }
+  .search-bar { margin-bottom: 12px; }
+  .pagination { margin-top: 12px; }
+}
+
+/* --- 移动端紧凑布局 --- */
+@media (max-width: 480px) {
+  body { font-size: 13px; }
+  .page-container { padding: 8px; }
+  .page-title { font-size: 18px; margin-bottom: 10px; padding-bottom: 6px; }
+  .card { padding: 10px 12px; margin-bottom: 8px; }
+  .form-group { margin-bottom: 8px; }
+  .form-label { font-size: 12px; margin-bottom: 3px; }
+  .form-input, .form-select, .form-textarea { padding: 8px 10px; font-size: 13px; }
+  .btn { padding: 8px 14px; font-size: 13px; }
+  .btn-sm { padding: 4px 10px; font-size: 11px; min-height: 28px; }
+  .grid-2 { grid-template-columns: 1fr; gap: 8px; }
+  .search-bar { gap: 6px; margin-bottom: 8px; }
+  .search-bar .form-input, .search-bar .form-select { width: 100%; }
+  table th, table td { padding: 6px 4px; font-size: 11px; }
+  table th { font-size: 11px; }
+  .avatar { width: 44px; height: 44px; }
+  .avatar-sm { width: 28px; height: 28px; }
+  .pagination { margin-top: 8px; gap: 2px; }
+  .pagination button { padding: 4px 8px; font-size: 11px; min-width: 28px; }
+  .weather-card { padding: 10px 12px; gap: 10px; }
+  .weather-card .weather-day { min-width: 60px; }
+  .weather-card .weather-icon { font-size: 22px; }
+  .weather-card .weather-temp { font-size: 11px; }
+}
