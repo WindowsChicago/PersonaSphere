@@ -96,6 +96,16 @@ public class UserController {
         return ApiResponse.success("头像已重置", null);
     }
 
+    /** 注销账户 */
+    @DeleteMapping("/account")
+    public ApiResponse deleteAccount(@RequestParam String userId, @RequestParam String password) {
+        if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        String stored = dbUtil.getUser(userId.trim());
+        if (stored == null) return ApiResponse.error("用户不存在");
+        if (!stored.equals(password)) return ApiResponse.error("密码错误");
+        return dbUtil.deleteUser(userId.trim()) ? ApiResponse.success("账户已注销", null) : ApiResponse.error("注销失败");
+    }
+
     /** 注册新用户 */
     @PostMapping("/register")
     public ApiResponse register(@RequestBody Map<String, String> data) {

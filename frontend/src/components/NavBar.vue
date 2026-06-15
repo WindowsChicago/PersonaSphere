@@ -7,6 +7,10 @@
     <div class="nav-links" :class="{ open: menuOpen }">
       <router-link to="/ContactList" :class="{ active: $route.path === '/ContactList' }" @click="menuOpen = false">联系人列表</router-link>
       <router-link to="/BlackCtList" :class="{ active: $route.path === '/BlackCtList' }" @click="menuOpen = false">黑名单</router-link>
+      <router-link to="/Matter" :class="{ active: $route.path === '/Matter' }" @click="menuOpen = false">
+        事项
+        <span v-if="upcomingCount > 0" style="background:#ea4335;color:#fff;border-radius:10px;padding:1px 6px;font-size:11px;margin-left:2px;">{{ upcomingCount }}</span>
+      </router-link>
       <router-link to="/Profile" :class="{ active: $route.path === '/Profile' }" @click="menuOpen = false">👤 账户</router-link>
       <button @click="handleLogout">退出登录</button>
     </div>
@@ -26,7 +30,8 @@ export default {
     return {
       userId: '',
       userPic: '',
-      menuOpen: false
+      menuOpen: false,
+      upcomingCount: 0
     }
   },
   computed: {
@@ -38,8 +43,18 @@ export default {
   created() {
     this.userId = sessionStorage.getItem('userId') || ''
     this.userPic = sessionStorage.getItem('userPic') || ''
+    this.fetchUpcoming()
   },
   methods: {
+    async fetchUpcoming() {
+      if (!this.userId) return
+      try {
+        const res = await api.getUpcomingMatters(this.userId)
+        if (res.code === 200) {
+          this.upcomingCount = (res.data || []).length
+        }
+      } catch (e) { /* ignore */ }
+    },
     handleLogout() {
       sessionStorage.clear()
       this.$router.push('/Login')

@@ -38,6 +38,11 @@
         </div>
       </div>
 
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:16px;">
+        <input type="checkbox" id="rememberMe" v-model="rememberMe" style="accent-color:#1a73e8;" />
+        <label for="rememberMe" style="font-size:13px;color:#666;cursor:pointer;">记住登录</label>
+      </div>
+
       <button class="btn btn-primary btn-block" @click="handleLogin" :disabled="loading">
         {{ loading ? '登录中...' : '登 录' }}
       </button>
@@ -59,8 +64,19 @@ export default {
       userId: '',
       password: '',
       showPassword: false,
+      rememberMe: false,
       errorMsg: '',
       loading: false
+    }
+  },
+  created() {
+    // 读取记住的登录信息
+    const savedId = localStorage.getItem('rememberedUserId')
+    const savedPwd = localStorage.getItem('rememberedPassword')
+    if (savedId) {
+      this.userId = savedId
+      this.password = savedPwd || ''
+      this.rememberMe = true
     }
   },
   methods: {
@@ -88,6 +104,14 @@ export default {
           // 保存用户信息到sessionStorage
           sessionStorage.setItem('userId', res.data.userId)
           sessionStorage.setItem('userPic', res.data.userPic || 'default.png')
+          // 记住登录
+          if (this.rememberMe) {
+            localStorage.setItem('rememberedUserId', this.userId.trim())
+            localStorage.setItem('rememberedPassword', this.password)
+          } else {
+            localStorage.removeItem('rememberedUserId')
+            localStorage.removeItem('rememberedPassword')
+          }
           this.$router.push('/ContactList')
         } else {
           this.errorMsg = res.message || '登录失败'

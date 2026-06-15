@@ -26,11 +26,20 @@
           <button class="btn btn-success btn-sm" @click="$router.push('/AddMatter')">➕ 添加事项</button>
         </div>
 
+        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
+          <span>已选 <b>{{ selectedCount }}</b> 个</span>
+          <button v-if="hasSelectedPending" class="btn btn-success btn-sm" @click="batchComplete">✅ 批量完成</button>
+          <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel">❌ 批量取消</button>
+          <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete">🗑️ 批量删除</button>
+          <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+        </div>
+
         <!-- 事项表格 -->
         <div class="table-container">
           <table>
             <thead>
               <tr>
+                <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
                 <th>事项ID</th>
                 <th>联系人</th>
                 <th>事项时间</th>
@@ -41,11 +50,12 @@
             </thead>
             <tbody>
               <tr v-if="filteredList.length === 0">
-                <td colspan="6" style="text-align:center;padding:40px;color:#999;">
+                <td colspan="7" style="text-align:center;padding:40px;color:#999;">
                   暂无事项数据
                 </td>
               </tr>
               <tr v-for="item in filteredList" :key="item.matterId">
+                <td><input type="checkbox" :checked="selectedIds.has(item.matterId)" @change="toggleSelect(item.matterId)" /></td>
                 <td>{{ item.matterId }}</td>
                 <td>{{ item.ctName }}</td>
                 <td>{{ item.matterTime }}</td>
@@ -67,6 +77,11 @@
                       class="btn btn-danger btn-sm"
                       @click="cancelMatter(item.matterId)"
                     >❌ 取消</button>
+                    <button
+                      v-if="item.matterDelete !== 0"
+                      class="btn btn-danger btn-sm"
+                      @click="hardDeleteMatter(item.matterId)"
+                    >🗑️ 删除</button>
                   </div>
                 </td>
               </tr>
@@ -92,10 +107,27 @@ export default {
       matterList: [],
       searchKeyword: '',
       statusFilter: 0,
-      sortAsc: true
+      sortAsc: true,
+      selectedIds: new Set()
     }
   },
   computed: {
+    allSelected() {
+      return this.filteredList.length > 0 && this.filteredList.every(m => this.selectedIds.has(m.matterId))
+    },
+    selectedCount() { return this.selectedIds.size },
+    hasSelectedPending() {
+      return [...this.selectedIds].some(id => {
+        const m = this.matterList.find(x => x.matterId === id)
+        return m && m.matterDelete === 0
+      })
+    },
+    hasSelectedDone() {
+      return [...this.selectedIds].some(id => {
+        const m = this.matterList.find(x => x.matterId === id)
+        return m && m.matterDelete !== 0
+      })
+    },
     filteredList() {
       let list = [...this.matterList]
       // 搜索过滤
@@ -170,6 +202,63 @@ export default {
       } catch (e) {
         alert('操作失败')
       }
+    },
+    toggleSelect(id) {
+      if (this.selectedIds.has(id)) this.selectedIds.delete(id)
+      else this.selectedIds.add(id)
+      this.selectedIds = new Set(this.selectedIds)
+    },
+    toggleSelectAll(e) {
+      if (e.target.checked) this.filteredList.forEach(m => this.selectedIds.add(m.matterId))
+      else this.selectedIds.clear()
+      this.selectedIds = new Set(this.selectedIds)
+    },
+    async batchComplete() {
+      const ids = [...this.selectedIds].filter(id => {
+        const m = this.matterList.find(x => x.matterId === id)
+        return m && m.matterDelete === 0
+      })
+      if (ids.length === 0) { alert('选中的事项中没有待完成的'); return }
+      if (!confirm(`确定批量完成 ${ids.length} 个事项吗？`)) return
+      try {
+        const res = await api.batchCompleteMatter(ids)
+        if (res.code === 200) { alert(res.message); this.selectedIds.clear(); this.loadMatters() }
+        else alert(res.message || '操作失败')
+      } catch (e) { alert('操作失败') }
+    },
+    async batchCancel() {
+      const ids = [...this.selectedIds].filter(id => {
+        const m = this.matterList.find(x => x.matterId === id)
+        return m && m.matterDelete === 0
+      })
+      if (ids.length === 0) { alert('选中的事项中没有待完成的'); return }
+      if (!confirm(`确定批量取消 ${ids.length} 个事项吗？`)) return
+      try {
+        const res = await api.batchCancelMatter(ids)
+        if (res.code === 200) { alert(res.message); this.selectedIds.clear(); this.loadMatters() }
+        else alert(res.message || '操作失败')
+      } catch (e) { alert('操作失败') }
+    },
+    async batchHardDelete() {
+      const ids = [...this.selectedIds].filter(id => {
+        const m = this.matterList.find(x => x.matterId === id)
+        return m && m.matterDelete !== 0
+      })
+      if (ids.length === 0) { alert('选中的事项中没有已取消或已完成的'); return }
+      if (!confirm(`永久删除 ${ids.length} 个事项？不可恢复！`)) return
+      try {
+        const res = await api.batchHardDeleteMatter(ids)
+        if (res.code === 200) { alert(res.message); this.selectedIds.clear(); this.loadMatters() }
+        else alert(res.message || '操作失败')
+      } catch (e) { alert('操作失败') }
+    },
+    async hardDeleteMatter(matterId) {
+      if (!confirm('永久删除后不可恢复，确定吗？')) return
+      try {
+        const res = await api.hardDeleteMatter(matterId)
+        if (res.code === 200) { alert('已永久删除'); this.loadMatters() }
+        else alert(res.message || '失败')
+      } catch (e) { alert('操作失败') }
     },
     async completeMatter(matterId) {
       if (!confirm('确定要将此事项标记为已完成吗？')) return

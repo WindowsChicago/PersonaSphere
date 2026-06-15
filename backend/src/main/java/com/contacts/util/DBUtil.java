@@ -189,11 +189,11 @@ public class DBUtil {
         try {
             conn = getConnection();
             int offset = (page - 1) * pageSize;
-            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, p.pic_name " +
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
                          "FROM contact_info c " +
                          "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                          "WHERE c.user_id = ? AND c.ct_delete = ? " +
-                         "ORDER BY c.ct_id " +
+                         "ORDER BY c.ct_favorite DESC, c.ct_id " +
                          "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
@@ -207,6 +207,7 @@ public class DBUtil {
                 contact.setCtName(rs.getString("ct_name"));
                 contact.setCtMf(rs.getString("ct_mf"));
                 contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtFavorite(rs.getInt("ct_favorite"));
                 contact.setPicName(rs.getString("pic_name"));
                 contactList.add(contact);
             }
@@ -826,7 +827,7 @@ public class DBUtil {
                          "FROM contact_info c " +
                          "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                          "WHERE c.user_id = ? AND c.ct_delete = ? AND (c.ct_name LIKE ? OR c.ct_phone LIKE ?) " +
-                         "ORDER BY c.ct_id";
+                         "ORDER BY c.ct_favorite DESC, c.ct_id";
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
             ps.setInt(2, ctDelete);
@@ -989,6 +990,121 @@ public class DBUtil {
         } finally {
             closeResources(conn, ps, null);
         }
+        return false;
+    }
+
+    /** 获取即将到期的事项（24小时内，待完成状态） */
+    public List<Matter> getUpcomingMatters(String userId) {
+        List<Matter> list = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) return list;
+        Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, c.ct_name " +
+                         "FROM matter_info m INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                         "WHERE c.user_id = ? AND m.matter_delete = 0 " +
+                         "AND m.matter_time BETWEEN GETDATE() AND DATEADD(HOUR, 24, GETDATE()) " +
+                         "ORDER BY m.matter_time";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Matter m = new Matter();
+                m.setMatterId(rs.getString("matter_id"));
+                m.setCtId(rs.getString("ct_id"));
+                m.setMatterTime(rs.getString("matter_time"));
+                m.setMatter(rs.getString("matter"));
+                m.setCtName(rs.getString("ct_name"));
+                list.add(m);
+            }
+        } catch (SQLException e) { LOGGER.error("getUpcomingMatters异常", e); }
+        finally { closeResources(conn, ps, rs); }
+        return list;
+    }
+
+    /** 收藏联系人 */
+    public boolean favoriteContact(String ctId) { return setFavorite(ctId, 1); }
+    /** 取消收藏 */
+    public boolean unfavoriteContact(String ctId) { return setFavorite(ctId, 0); }
+    private boolean setFavorite(String ctId, int val) {
+        if (ctId == null || ctId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            ps = conn.prepareStatement("UPDATE contact_info SET ct_favorite = ? WHERE ct_id = ?");
+            ps.setInt(1, val); ps.setString(2, ctId.trim());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { LOGGER.error("setFavorite异常", e); }
+        finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /** 永久删除联系人（含图片和事项） */
+    public boolean hardDeleteContact(String ctId) {
+        if (ctId == null || ctId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            conn.setAutoCommit(false);
+            ps = conn.prepareStatement("DELETE FROM matter_info WHERE ct_id = ?");
+            ps.setString(1, ctId.trim()); ps.executeUpdate(); ps.close();
+            ps = conn.prepareStatement("DELETE FROM contact_pic_info WHERE ct_id = ?");
+            ps.setString(1, ctId.trim()); ps.executeUpdate(); ps.close();
+            ps = conn.prepareStatement("DELETE FROM contact_info WHERE ct_id = ?");
+            ps.setString(1, ctId.trim());
+            int rows = ps.executeUpdate();
+            conn.commit();
+            return rows > 0;
+        } catch (SQLException e) {
+            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
+            LOGGER.error("hardDeleteContact异常", e);
+        } finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /** 永久删除事项 */
+    public boolean hardDeleteMatter(String matterId) {
+        if (matterId == null || matterId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            ps = conn.prepareStatement("DELETE FROM matter_info WHERE matter_id = ?");
+            ps.setString(1, matterId.trim());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) { LOGGER.error("hardDeleteMatter异常", e); }
+        finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /** 注销用户（删除用户及其全部数据） */
+    public boolean deleteUser(String userId) {
+        if (userId == null || userId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            conn.setAutoCommit(false);
+            // 删除用户的所有事项
+            ps = conn.prepareStatement("DELETE FROM matter_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
+            // 删除联系人图片
+            ps = conn.prepareStatement("DELETE FROM contact_pic_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
+            // 删除联系人
+            ps = conn.prepareStatement("DELETE FROM contact_info WHERE user_id = ?");
+            ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
+            // 删除用户图片
+            ps = conn.prepareStatement("DELETE FROM user_pic_info WHERE user_id = ?");
+            ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
+            // 删除用户
+            ps = conn.prepareStatement("DELETE FROM user_info WHERE user_id = ?");
+            ps.setString(1, userId.trim());
+            int rows = ps.executeUpdate();
+            conn.commit();
+            return rows > 0;
+        } catch (SQLException e) {
+            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
+            LOGGER.error("deleteUser异常", e);
+        } finally { closeResources(conn, ps, null); }
         return false;
     }
 

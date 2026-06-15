@@ -47,12 +47,18 @@
 
         <div class="form-group">
           <label class="form-label">电话 *</label>
-          <input v-model="form.ctPhone" class="form-input" maxlength="11" />
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input v-model="form.ctPhone" class="form-input" maxlength="11" style="flex:1;" />
+            <a :href="'tel:' + form.ctPhone" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="拨号">📞</a>
+          </div>
         </div>
 
         <div class="form-group">
           <label class="form-label">邮箱</label>
-          <input v-model="form.ctEm" class="form-input" maxlength="20" />
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input v-model="form.ctEm" class="form-input" maxlength="20" style="flex:1;" />
+            <a :href="'mailto:' + form.ctEm" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="发邮件">✉️</a>
+          </div>
         </div>
 
         <div class="form-group">

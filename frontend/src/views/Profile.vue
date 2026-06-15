@@ -32,6 +32,19 @@
         </div>
       </div>
 
+      <!-- 注销账户 -->
+      <div class="card">
+        <h3 style="margin-bottom:16px;font-size:16px;color:#ea4335;">⚠️ 注销账户</h3>
+        <p style="font-size:13px;color:#999;margin-bottom:12px;">注销后将永久删除账户及所有联系人、事项数据，不可恢复。</p>
+        <div class="form-group">
+          <label class="form-label">输入密码确认</label>
+          <input v-model="deletePwd" class="form-input" type="password" placeholder="请输入当前密码" maxlength="20" />
+        </div>
+        <button class="btn btn-danger" @click="handleDeleteAccount" :disabled="deleting">
+          {{ deleting ? '注销中...' : '🗑️ 永久注销账户' }}
+        </button>
+      </div>
+
       <!-- 修改密码 -->
       <div class="card">
         <h3 style="margin-bottom:16px;font-size:16px;">🔒 修改密码</h3>
@@ -75,6 +88,8 @@ export default {
       newPassword: '',
       confirmPassword: '',
       changingPwd: false,
+      deletePwd: '',
+      deleting: false,
       errorMsg: '',
       successMsg: ''
     }
@@ -137,6 +152,23 @@ export default {
       } catch (e) {
         this.errorMsg = '重置失败'
       } finally { this.resetting = false }
+    },
+    async handleDeleteAccount() {
+      if (!this.deletePwd) { this.errorMsg = '请输入密码'; return }
+      if (!confirm('注销后所有数据将永久删除，不可恢复！确定继续吗？')) return
+      if (!confirm('最后一次确认：真的要注销账户吗？')) return
+      this.deleting = true
+      try {
+        const res = await api.deleteAccount(this.userId, this.deletePwd)
+        if (res.code === 200) {
+          alert('账户已注销')
+          sessionStorage.clear()
+          this.$router.push('/Register')
+        } else {
+          this.errorMsg = res.message || '注销失败'
+        }
+      } catch (e) { this.errorMsg = '请求失败' }
+      finally { this.deleting = false }
     },
     async handleChangePassword() {
       this.errorMsg = ''

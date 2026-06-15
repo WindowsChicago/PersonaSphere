@@ -22,10 +22,18 @@
           <button class="btn btn-secondary btn-sm" @click="handleReset">🔄 重置</button>
         </div>
 
+        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
+          <span>已选 <b>{{ selectedCount }}</b> 个</span>
+          <button class="btn btn-success btn-sm" @click="batchRestore">🔄 批量还原</button>
+          <button class="btn btn-danger btn-sm" @click="batchHardDelete">🗑️ 批量删除</button>
+          <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+        </div>
+
         <div class="table-container">
           <table>
             <thead>
               <tr>
+                <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
                 <th>头像</th>
                 <th>姓名</th>
                 <th>性别</th>
@@ -35,11 +43,12 @@
             </thead>
             <tbody>
               <tr v-if="contactList.length === 0">
-                <td colspan="5" style="text-align:center;padding:40px;color:#999;">
+                <td colspan="6" style="text-align:center;padding:40px;color:#999;">
                   黑名单为空
                 </td>
               </tr>
               <tr v-for="ct in filteredList" :key="ct.ctId">
+                <td><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
                 <td>
                   <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = defaultAvatar" />
                 </td>
@@ -49,11 +58,12 @@
                     {{ ct.ctMf }}
                   </span>
                 </td>
-                <td>{{ ct.ctPhone }}</td>
+                <td><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
                 <td>
                   <div class="btn-group">
                     <button class="btn btn-primary btn-sm" @click="viewDetail(ct.ctId)">📄 详情</button>
                     <button class="btn btn-success btn-sm" @click="restoreContact(ct.ctId)">🔄 还原</button>
+                    <button class="btn btn-danger btn-sm" @click="hardDelete(ct.ctId)">🗑️ 删除</button>
                   </div>
                 </td>
               </tr>
@@ -95,7 +105,8 @@ export default {
       genderFilter: '',
       isSearching: false,
       sortField: 'ctId',
-      sortAsc: true
+      sortAsc: true,
+      selectedIds: new Set()
     }
   },
   computed: {
@@ -112,6 +123,10 @@ export default {
       }
       return pages
     },
+    allSelected() {
+      return this.filteredList.length > 0 && this.filteredList.every(ct => this.selectedIds.has(ct.ctId))
+    },
+    selectedCount() { return this.selectedIds.size },
     filteredList() {
       let list = this.genderFilter
         ? this.contactList.filter(ct => ct.ctMf === this.genderFilter)
@@ -197,6 +212,50 @@ export default {
       } catch (e) {
         alert('操作失败')
       }
+    },
+    toggleSelect(ctId) {
+      if (this.selectedIds.has(ctId)) this.selectedIds.delete(ctId)
+      else this.selectedIds.add(ctId)
+      this.selectedIds = new Set(this.selectedIds)
+    },
+    toggleSelectAll(e) {
+      if (e.target.checked) this.filteredList.forEach(ct => this.selectedIds.add(ct.ctId))
+      else this.selectedIds.clear()
+      this.selectedIds = new Set(this.selectedIds)
+    },
+    async hardDelete(ctId) {
+      if (!confirm('永久删除后不可恢复，确定吗？')) return
+      if (!confirm('再次确认：此操作不可撤销！')) return
+      try {
+        const res = await api.hardDeleteContact(ctId)
+        alert(res.code === 200 ? '已永久删除' : (res.message || '失败'))
+        this.loadBlackList()
+      } catch (e) { alert('操作失败') }
+    },
+    async batchHardDelete() {
+      if (this.selectedIds.size === 0) return
+      if (!confirm(`永久删除 ${this.selectedIds.size} 个联系人？此操作不可恢复！`)) return
+      if (!confirm('再次确认：批量永久删除不可撤销！')) return
+      try {
+        const res = await api.batchHardDelete([...this.selectedIds])
+        if (res.code === 200) {
+          alert(res.message)
+          this.selectedIds.clear()
+          this.loadBlackList()
+        } else { alert(res.message || '操作失败') }
+      } catch (e) { alert('操作失败') }
+    },
+    async batchRestore() {
+      if (this.selectedIds.size === 0) return
+      if (!confirm(`确定批量还原 ${this.selectedIds.size} 个联系人吗？`)) return
+      try {
+        const res = await api.batchRestore([...this.selectedIds])
+        if (res.code === 200) {
+          alert(res.message)
+          this.selectedIds.clear()
+          this.loadBlackList()
+        } else { alert(res.message || '操作失败') }
+      } catch (e) { alert('操作失败') }
     }
   }
 }

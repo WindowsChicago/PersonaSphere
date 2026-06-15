@@ -126,9 +126,49 @@ public class MatterController {
         }
     }
 
-    /**
-     * 获取最大事项ID
-     */
+    /** 获取即将到期的事项（24小时内） */
+    @GetMapping("/upcoming")
+    public ApiResponse getUpcoming(@RequestParam String userId) {
+        if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        return ApiResponse.success(dbUtil.getUpcomingMatters(userId.trim()));
+    }
+
+    @DeleteMapping("/permanent")
+    public ApiResponse hardDelete(@RequestParam String matterId) {
+        if (matterId == null || matterId.trim().isEmpty()) return ApiResponse.error("事项ID不能为空");
+        return dbUtil.hardDeleteMatter(matterId.trim()) ? ApiResponse.success("已永久删除", null) : ApiResponse.error("删除失败");
+    }
+
+    @PutMapping("/batchComplete")
+    public ApiResponse batchComplete(@RequestBody Map<String, Object> data) {
+        @SuppressWarnings("unchecked")
+        List<String> ids = (List<String>) data.get("ids");
+        if (ids == null || ids.isEmpty()) return ApiResponse.error("请选择事项");
+        int count = 0;
+        for (String id : ids) { if (dbUtil.updateMatterStatus(id, 2)) count++; }
+        return ApiResponse.success("已完成" + count + "个事项", null);
+    }
+
+    @PutMapping("/batchCancel")
+    public ApiResponse batchCancel(@RequestBody Map<String, Object> data) {
+        @SuppressWarnings("unchecked")
+        List<String> ids = (List<String>) data.get("ids");
+        if (ids == null || ids.isEmpty()) return ApiResponse.error("请选择事项");
+        int count = 0;
+        for (String id : ids) { if (dbUtil.deleteMatter(id)) count++; }
+        return ApiResponse.success("已取消" + count + "个事项", null);
+    }
+
+    @DeleteMapping("/batchPermanent")
+    public ApiResponse batchHardDelete(@RequestBody Map<String, Object> data) {
+        @SuppressWarnings("unchecked")
+        List<String> ids = (List<String>) data.get("ids");
+        if (ids == null || ids.isEmpty()) return ApiResponse.error("请选择事项");
+        int count = 0;
+        for (String id : ids) { if (dbUtil.hardDeleteMatter(id)) count++; }
+        return ApiResponse.success("已永久删除" + count + "个事项", null);
+    }
+
     @GetMapping("/maxId")
     public ApiResponse getMaxMatterId() {
         int maxId = dbUtil.getMaxMatterID();

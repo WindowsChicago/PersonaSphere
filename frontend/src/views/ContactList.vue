@@ -7,7 +7,10 @@
         <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">⏳ 获取天气中...</div>
         <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">{{ weatherError }}</div>
         <template v-else>
-          <div style="font-size:13px;font-weight:600;opacity:0.9;width:100%;text-align:center;margin-bottom:6px;">📍 {{ weatherCityName || '当前位置' }}</div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px;">
+            <span style="font-size:13px;font-weight:600;opacity:0.9;">📍 {{ weatherCityName || '当前位置' }}</span>
+            <button @click="refreshWeather" :disabled="weatherLoading" style="background:none;border:none;cursor:pointer;font-size:13px;opacity:0.6;padding:2px 4px;" title="重新定位">🔄</button>
+          </div>
           <div v-for="(day, idx) in weatherDays" :key="idx" class="weather-day">
             <div style="font-size:13px;">{{ day.label }}</div>
             <div class="weather-icon">{{ day.icon }}</div>
@@ -39,11 +42,19 @@
           <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')">📋 事项提醒</button>
         </div>
 
+        <!-- 批量操作栏 -->
+        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
+          <span>已选 <b>{{ selectedCount }}</b> 个</span>
+          <button class="btn btn-danger btn-sm" @click="batchBlock">🚫 批量屏蔽</button>
+          <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+        </div>
+
         <!-- 联系人表格 -->
         <div class="table-container">
           <table>
             <thead>
               <tr>
+                <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
                 <th>头像</th>
                 <th>姓名</th>
                 <th>性别</th>
@@ -53,11 +64,12 @@
             </thead>
             <tbody>
               <tr v-if="contactList.length === 0">
-                <td colspan="5" style="text-align:center;padding:40px;color:#999;">
+                <td colspan="6" style="text-align:center;padding:40px;color:#999;">
                   暂无联系人数据
                 </td>
               </tr>
               <tr v-for="ct in filteredList" :key="ct.ctId">
+                <td><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
                 <td>
                   <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = defaultAvatar" />
                 </td>
@@ -67,9 +79,10 @@
                     {{ ct.ctMf }}
                   </span>
                 </td>
-                <td>{{ ct.ctPhone }}</td>
+                <td><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
                 <td>
                   <div class="btn-group">
+                    <button class="btn btn-sm" :style="{background:ct.ctFavorite?'#fbbc04':'transparent',border:'1px solid #fbbc04',color:ct.ctFavorite?'#333':'#fbbc04'}" @click="toggleFavorite(ct)" :title="ct.ctFavorite?'取消收藏':'收藏'">{{ ct.ctFavorite ? '⭐' : '☆' }}</button>
                     <button class="btn btn-primary btn-sm" @click="viewDetail(ct.ctId)">📄 详情</button>
                     <button class="btn btn-warning btn-sm" @click="goMatter(ct.ctId)">📋 事项</button>
                     <button class="btn btn-danger btn-sm" @click="blockContact(ct.ctId)">🚫 屏蔽</button>
@@ -122,7 +135,8 @@ export default {
       weatherCityName: '',
       weatherDays: [],
       weatherLoading: true,
-      weatherError: ''
+      weatherError: '',
+      selectedIds: new Set()
     }
   },
   computed: {
@@ -138,6 +152,12 @@ export default {
         pages.push(i)
       }
       return pages
+    },
+    allSelected() {
+      return this.filteredList.length > 0 && this.filteredList.every(ct => this.selectedIds.has(ct.ctId))
+    },
+    selectedCount() {
+      return this.selectedIds.size
     },
     filteredList() {
       let list = this.genderFilter
@@ -161,16 +181,44 @@ export default {
     }
     this.initWeather()
     this.loadContacts()
+    this.checkMatterReminders()
   },
   methods: {
+    /** 检查即将到期事项并发送浏览器通知 */
+    async checkMatterReminders() {
+      if (!('Notification' in window)) return
+      if (Notification.permission === 'denied') return
+      try {
+        const res = await api.getUpcomingMatters(this.userId)
+        if (res.code !== 200 || !res.data || res.data.length === 0) return
+        // 只提醒1小时内到期的
+        const urgent = res.data.filter(m => {
+          const t = new Date(m.matterTime).getTime()
+          const now = Date.now()
+          return t > now && t - now < 3600000
+        })
+        if (urgent.length === 0) return
+        // 请求通知权限
+        if (Notification.permission !== 'granted') {
+          const p = await Notification.requestPermission()
+          if (p !== 'granted') return
+        }
+        const first = urgent[0]
+        new Notification('⏰ 事项提醒', {
+          body: `${first.ctName}: ${first.matter}`,
+          icon: '/favicon.ico',
+          tag: 'matter-reminder'
+        })
+      } catch (e) { /* ignore */ }
+    },
     /** 自动检测城市，然后加载天气 */
     async initWeather() {
-      // 先尝试从 sessionStorage 读取缓存的定位
-      const cachedLat = sessionStorage.getItem('weatherLat')
+      // 先尝试从 localStorage 读取缓存的定位（跨会话保留）
+      const cachedLat = localStorage.getItem('weatherLat')
       if (cachedLat) {
         this.weatherLat = parseFloat(cachedLat)
-        this.weatherLon = parseFloat(sessionStorage.getItem('weatherLon'))
-        this.weatherCityName = sessionStorage.getItem('weatherCityName') || ''
+        this.weatherLon = parseFloat(localStorage.getItem('weatherLon'))
+        this.weatherCityName = localStorage.getItem('weatherCityName') || ''
         this.loadWeather()
         return
       }
@@ -180,8 +228,8 @@ export default {
         if (pos) {
           this.weatherLat = pos.lat
           this.weatherLon = pos.lon
-          sessionStorage.setItem('weatherLat', pos.lat)
-          sessionStorage.setItem('weatherLon', pos.lon)
+          localStorage.setItem('weatherLat', pos.lat)
+          localStorage.setItem('weatherLon', pos.lon)
           // 逆地理编码获取真实地址名
           await this.fetchLocationName()
           this.loadWeather()
@@ -197,8 +245,8 @@ export default {
         if (geo.latitude && geo.longitude) {
           this.weatherLat = geo.latitude
           this.weatherLon = geo.longitude
-          sessionStorage.setItem('weatherLat', geo.latitude)
-          sessionStorage.setItem('weatherLon', geo.longitude)
+          localStorage.setItem('weatherLat', geo.latitude)
+          localStorage.setItem('weatherLon', geo.longitude)
         }
       } catch (e) {
         console.log('IP定位失败，使用默认位置')
@@ -227,11 +275,19 @@ export default {
         const data = typeof res === 'string' ? JSON.parse(res) : (res.data || res)
         if (data.name) {
           this.weatherCityName = data.name
-          sessionStorage.setItem('weatherCityName', data.name)
+          localStorage.setItem('weatherCityName', data.name)
         }
       } catch (e) {
         console.log('获取地名失败')
       }
+    },
+    /** 手动刷新：清除缓存重新定位 */
+    async refreshWeather() {
+      localStorage.removeItem('weatherLat')
+      localStorage.removeItem('weatherLon')
+      localStorage.removeItem('weatherCityName')
+      this.weatherCityName = ''
+      await this.initWeather()
     },
     getAvatarUrl(ct) {
       if (ct.picName) {
@@ -349,6 +405,15 @@ export default {
       this.currentPage = page
       this.loadContacts()
     },
+    async toggleFavorite(ct) {
+      const action = ct.ctFavorite ? '0' : '1'
+      try {
+        const res = await api.toggleFavorite(ct.ctId, action)
+        if (res.code === 200) {
+          ct.ctFavorite = ct.ctFavorite ? 0 : 1
+        }
+      } catch (e) { console.error('收藏操作失败') }
+    },
     viewDetail(ctId) {
       this.$router.push({ path: '/DetailCt', query: { ctId } })
     },
@@ -368,6 +433,31 @@ export default {
       } catch (e) {
         alert('操作失败')
       }
+    },
+    toggleSelect(ctId) {
+      if (this.selectedIds.has(ctId)) this.selectedIds.delete(ctId)
+      else this.selectedIds.add(ctId)
+      this.selectedIds = new Set(this.selectedIds) // 触发响应式
+    },
+    toggleSelectAll(e) {
+      if (e.target.checked) {
+        this.filteredList.forEach(ct => this.selectedIds.add(ct.ctId))
+      } else {
+        this.selectedIds.clear()
+      }
+      this.selectedIds = new Set(this.selectedIds)
+    },
+    async batchBlock() {
+      if (this.selectedIds.size === 0) return
+      if (!confirm(`确定批量屏蔽 ${this.selectedIds.size} 个联系人吗？`)) return
+      try {
+        const res = await api.batchBlock([...this.selectedIds])
+        if (res.code === 200) {
+          alert(res.message)
+          this.selectedIds.clear()
+          this.loadContacts()
+        } else { alert(res.message || '操作失败') }
+      } catch (e) { alert('操作失败') }
     }
   }
 }

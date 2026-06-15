@@ -39,6 +39,34 @@ export default {
     return apiClient.delete('/user/avatar', { params: { userId } })
   },
 
+  hardDeleteContact(ctId) {
+    return apiClient.delete('/contact/permanent', { params: { ctId } })
+  },
+
+  hardDeleteMatter(matterId) {
+    return apiClient.delete('/matter/permanent', { params: { matterId } })
+  },
+
+  batchCompleteMatter(ids) {
+    return apiClient.put('/matter/batchComplete', { ids })
+  },
+
+  batchCancelMatter(ids) {
+    return apiClient.put('/matter/batchCancel', { ids })
+  },
+
+  batchHardDeleteMatter(ids) {
+    return apiClient.delete('/matter/batchPermanent', { data: { ids } })
+  },
+
+  deleteAccount(userId, password) {
+    return apiClient.delete('/user/account', { params: { userId, password } })
+  },
+
+  toggleFavorite(ctId, action) {
+    return apiClient.put('/contact/favorite', { ctId, action })
+  },
+
   resetContactAvatar(ctId) {
     return apiClient.delete('/contact/avatar', { params: { ctId } })
   },
@@ -72,6 +100,18 @@ export default {
     return apiClient.put('/contact/restore', { ctId })
   },
 
+  batchBlock(ctIds) {
+    return apiClient.put('/contact/batchBlock', { ctIds })
+  },
+
+  batchRestore(ctIds) {
+    return apiClient.put('/contact/batchRestore', { ctIds })
+  },
+
+  batchHardDelete(ctIds) {
+    return apiClient.delete('/contact/batchPermanent', { data: { ctIds } })
+  },
+
   getMaxContactId() {
     return apiClient.get('/contact/maxId')
   },
@@ -83,6 +123,10 @@ export default {
 
   getMattersByContact(ctId, matterDelete = 0) {
     return apiClient.get('/matter/contact', { params: { ctId, matterDelete } })
+  },
+
+  getUpcomingMatters(userId) {
+    return apiClient.get('/matter/upcoming', { params: { userId } })
   },
 
   addMatter(ctId, matterTime, matter) {

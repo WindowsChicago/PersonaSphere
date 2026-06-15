@@ -30,6 +30,8 @@ public class Contact {
     private String ctPhone;
     /** 联系人状态：0-正常, 1-屏蔽 */
     private Integer ctDelete;
+    /** 是否收藏：0-普通, 1-收藏 */
+    private Integer ctFavorite;
     /** 联系人头像文件名（来自contact_pic_info表） */
     private String picName;
 
@@ -71,6 +73,9 @@ public class Contact {
 
     public Integer getCtDelete() { return ctDelete; }
     public void setCtDelete(Integer ctDelete) { this.ctDelete = ctDelete; }
+
+    public Integer getCtFavorite() { return ctFavorite; }
+    public void setCtFavorite(Integer ctFavorite) { this.ctFavorite = ctFavorite; }
 
     public String getPicName() { return picName; }
     public void setPicName(String picName) { this.picName = picName; }
