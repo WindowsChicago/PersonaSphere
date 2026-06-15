@@ -1,7 +1,5 @@
 <template>
-  <div>
-    <NavBar />
-    <div class="page-container">
+  <div class="page-container">
       <h2 class="page-title">📋 联系人事项提醒</h2>
 
       <div class="card">
@@ -89,17 +87,14 @@
           </table>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
 <script>
 import api from '../api'
-import NavBar from '../components/NavBar.vue'
 
 export default {
   name: 'Matter',
-  components: { NavBar },
   data() {
     return {
       userId: '',

@@ -1,7 +1,5 @@
 <template>
-  <div>
-    <NavBar />
-    <div class="page-container">
+  <div class="page-container">
       <h2 class="page-title">🚫 黑名单列表</h2>
 
       <div class="card">
@@ -83,17 +81,14 @@
           <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
 <script>
 import api from '../api'
-import NavBar from '../components/NavBar.vue'
 
 export default {
   name: 'BlackCtList',
-  components: { NavBar },
   data() {
     return {
       userId: '',

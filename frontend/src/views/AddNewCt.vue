@@ -1,7 +1,5 @@
 <template>
-  <div>
-    <NavBar />
-    <div class="page-container" style="max-width:600px;">
+  <div class="page-container" style="max-width:600px;">
       <h2 class="page-title">➕ 添加联系人</h2>
 
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
@@ -82,17 +80,14 @@
           <button class="btn btn-secondary" @click="$router.push('/ContactList')">↩ 返回</button>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
 <script>
 import api from '../api'
-import NavBar from '../components/NavBar.vue'
 
 export default {
   name: 'AddNewCt',
-  components: { NavBar },
   data() {
     return {
       userId: '',

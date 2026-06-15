@@ -1,7 +1,5 @@
 <template>
-  <div>
-    <NavBar />
-    <div class="page-container" style="max-width:600px;">
+  <div class="page-container" style="max-width:600px;">
       <h2 class="page-title">📋 联系人详情</h2>
 
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
@@ -98,17 +96,14 @@
       <div v-else class="card" style="text-align:center;padding:40px;color:#999;">
         加载中...
       </div>
-    </div>
   </div>
 </template>
 
 <script>
 import api from '../api'
-import NavBar from '../components/NavBar.vue'
 
 export default {
   name: 'DetailCt',
-  components: { NavBar },
   data() {
     return {
       userId: '',

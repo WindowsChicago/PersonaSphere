@@ -1,7 +1,5 @@
 <template>
-  <div>
-    <NavBar />
-    <div class="page-container" style="max-width:500px;">
+  <div class="page-container" style="max-width:500px;">
       <h2 class="page-title">➕ 添加事项</h2>
 
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
@@ -45,17 +43,14 @@
           <button class="btn btn-secondary" @click="$router.push('/Matter')">↩ 返回</button>
         </div>
       </div>
-    </div>
   </div>
 </template>
 
 <script>
 import api from '../api'
-import NavBar from '../components/NavBar.vue'
 
 export default {
   name: 'AddMatter',
-  components: { NavBar },
   data() {
     return {
       userId: '',

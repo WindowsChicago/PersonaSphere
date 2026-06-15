@@ -1,7 +1,5 @@
 <template>
-  <div>
-    <NavBar />
-    <div class="page-container" style="max-width:500px;">
+  <div class="page-container" style="max-width:500px;">
       <h2 class="page-title">👤 账户设置</h2>
 
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
@@ -64,17 +62,14 @@
           {{ changingPwd ? '修改中...' : '🔒 修改密码' }}
         </button>
       </div>
-    </div>
   </div>
 </template>
 
 <script>
 import api from '../api'
-import NavBar from '../components/NavBar.vue'
 
 export default {
   name: 'Profile',
-  components: { NavBar },
   data() {
     return {
       userId: '',

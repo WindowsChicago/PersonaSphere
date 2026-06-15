@@ -1,7 +1,5 @@
 <template>
-  <div>
-    <NavBar />
-    <div class="page-container">
+  <div class="page-container">
       <!-- 天气信息 -->
       <div class="weather-card">
         <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">⏳ 获取天气中...</div>
@@ -114,17 +112,16 @@
           <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
         </div>
       </div>
-    </div>
+
+
   </div>
 </template>
 
 <script>
 import api from '../api'
-import NavBar from '../components/NavBar.vue'
 
 export default {
   name: 'ContactList',
-  components: { NavBar },
   data() {
     return {
       userId: '',
