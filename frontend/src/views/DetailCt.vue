@@ -11,12 +11,13 @@
         <!-- 头像 -->
         <div class="upload-area" style="margin-bottom:20px;">
           <img
-            :src="avatarPreview || getAvatarUrl(contact.ctId)"
+            :src="avatarPreview || getAvatarUrl(contact.ctId)" @error="e => e.target.src = defaultAvatar"
             class="avatar"
             alt="头像"
             @click="$refs.fileInput.click()"
           />
           <span style="font-size:12px;color:#999;">点击更换头像</span>
+          <button v-if="picName" class="btn btn-outline btn-sm" style="margin-top:6px;" @click="resetContactAvatar">🔄 重置</button>
           <input
             ref="fileInput"
             type="file"
@@ -147,7 +148,7 @@ export default {
       if (this.picName) {
         return `/uploads/${this.picName}`
       }
-      return `/uploads/default.png`
+      return this.defaultAvatar || ''
     },
     async loadDetail() {
       try {
@@ -253,6 +254,19 @@ export default {
       } finally {
         this.loading = false
       }
+    },
+    async resetContactAvatar() {
+      if (!confirm('确定重置为默认头像吗？')) return
+      try {
+        const res = await api.resetContactAvatar(this.ctId)
+        if (res.code === 200) {
+          this.picName = ''
+          this.avatarPreview = ''
+          alert('头像已重置')
+        } else {
+          alert(res.message || '重置失败')
+        }
+      } catch (e) { alert('重置失败') }
     },
     goMatter() {
       this.$router.push({ path: '/Matter', query: { ctId: this.ctId } })

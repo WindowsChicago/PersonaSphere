@@ -11,7 +11,7 @@
         <!-- 头像上传 -->
         <div class="upload-area" style="margin-bottom:20px;">
           <img
-            :src="avatarPreview || '/uploads/default.png'"
+            :src="avatarPreview || defaultAvatar" @error="e => e.target.src = defaultAvatar"
             class="avatar"
             alt="头像"
             @click="$refs.fileInput.click()"

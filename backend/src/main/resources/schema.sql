@@ -92,8 +92,19 @@ BEGIN
 END
 GO
 
+-- =============================================-- 兼容已有数据库：扩大 pic_name 列宽
 -- =============================================
--- 初始测试数据
+IF EXISTS (SELECT * FROM sysobjects WHERE name='user_pic_info' AND xtype='U')
+BEGIN
+    ALTER TABLE user_pic_info ALTER COLUMN pic_name VARCHAR(50) NOT NULL;
+END
+IF EXISTS (SELECT * FROM sysobjects WHERE name='contact_pic_info' AND xtype='U')
+BEGIN
+    ALTER TABLE contact_pic_info ALTER COLUMN pic_name VARCHAR(50) NOT NULL;
+END
+GO
+
+-- =============================================-- 初始测试数据
 -- =============================================
 IF NOT EXISTS (SELECT * FROM user_info WHERE user_id = 'admin')
 BEGIN

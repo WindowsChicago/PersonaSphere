@@ -4,7 +4,7 @@
     <div class="page-container">
       <!-- 天气信息 -->
       <div class="weather-card">
-        <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">⏳ 定位中...</div>
+        <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">⏳ 获取天气中...</div>
         <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">{{ weatherError }}</div>
         <template v-else>
           <div style="font-size:13px;font-weight:600;opacity:0.9;width:100%;text-align:center;margin-bottom:6px;">📍 {{ weatherCityName || '当前位置' }}</div>
@@ -59,7 +59,7 @@
               </tr>
               <tr v-for="ct in filteredList" :key="ct.ctId">
                 <td>
-                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" />
+                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = defaultAvatar" />
                 </td>
                 <td>{{ ct.ctName }}</td>
                 <td>
@@ -121,7 +121,7 @@ export default {
       weatherLon: 116.4,
       weatherCityName: '',
       weatherDays: [],
-      weatherLoading: false,
+      weatherLoading: true,
       weatherError: ''
     }
   },
@@ -237,7 +237,7 @@ export default {
       if (ct.picName) {
         return `/uploads/${ct.picName}`
       }
-      return `/uploads/default.png`
+      return this.defaultAvatar || ''
     },
     async loadWeather() {
       this.weatherLoading = true
@@ -261,6 +261,14 @@ export default {
           'Light snow': '🌨️', 'Moderate snow': '🌨️',
           'Thunder': '⛈️'
         }
+        const weatherChinese = {
+          'Sunny': '晴', 'Clear': '晴',
+          'Partly cloudy': '多云', 'Cloudy': '阴',
+          'Overcast': '阴', 'Mist': '雾', 'Fog': '雾',
+          'Light rain': '小雨', 'Moderate rain': '中雨', 'Heavy rain': '大雨',
+          'Light snow': '小雪', 'Moderate snow': '中雪',
+          'Thunder': '雷暴'
+        }
         const labels = ['今天', '明天', '后天']
 
         for (let i = 0; i < Math.min(weatherArr.length, 3); i++) {
@@ -268,12 +276,28 @@ export default {
           const desc = day.hourly && day.hourly[4]
             ? (day.hourly[4].weatherDesc[0]?.value || '')
             : ''
-          const iconKey = Object.keys(weatherIcons).find(k => desc.includes(k))
+          // 格式化日期：2026-06-15 → 6月15日
+          let dateStr = ''
+          if (day.date) {
+            const parts = day.date.split('-')
+            if (parts.length === 3) {
+              dateStr = `${parseInt(parts[1])}/${parseInt(parts[2])}`
+            }
+          }
+          // 匹配天气描述（支持多云转晴等组合），转为中文
+          const matched = Object.keys(weatherChinese).filter(k => desc.includes(k))
+          let chineseDesc = ''
+          if (matched.length >= 2) {
+            chineseDesc = weatherChinese[matched[0]] + '转' + weatherChinese[matched[matched.length - 1]]
+          } else if (matched.length === 1) {
+            chineseDesc = weatherChinese[matched[0]]
+          }
+          const iconKey = matched.length > 0 ? matched[0] : ''
           this.weatherDays.push({
-            label: labels[i],
+            label: dateStr ? `${labels[i]} ${dateStr}` : labels[i],
             icon: iconKey ? weatherIcons[iconKey] : '🌤️',
             temp: `${day.maxtempC}°/${day.mintempC}°`,
-            desc: desc
+            desc: chineseDesc || desc
           })
         }
       } catch (e) {

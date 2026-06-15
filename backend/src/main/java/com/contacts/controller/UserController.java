@@ -56,4 +56,73 @@ public class UserController {
         LOGGER.info("用户登录成功, userId: {}", userId);
         return ApiResponse.success("登录成功", result);
     }
+
+    /** 获取用户信息 */
+    @GetMapping("/info")
+    public ApiResponse getInfo(@RequestParam String userId) {
+        if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        if (dbUtil.getUser(userId.trim()) == null) return ApiResponse.error("用户不存在");
+        String pic = dbUtil.getUserPic(userId.trim());
+        Map<String, String> result = new java.util.HashMap<>();
+        result.put("userId", userId.trim());
+        result.put("userPic", pic != null ? pic : "");
+        return ApiResponse.success(result);
+    }
+
+    /** 修改密码 */
+    @PutMapping("/password")
+    public ApiResponse changePassword(@RequestBody Map<String, String> data) {
+        String userId = data.get("userId");
+        String oldPwd = data.get("oldPassword");
+        String newPwd = data.get("newPassword");
+        if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        if (oldPwd == null || oldPwd.trim().isEmpty()) return ApiResponse.error("旧密码不能为空");
+        if (newPwd == null || newPwd.trim().isEmpty()) return ApiResponse.error("新密码不能为空");
+        if (newPwd.trim().length() > 20) return ApiResponse.error("密码不能超过20位");
+        String stored = dbUtil.getUser(userId.trim());
+        if (stored == null) return ApiResponse.error("用户不存在");
+        if (!stored.equals(oldPwd.trim())) return ApiResponse.error("旧密码错误");
+        if (dbUtil.updatePassword(userId.trim(), newPwd.trim())) {
+            return ApiResponse.success("密码修改成功", null);
+        }
+        return ApiResponse.error("修改失败");
+    }
+
+    /** 重置用户头像 */
+    @DeleteMapping("/avatar")
+    public ApiResponse resetAvatar(@RequestParam String userId) {
+        if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        dbUtil.resetUserPic(userId.trim());
+        return ApiResponse.success("头像已重置", null);
+    }
+
+    /** 注册新用户 */
+    @PostMapping("/register")
+    public ApiResponse register(@RequestBody Map<String, String> data) {
+        String userId = data.get("userId");
+        String password = data.get("password");
+
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        if (userId.trim().length() > 10) {
+            return ApiResponse.error("用户ID不能超过10位");
+        }
+        if (password == null || password.trim().isEmpty()) {
+            return ApiResponse.error("密码不能为空");
+        }
+        if (password.trim().length() > 20) {
+            return ApiResponse.error("密码不能超过20位");
+        }
+        // 检查是否已存在
+        if (dbUtil.getUser(userId.trim()) != null) {
+            return ApiResponse.error("该用户ID已被注册");
+        }
+        boolean success = dbUtil.addUser(userId.trim(), password.trim());
+        if (success) {
+            LOGGER.info("用户注册成功, userId: {}", userId);
+            return ApiResponse.success("注册成功", null);
+        }
+        return ApiResponse.error("注册失败，请重试");
+    }
 }

@@ -918,4 +918,126 @@ public class DBUtil {
         }
         return false;
     }
+
+    // =============================================
+    // 扩展：注册新用户
+    // =============================================
+    /** 注册新用户 */
+    public boolean addUser(String userId, String password) {
+        if (userId == null || userId.trim().isEmpty() || password == null || password.trim().isEmpty()) {
+            LOGGER.warn("addUser: 参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "INSERT INTO user_info (user_id, user_password) VALUES (?, ?)";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setString(2, password.trim());
+            int rows = ps.executeUpdate();
+            LOGGER.info("addUser: userId={}, 影响行数={}", userId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("addUser插入异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 扩展：更新/设置用户头像
+    // =============================================
+    /** 更新用户头像（存在则UPDATE，不存在则INSERT） */
+    public boolean updateUserPic(String userId, String picName) {
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("updateUserPic: userId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String checkSql = "SELECT COUNT(*) FROM user_pic_info WHERE user_id = ?";
+            ps = conn.prepareStatement(checkSql);
+            ps.setString(1, userId.trim());
+            ResultSet rs = ps.executeQuery();
+            boolean exists = false;
+            if (rs.next()) { exists = rs.getInt(1) > 0; }
+            rs.close();
+            ps.close();
+
+            if (exists) {
+                String updateSql = "UPDATE user_pic_info SET pic_name = ? WHERE user_id = ?";
+                ps = conn.prepareStatement(updateSql);
+                ps.setString(1, picName);
+                ps.setString(2, userId.trim());
+            } else {
+                String insertSql = "INSERT INTO user_pic_info (pic_id, user_id, pic_name) VALUES (?, ?, ?)";
+                ps = conn.prepareStatement(insertSql);
+                ps.setString(1, "UP" + String.format("%03d", System.currentTimeMillis() % 1000));
+                ps.setString(2, userId.trim());
+                ps.setString(3, picName);
+            }
+            int rows = ps.executeUpdate();
+            LOGGER.info("updateUserPic: userId={}, picName={}, 影响行数={}", userId, picName, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updateUserPic异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    /** 重置用户头像（删除pic记录） */
+    public boolean resetUserPic(String userId) {
+        if (userId == null || userId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            ps = conn.prepareStatement("DELETE FROM user_pic_info WHERE user_id = ?");
+            ps.setString(1, userId.trim());
+            ps.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            LOGGER.error("resetUserPic异常, userId: {}", userId, e);
+        } finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /** 重置联系人头像 */
+    public boolean resetContactPic(String ctId) {
+        if (ctId == null || ctId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            ps = conn.prepareStatement("DELETE FROM contact_pic_info WHERE ct_id = ?");
+            ps.setString(1, ctId.trim());
+            ps.executeUpdate();
+            return true;
+        } catch (SQLException e) {
+            LOGGER.error("resetContactPic异常, ctId: {}", ctId, e);
+        } finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /** 修改用户密码 */
+    public boolean updatePassword(String userId, String newPassword) {
+        if (userId == null || userId.trim().isEmpty() || newPassword == null) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE user_info SET user_password = ? WHERE user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, newPassword);
+            ps.setString(2, userId.trim());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updatePassword异常, userId: {}", userId, e);
+        } finally { closeResources(conn, ps, null); }
+        return false;
+    }
 }

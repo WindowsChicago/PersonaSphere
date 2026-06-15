@@ -233,6 +233,14 @@ public class ContactController {
         }
     }
 
+    /** 重置联系人头像 */
+    @DeleteMapping("/avatar")
+    public ApiResponse resetAvatar(@RequestParam String ctId) {
+        if (ctId == null || ctId.trim().isEmpty()) return ApiResponse.error("联系人ID不能为空");
+        boolean ok = dbUtil.resetContactPic(ctId.trim());
+        return ok ? ApiResponse.success("头像已重置", null) : ApiResponse.error("重置失败");
+    }
+
     /**
      * 获取最大联系人ID（用于前端生成新ID）
      */

@@ -115,6 +115,12 @@ public class FileController {
             Path filePath = Paths.get(uploadPath, savedName);
             Files.write(filePath, file.getBytes());
 
+            boolean dbSuccess = dbUtil.updateUserPic(userId.trim(), savedName);
+            if (!dbSuccess) {
+                LOGGER.error("更新用户头像DB失败, userId: {}", userId);
+                return ApiResponse.error("头像保存失败，请重试");
+            }
+
             Map<String, String> result = new HashMap<>();
             result.put("picName", savedName);
             LOGGER.info("上传用户头像成功, userId: {}, picName: {}", userId, savedName);

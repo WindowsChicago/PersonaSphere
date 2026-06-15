@@ -41,7 +41,7 @@
               </tr>
               <tr v-for="ct in filteredList" :key="ct.ctId">
                 <td>
-                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" />
+                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = defaultAvatar" />
                 </td>
                 <td>{{ ct.ctName }}</td>
                 <td>
@@ -138,7 +138,7 @@ export default {
       if (ct.picName) {
         return `/uploads/${ct.picName}`
       }
-      return `/uploads/default.png`
+      return this.defaultAvatar || ''
     },
     async loadBlackList() {
       try {

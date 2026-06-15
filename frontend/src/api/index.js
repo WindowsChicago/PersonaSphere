@@ -23,6 +23,26 @@ export default {
     return apiClient.post('/user/login', { userId, password })
   },
 
+  register(userId, password) {
+    return apiClient.post('/user/register', { userId, password })
+  },
+
+  getUserInfo(userId) {
+    return apiClient.get('/user/info', { params: { userId } })
+  },
+
+  changePassword(userId, oldPassword, newPassword) {
+    return apiClient.put('/user/password', { userId, oldPassword, newPassword })
+  },
+
+  resetUserAvatar(userId) {
+    return apiClient.delete('/user/avatar', { params: { userId } })
+  },
+
+  resetContactAvatar(ctId) {
+    return apiClient.delete('/contact/avatar', { params: { ctId } })
+  },
+
   // 联系人相关
   getContactList(userId, page = 1, pageSize = 6, ctDelete = 0) {
     return apiClient.get('/contact/list', { params: { userId, page, pageSize, ctDelete } })

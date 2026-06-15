@@ -6,6 +6,16 @@ const routes = [
     redirect: '/Login'
   },
   {
+    path: '/Profile',
+    name: 'Profile',
+    component: () => import('../views/Profile.vue')
+  },
+  {
+    path: '/Register',
+    name: 'Register',
+    component: () => import('../views/Register.vue')
+  },
+  {
     path: '/Login',
     name: 'Login',
     component: () => import('../views/Login.vue')
