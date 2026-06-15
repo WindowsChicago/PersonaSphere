@@ -1,7 +1,5 @@
 <template>
   <div class="page-container" style="max-width:500px;">
-      <h2 class="page-title"><span v-html="$icons.add" style="vertical-align:middle;margin-right:6px;"></span>添加事项</h2>
-
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
       <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
 

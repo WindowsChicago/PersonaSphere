@@ -1,7 +1,5 @@
 <template>
   <div class="page-container" style="max-width:600px;">
-      <h2 class="page-title"><span v-html="$icons.detail" style="vertical-align:middle;margin-right:6px;"></span>联系人详情</h2>
-
       <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
       <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
 

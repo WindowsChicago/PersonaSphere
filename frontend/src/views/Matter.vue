@@ -1,7 +1,5 @@
 <template>
   <div class="page-container">
-      <h2 class="page-title"><span v-html="$icons.list" style="vertical-align:middle;margin-right:6px;"></span>联系人事项提醒</h2>
-
       <div class="card">
         <!-- 操作栏 -->
         <div class="search-bar">

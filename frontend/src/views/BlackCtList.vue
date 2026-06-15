@@ -1,7 +1,5 @@
 <template>
   <div class="page-container">
-      <h2 class="page-title"><span v-html="$icons.block" style="vertical-align:middle;margin-right:6px;"></span>黑名单列表</h2>
-
       <div class="card">
         <div class="search-bar">
           <input

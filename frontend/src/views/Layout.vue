@@ -27,14 +27,6 @@
         </router-link>
       </nav>
 
-      <div class="metro-sidebar-footer" v-show="!isCollapse">
-        <div class="sidebar-user">
-          <img :src="userAvatar" class="avatar avatar-sm" style="border-color:#444;cursor:pointer;" alt="头像"
-            @error="e => e.target.src = defaultAvatar" @click="$refs.userFileInput.click()" />
-          <span class="sidebar-user-name">{{ userId }}</span>
-          <input ref="userFileInput" type="file" accept="image/*" style="display:none;" @change="handleUserPicUpload" />
-        </div>
-      </div>
     </aside>
 
     <!-- 主区域 -->
@@ -51,8 +43,31 @@
           <h1 class="header-title">{{ currentTitle }}</h1>
         </div>
         <div class="header-right">
-          <span class="header-user">{{ userId }}</span>
-          <button class="logout-btn" @click="handleLogout"><span v-html="$icons.logout" style="vertical-align:middle;margin-right:4px;"></span>退出</button>
+          <div class="header-user-menu">
+            <div class="header-user-info" @click="toggleUserMenu">
+              <img :src="userAvatar" class="avatar avatar-sm" alt="头像" @error="e => e.target.src = defaultAvatar" />
+              <span class="header-user-name">{{ userId }}</span>
+              <svg class="menu-arrow" :class="{ open: showUserMenu }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+            <transition name="menu-drop">
+              <div v-if="showUserMenu" class="user-dropdown" @click.stop>
+                <div class="dropdown-item" @click="triggerAvatarUpload">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
+                  <span>修改头像</span>
+                </div>
+                <div class="dropdown-item" @click="goToProfile">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>
+                  <span>账户设置</span>
+                </div>
+                <div class="dropdown-divider"></div>
+                <div class="dropdown-item logout-item" @click="handleLogout">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  <span>退出登录</span>
+                </div>
+              </div>
+            </transition>
+          </div>
+          <input ref="userFileInput" type="file" accept="image/*" style="display:none;" @change="handleUserPicUpload" />
         </div>
       </header>
       <main class="metro-content">
@@ -76,6 +91,7 @@ export default {
       userId: '',
       userPic: '',
       isCollapse: false,
+      showUserMenu: false,
       menuItems: [
         { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
         { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
@@ -103,6 +119,25 @@ export default {
   },
   methods: {
     isActive(path) { return this.$route.path === path },
+    toggleUserMenu() {
+      this.showUserMenu = !this.showUserMenu
+    },
+    triggerAvatarUpload() {
+      this.showUserMenu = false
+      this.$nextTick(() => { this.$refs.userFileInput.click() })
+    },
+    goToProfile() {
+      this.showUserMenu = false
+      if (this.$route.path !== '/Profile') {
+        this.$router.push('/Profile')
+      }
+    },
+    onDocumentClick(e) {
+      const menu = this.$el.querySelector('.header-user-menu')
+      if (menu && !menu.contains(e.target)) {
+        this.showUserMenu = false
+      }
+    },
     handleLogout() {
       sessionStorage.clear()
       this.$router.push('/Login')
@@ -127,6 +162,12 @@ export default {
         }
       } catch (e) { alert('上传失败') }
     }
+  },
+  mounted() {
+    document.addEventListener('click', this.onDocumentClick)
+  },
+  beforeDestroy() {
+    document.removeEventListener('click', this.onDocumentClick)
   }
 }
 </script>
@@ -166,10 +207,7 @@ export default {
   width: 3px; background: #1a73e8;
 }
 
-/* 侧边栏底部用户 */
-.metro-sidebar-footer { padding: 12px 16px; border-top: 1px solid #2a2a2a; }
-.sidebar-user { display: flex; align-items: center; gap: 8px; }
-.sidebar-user-name { font-size: 13px; color: #ccc; }
+
 
 /* 主区域 */
 .metro-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #f0f2f5; }
@@ -187,13 +225,47 @@ export default {
 }
 .hamburger-btn:hover { color: #1a73e8; }
 .header-title { font-size: 18px; font-weight: 300; color: #1a1a1a; margin: 0; }
-.header-right { display: flex; align-items: center; gap: 12px; }
-.header-user { font-size: 13px; color: #666; }
-.logout-btn {
-  background: none; border: 1px solid #d0d0d0;
-  padding: 4px 14px; font-size: 13px; cursor: pointer; color: #666;
+.header-right { display: flex; align-items: center; gap: 12px; position: relative; }
+
+/* 用户菜单触发区 */
+.header-user-menu { position: relative; }
+.header-user-info {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 10px; cursor: pointer; user-select: none;
+  transition: background 0.15s;
 }
-.logout-btn:hover { border-color: #e74c3c; color: #e74c3c; }
+.header-user-info:hover { background: rgba(0,0,0,0.04); }
+.menu-arrow {
+  color: #999; flex-shrink: 0; transition: transform 0.2s;
+}
+.menu-arrow.open { transform: rotate(180deg); }
+.header-user-name { font-size: 13px; color: #666; }
+
+/* 下拉菜单 */
+.user-dropdown {
+  position: absolute; top: calc(100% + 4px); right: 0;
+  min-width: 170px; background: #fff;
+  border: 1px solid #e0e0e0; padding: 4px 0;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+  z-index: 1000;
+}
+.dropdown-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 18px; font-size: 14px; color: #333;
+  cursor: pointer; transition: background 0.1s; white-space: nowrap;
+}
+.dropdown-item:hover { background: #f5f5f5; }
+.dropdown-item svg { flex-shrink: 0; color: #888; }
+.dropdown-divider { height: 1px; background: #eee; margin: 4px 0; }
+.logout-item { color: #e74c3c; }
+.logout-item:hover { background: #fef2f2; }
+.logout-item svg { color: #e74c3c; }
+
+/* 下拉动画 */
+.menu-drop-enter-active { transition: all 0.18s ease-out; }
+.menu-drop-leave-active { transition: all 0.12s ease-in; }
+.menu-drop-enter-from,
+.menu-drop-leave-to { opacity: 0; transform: translateY(-6px); }
 
 /* 内容区 */
 .metro-content { flex: 1; overflow-y: auto; }

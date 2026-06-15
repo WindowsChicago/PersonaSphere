@@ -29,23 +29,29 @@
       <!-- 操作栏 -->
       <div class="card">
         <div class="search-bar">
-          <input
-            v-model="searchKeyword"
-            class="form-input"
-            placeholder="搜索姓名或电话..."
-            @keyup.enter="handleSearch"
-          />
-          <select v-model="genderFilter" class="form-select" @change="handleSearch">
-            <option value="">全部性别</option>
-            <option value="男">男</option>
-            <option value="女">女</option>
-          </select>
-          <button class="btn btn-primary btn-sm" @click="toggleSort"><span v-html="$icons.sort"></span> 排序</button>
-          <button class="btn btn-primary btn-sm" @click="handleSearch"><span v-html="$icons.search"></span> 搜索</button>
-          <button class="btn btn-secondary btn-sm" @click="handleReset"><span v-html="$icons.refresh"></span> 重置</button>
-          <div style="flex:1;"></div>
-          <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')"><span v-html="$icons.add"></span> 添加联系人</button>
-          <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')"><span v-html="$icons.list"></span> 事项提醒</button>
+          <!-- 第1行：搜索框 + 搜索/重置按钮 -->
+          <div class="search-row">
+            <input
+              v-model="searchKeyword"
+              class="form-input search-input"
+              placeholder="搜索姓名或电话..."
+              @keyup.enter="handleSearch"
+            />
+            <button class="btn btn-primary btn-sm" @click="handleSearch"><span v-html="$icons.search"></span> 搜索</button>
+            <button class="btn btn-secondary btn-sm" @click="handleReset"><span v-html="$icons.refresh"></span> 重置</button>
+          </div>
+          <!-- 第2行：性别筛选 + 排序 + 添加/事项按钮 -->
+          <div class="action-row">
+            <select v-model="genderFilter" class="form-select action-select" @change="handleSearch">
+              <option value="">全部性别</option>
+              <option value="男">男</option>
+              <option value="女">女</option>
+            </select>
+            <button class="btn btn-primary btn-sm" @click="toggleSort"><span v-html="$icons.sort"></span> 排序</button>
+            <div class="action-spacer"></div>
+            <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')"><span v-html="$icons.add"></span> 添加</button>
+            <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')"><span v-html="$icons.list"></span> 事项</button>
+          </div>
         </div>
 
         <!-- 批量操作栏 -->
@@ -87,11 +93,11 @@
                 </td>
                 <td><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
                 <td>
-                  <div class="btn-group">
-                    <button class="btn btn-sm" :style="{background:ct.ctFavorite?'#fbbc04':'transparent',border:'1px solid #fbbc04',color:ct.ctFavorite?'#fff':'#fbbc04'}" @click="toggleFavorite(ct)" :title="ct.ctFavorite?'取消收藏':'收藏'"><span v-html="ct.ctFavorite ? $icons.starFilled : $icons.star"></span></button>
-                    <button class="btn btn-primary btn-sm" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span> 详情</button>
-                    <button class="btn btn-warning btn-sm" @click="goMatter(ct.ctId)"><span v-html="$icons.list"></span> 事项</button>
-                    <button class="btn btn-danger btn-sm" @click="blockContact(ct.ctId)"><span v-html="$icons.block"></span> 屏蔽</button>
+                  <div class="table-actions">
+                    <button class="btn-icon-only" :class="{ 'fav-active': ct.ctFavorite }" :style="{ color: ct.ctFavorite ? '#fbbc04' : '#aaa' }" @click="toggleFavorite(ct)" :title="ct.ctFavorite ? '取消收藏' : '收藏'"><span v-html="ct.ctFavorite ? $icons.starFilled : $icons.star"></span></button>
+                    <button class="btn btn-primary btn-sm table-btn" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span><span class="btn-text">详情</span></button>
+                    <button class="btn btn-warning btn-sm table-btn" @click="goMatter(ct.ctId)"><span v-html="$icons.list"></span><span class="btn-text">事项</span></button>
+                    <button class="btn btn-danger btn-sm table-btn" @click="blockContact(ct.ctId)"><span v-html="$icons.block"></span><span class="btn-text">屏蔽</span></button>
                   </div>
                 </td>
               </tr>
@@ -501,3 +507,172 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+/* ============================================
+   联系人列表 — 手机竖屏优化
+   ============================================ */
+
+/* --- 搜索栏双行布局（桌面端单行，移动端堆叠） --- */
+.search-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-row .search-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.action-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.action-row .action-select {
+  width: 110px;
+  flex-shrink: 0;
+}
+
+.action-spacer {
+  flex: 1;
+}
+
+/* --- 表格操作按钮 --- */
+.table-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+/* 收藏星标：始终纯图标 */
+.btn-icon-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+  color: #aaa;
+  flex-shrink: 0;
+}
+
+.btn-icon-only:hover {
+  background: #f0f0f0;
+}
+
+.btn-icon-only.fav-active {
+  color: #fbbc04;
+}
+
+/* 操作按钮：桌面端继承全局 btn 样式（蓝/黄/红），手机端变为纯图标 */
+.table-btn {
+  gap: 3px;
+}
+
+.table-btn .btn-text {
+  font-size: 12px;
+}
+
+/* ============================================
+   响应式
+   ============================================ */
+
+/* 手机竖屏：搜索栏改为双行堆叠 */
+@media (max-width: 768px) {
+  .search-bar {
+    flex-direction: column;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .search-row,
+  .action-row {
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .search-row .search-input {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .action-row .action-select {
+    width: 100px;
+  }
+
+  .btn-icon-only {
+    width: 30px;
+    height: 30px;
+  }
+
+  /* 手机端：操作按钮隐藏文字，变为纯图标 */
+  .table-btn {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0;
+    justify-content: center;
+    color: #666;
+    background: transparent;
+  }
+
+  .table-btn .btn-text {
+    display: none;
+  }
+
+  .table-actions {
+    gap: 1px;
+  }
+}
+
+/* 超小屏：更紧凑 */
+@media (max-width: 480px) {
+  .search-row {
+    gap: 6px;
+  }
+
+  .action-row {
+    gap: 6px;
+  }
+
+  .action-row .action-select {
+    width: 88px;
+  }
+
+  .btn-icon-only {
+    width: 28px;
+    height: 28px;
+  }
+
+  .table-btn {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+  }
+
+  .search-row .btn-sm,
+  .action-row .btn-sm {
+    padding: 4px 10px;
+    font-size: 11px;
+    min-height: 28px;
+    white-space: nowrap;
+  }
+}
+</style>
