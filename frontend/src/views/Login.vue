@@ -262,7 +262,6 @@ export default {
   bottom: 0;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
   background: rgba(255, 255, 255, 0.35);
   animation: dotFloat linear infinite;
 }
@@ -304,7 +303,6 @@ export default {
   padding: 10px 14px;
   margin-bottom: 18px;
   font-size: 13px;
-  border-radius: 4px;
   animation: shake 0.5s ease;
 }
 
@@ -406,7 +404,6 @@ export default {
   width: 18px;
   height: 18px;
   border: 2px solid #ccc;
-  border-radius: 3px;
   position: relative;
   transition: all 0.2s ease;
   flex-shrink: 0;

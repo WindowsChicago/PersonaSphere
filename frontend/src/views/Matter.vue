@@ -22,7 +22,7 @@
           <button class="btn btn-success btn-sm" @click="$router.push('/AddMatter')"><span v-html="$icons.add"></span> 添加事项</button>
         </div>
 
-        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
+        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
           <span>已选 <b>{{ selectedCount }}</b> 个</span>
           <button v-if="hasSelectedPending" class="btn btn-success btn-sm" @click="batchComplete"><span v-html="$icons.complete"></span> 批量完成</button>
           <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel"><span v-html="$icons.cancel"></span> 批量取消</button>

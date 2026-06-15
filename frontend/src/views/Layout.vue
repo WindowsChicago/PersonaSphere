@@ -1,7 +1,10 @@
 <template>
-  <div class="metro-layout">
+  <div class="metro-layout" :class="{ 'is-mobile': isMobile }">
     <!-- 侧边栏 -->
-    <aside class="metro-sidebar" :class="{ collapsed: isCollapse }">
+    <transition name="sidebar-backdrop">
+      <div v-if="isMobile && sidebarVisible" class="sidebar-backdrop" @click="closeSidebar"></div>
+    </transition>
+    <aside class="metro-sidebar" :class="sidebarClasses">
       <div class="metro-logo">
         <svg class="logo-icon" viewBox="0 0 32 32" fill="none" width="28" height="28">
           <circle cx="16" cy="10" r="6" stroke="currentColor" stroke-width="1.5"/>
@@ -13,7 +16,7 @@
       <nav class="metro-nav">
         <router-link v-for="item in menuItems" :key="item.path" :to="item.path"
           class="metro-nav-item" :class="{ active: isActive(item.path) }" :title="item.title"
-          @click="item.path === '/ContactList' && isActive('/ContactList') ? refreshContactList() : null">
+          @click="handleNavClick(item.path)">
           <span class="nav-icon">
             <svg v-if="item.icon==='contacts'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
             <svg v-else-if="item.icon==='add'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/><line x1="19" y1="2" x2="19" y2="8" /><line x1="16" y1="5" x2="22" y2="5" /></svg>
@@ -33,7 +36,7 @@
     <div class="metro-main">
       <header class="metro-header">
         <div class="header-left">
-          <button class="hamburger-btn" @click="isCollapse = !isCollapse">
+          <button class="hamburger-btn" @click="toggleSidebar">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
               <line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
               <line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -92,6 +95,8 @@ export default {
       userPic: '',
       isCollapse: false,
       showUserMenu: false,
+      isMobile: false,
+      sidebarVisible: false,
       menuItems: [
         { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
         { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
@@ -103,6 +108,12 @@ export default {
     }
   },
   computed: {
+    sidebarClasses() {
+      if (this.isMobile) {
+        return { open: this.sidebarVisible }
+      }
+      return { collapsed: this.isCollapse }
+    },
     currentTitle() {
       const item = this.menuItems.find(m => m.path === this.$route.path)
       return item ? item.title : ''
@@ -119,6 +130,30 @@ export default {
   },
   methods: {
     isActive(path) { return this.$route.path === path },
+    checkScreenSize() {
+      this.isMobile = window.innerWidth < 768
+      if (!this.isMobile) {
+        this.sidebarVisible = false
+      }
+    },
+    toggleSidebar() {
+      if (this.isMobile) {
+        this.sidebarVisible = !this.sidebarVisible
+      } else {
+        this.isCollapse = !this.isCollapse
+      }
+    },
+    closeSidebar() {
+      this.sidebarVisible = false
+    },
+    handleNavClick(path) {
+      if (this.isMobile) {
+        this.sidebarVisible = false
+      }
+      if (path === '/ContactList' && this.isActive('/ContactList')) {
+        this.refreshContactList()
+      }
+    },
     toggleUserMenu() {
       this.showUserMenu = !this.showUserMenu
     },
@@ -165,9 +200,12 @@ export default {
   },
   mounted() {
     document.addEventListener('click', this.onDocumentClick)
+    this.checkScreenSize()
+    window.addEventListener('resize', this.checkScreenSize)
   },
   beforeDestroy() {
     document.removeEventListener('click', this.onDocumentClick)
+    window.removeEventListener('resize', this.checkScreenSize)
   }
 }
 </script>
@@ -175,12 +213,18 @@ export default {
 <style scoped>
 .metro-layout { display: flex; height: 100vh; overflow: hidden; }
 
-/* 侧边栏 */
+/* 侧边栏 —— UWP Acrylic 亚克力透明 */
 .metro-sidebar {
-  width: 220px; background: #1a1a1a; color: #fff;
+  width: 220px;
+  background: #1a1a1a; /* 不支持 backdrop-filter 的降级 */
+  background: rgba(18, 18, 18, 0.65);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  color: #fff;
   display: flex; flex-direction: column;
   transition: width 0.2s cubic-bezier(0.4,0,0.2,1);
   flex-shrink: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
 }
 .metro-sidebar.collapsed { width: 60px; }
 
@@ -277,12 +321,37 @@ export default {
 .metro-slide-enter-from { opacity: 0; transform: translateX(12px); }
 .metro-slide-leave-to { opacity: 0; transform: translateX(-12px); }
 
-/* 移动端 */
+/* 移动端 —— UWP 覆盖模式 */
 @media (max-width: 768px) {
-  .metro-sidebar { width: 60px; }
-  .metro-sidebar .logo-text,
-  .metro-sidebar .nav-label,
-  .metro-sidebar-footer { display: none; }
+  /* 侧边栏浮动覆盖 */
+  .metro-sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0;
+    z-index: 100;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+  .metro-sidebar.open {
+    transform: translateX(0);
+    box-shadow: 4px 0 20px rgba(0,0,0,0.3);
+  }
+
+  /* 遮罩 */
+  .sidebar-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 99;
+  }
+
+  /* 遮罩过渡 */
+  .sidebar-backdrop-enter-active,
+  .sidebar-backdrop-leave-active {
+    transition: opacity 0.25s;
+  }
+  .sidebar-backdrop-enter-from,
+  .sidebar-backdrop-leave-to {
+    opacity: 0;
+  }
+
   .metro-header { padding: 0 12px; }
 }
 </style>

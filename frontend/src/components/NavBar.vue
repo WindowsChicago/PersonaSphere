@@ -9,7 +9,7 @@
       <router-link to="/BlackCtList" :class="{ active: $route.path === '/BlackCtList' }" @click="menuOpen = false">黑名单</router-link>
       <router-link to="/Matter" :class="{ active: $route.path === '/Matter' }" @click="menuOpen = false">
         事项
-        <span v-if="upcomingCount > 0" style="background:#ea4335;color:#fff;border-radius:10px;padding:1px 6px;font-size:11px;margin-left:2px;">{{ upcomingCount }}</span>
+        <span v-if="upcomingCount > 0" style="background:#ea4335;color:#fff;padding:1px 6px;font-size:11px;margin-left:2px;">{{ upcomingCount }}</span>
       </router-link>
       <router-link to="/Profile" :class="{ active: $route.path === '/Profile' }" @click="menuOpen = false">👤 账户</router-link>
       <button @click="handleLogout">退出登录</button>

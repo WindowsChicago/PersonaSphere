@@ -1,9 +1,11 @@
 <template>
   <div class="page-container">
-      <!-- 天气信息 -->
-      <div class="weather-card">
-        <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">获取天气中...</div>
-        <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">{{ weatherError }}</div>
+      <!-- 仪表盘：天气 + 统计 -->
+      <div class="dashboard-row">
+        <!-- 天气信息 -->
+        <div class="weather-card">
+        <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;flex:1;text-align:center;">获取天气中...</div>
+        <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;flex:1;text-align:center;">{{ weatherError }}</div>
         <template v-else>
           <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px;">
             <span style="font-size:13px;font-weight:600;opacity:0.9;">{{ weatherCityName || '当前位置' }}</span>
@@ -18,12 +20,13 @@
         </template>
       </div>
 
-      <!-- 统计面板 -->
-      <div class="card" style="display:flex;gap:12px;flex-wrap:wrap;padding:16px 20px;">
-        <div v-for="s in statsCards" :key="s.label" style="flex:1;min-width:100px;text-align:center;padding:8px;background:#f8fafc;border-radius:8px;">
+        <!-- 统计面板 -->
+        <div class="card stats-panel" style="display:flex;gap:12px;flex-wrap:wrap;padding:16px 20px;">
+        <div v-for="s in statsCards" :key="s.label" style="flex:1;min-width:100px;text-align:center;padding:8px;background:#f8fafc;">
           <div style="font-size:24px;font-weight:700;color:#1a73e8;">{{ s.value }}</div>
           <div style="font-size:12px;color:#888;margin-top:2px;">{{ s.label }}</div>
         </div>
+      </div>
       </div>
 
       <!-- 操作栏 -->
@@ -47,7 +50,6 @@
               <option value="男">男</option>
               <option value="女">女</option>
             </select>
-            <button class="btn btn-primary btn-sm" @click="toggleSort"><span v-html="$icons.sort"></span> 排序</button>
             <div class="action-spacer"></div>
             <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')"><span v-html="$icons.add"></span> 添加</button>
             <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')"><span v-html="$icons.list"></span> 事项</button>
@@ -55,7 +57,7 @@
         </div>
 
         <!-- 批量操作栏 -->
-        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
+        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
           <span>已选 <b>{{ selectedCount }}</b> 个</span>
           <button class="btn btn-danger btn-sm" @click="batchBlock"><span v-html="$icons.block"></span> 批量屏蔽</button>
           <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
@@ -68,9 +70,9 @@
               <tr>
                 <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
                 <th>头像</th>
-                <th>姓名</th>
-                <th>性别</th>
-                <th>电话</th>
+                <th class="sortable" @click="sortBy('ctName')">姓名<span class="sort-arrow">{{ sortIndicator('ctName') }}</span></th>
+                <th class="sortable" @click="sortBy('ctMf')">性别<span class="sort-arrow">{{ sortIndicator('ctMf') }}</span></th>
+                <th class="sortable" @click="sortBy('ctPhone')">电话<span class="sort-arrow">{{ sortIndicator('ctPhone') }}</span></th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -207,10 +209,7 @@ export default {
           this.statsCards = [
             { label: '联系人', value: d.activeContacts || 0 },
             { label: '收藏', value: d.favoriteContacts || 0 },
-            { label: '待办事项', value: d.pendingMatters || 0 },
-            { label: '今日待办', value: d.todayMatters || 0 },
-            { label: '已完成', value: d.completedMatters || 0 },
-            { label: '黑名单', value: d.blockedContacts || 0 }
+            { label: '待办事项', value: d.pendingMatters || 0 }
           ]
         }
       } catch (e) { /* ignore */ }
@@ -436,12 +435,17 @@ export default {
       this.currentPage = 1
       this.loadContacts()
     },
-    toggleSort() {
-      this.sortAsc = !this.sortAsc
-      if (this.sortAsc) {
-        // 升序时按ID排
-        this.sortField = 'ctId'
+    sortBy(field) {
+      if (this.sortField === field) {
+        this.sortAsc = !this.sortAsc
+      } else {
+        this.sortField = field
+        this.sortAsc = true
       }
+    },
+    sortIndicator(field) {
+      if (this.sortField !== field) return ''
+      return this.sortAsc ? '▲' : '▼'
     },
     changePage(page) {
       if (page < 1 || page > this.totalPage) return
@@ -513,6 +517,23 @@ export default {
    联系人列表 — 手机竖屏优化
    ============================================ */
 
+/* --- 仪表盘行：桌面端天气与统计并排 --- */
+.dashboard-row {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+  margin-bottom: 12px;
+}
+.dashboard-row .weather-card {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.dashboard-row .stats-panel {
+  flex: 1;
+  margin-bottom: 0;
+}
+
 /* --- 搜索栏双行布局（桌面端单行，移动端堆叠） --- */
 .search-bar {
   display: flex;
@@ -533,6 +554,14 @@ export default {
   min-width: 0;
 }
 
+/* 统一搜索栏控件高度（与 btn-sm 32px 对齐） */
+.search-row .form-input,
+.action-row .form-select {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 13px;
+}
+
 .action-row {
   display: flex;
   gap: 8px;
@@ -546,6 +575,21 @@ export default {
 
 .action-spacer {
   flex: 1;
+}
+
+/* 表格标题排序 */
+.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.12s;
+}
+.sortable:hover {
+  color: #1a73e8;
+}
+.sort-arrow {
+  font-size: 10px;
+  margin-left: 3px;
+  color: #1a73e8;
 }
 
 /* --- 表格操作按钮 --- */
@@ -595,6 +639,17 @@ export default {
 
 /* 手机竖屏：搜索栏改为双行堆叠 */
 @media (max-width: 768px) {
+  .dashboard-row {
+    flex-direction: column;
+  }
+  .dashboard-row .weather-card {
+    min-width: 0;
+    margin-bottom: 12px;
+  }
+  .dashboard-row .stats-panel {
+    margin-bottom: 12px;
+  }
+
   .search-bar {
     flex-direction: column;
     gap: 8px;

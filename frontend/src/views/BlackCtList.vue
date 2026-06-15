@@ -13,12 +13,11 @@
             <option value="男">男</option>
             <option value="女">女</option>
           </select>
-          <button class="btn btn-primary btn-sm" @click="toggleSort"><span v-html="$icons.sort"></span> 排序</button>
           <button class="btn btn-primary btn-sm" @click="handleSearch"><span v-html="$icons.search"></span> 搜索</button>
           <button class="btn btn-secondary btn-sm" @click="handleReset"><span v-html="$icons.refresh"></span> 重置</button>
         </div>
 
-        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
+        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
           <span>已选 <b>{{ selectedCount }}</b> 个</span>
           <button class="btn btn-success btn-sm" @click="batchRestore"><span v-html="$icons.restore"></span> 批量还原</button>
           <button class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
@@ -31,9 +30,9 @@
               <tr>
                 <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
                 <th>头像</th>
-                <th>姓名</th>
-                <th>性别</th>
-                <th>电话</th>
+                <th class="sortable" @click="sortBy('ctName')">姓名<span class="sort-arrow">{{ sortIndicator('ctName') }}</span></th>
+                <th class="sortable" @click="sortBy('ctMf')">性别<span class="sort-arrow">{{ sortIndicator('ctMf') }}</span></th>
+                <th class="sortable" @click="sortBy('ctPhone')">电话<span class="sort-arrow">{{ sortIndicator('ctPhone') }}</span></th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -178,11 +177,17 @@ export default {
       this.currentPage = 1
       this.loadBlackList()
     },
-    toggleSort() {
-      this.sortAsc = !this.sortAsc
-      if (this.sortAsc) {
-        this.sortField = 'ctId'
+    sortBy(field) {
+      if (this.sortField === field) {
+        this.sortAsc = !this.sortAsc
+      } else {
+        this.sortField = field
+        this.sortAsc = true
       }
+    },
+    sortIndicator(field) {
+      if (this.sortField !== field) return ''
+      return this.sortAsc ? '▲' : '▼'
     },
     changePage(page) {
       if (page < 1 || page > this.totalPage) return
@@ -253,3 +258,19 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.12s;
+}
+.sortable:hover {
+  color: #1a73e8;
+}
+.sort-arrow {
+  font-size: 10px;
+  margin-left: 3px;
+  color: #1a73e8;
+}
+</style>

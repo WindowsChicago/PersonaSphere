@@ -216,6 +216,7 @@ table tr:hover { background: #f5f8ff; transition: background 0.1s ease; }
   background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
   color: #fff; padding: 16px 20px; margin-bottom: 20px;
   display: flex; align-items: center; gap: 16px; overflow-x: auto;
+  min-height: 96px; box-sizing: border-box;
 }
 .weather-card .weather-day { text-align: center; min-width: 80px; }
 .weather-card .weather-icon { font-size: 28px; }
