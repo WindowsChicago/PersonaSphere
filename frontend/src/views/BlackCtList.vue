@@ -99,7 +99,7 @@ export default {
       userId: '',
       contactList: [],
       currentPage: 1,
-      pageSize: 6,
+      pageSize: 6, // 每页显示条数
       totalPage: 0,
       searchKeyword: '',
       genderFilter: '',

@@ -156,6 +156,7 @@ export default {
       }
       return this.defaultAvatar || ''
     },
+    /** 加载联系人详情及头像信息 */
     async loadDetail() {
       try {
         const res = await api.getContactDetail(this.ctId, this.ctDelete)
@@ -261,6 +262,7 @@ export default {
         this.loading = false
       }
     },
+    /** 重置联系人头像为默认图标 */
     async resetContactAvatar() {
       if (!confirm('确定重置为默认头像吗？')) return
       try {

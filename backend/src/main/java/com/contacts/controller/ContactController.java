@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
 
+/**
+ * 联系人控制器 - 处理联系人的增删改查、收藏、批量操作
+ */
 @RestController
 @RequestMapping("/api/contact")
 public class ContactController {
@@ -22,6 +25,7 @@ public class ContactController {
     @Value("${page.size:6}")
     private int defaultPageSize;
 
+    /** 分页获取联系人列表 */
     @GetMapping("/list")
     public ApiResponse getContactList(
             @RequestParam String userId,
@@ -39,6 +43,7 @@ public class ContactController {
         return ApiResponse.success(result);
     }
 
+    /** 按姓名或电话搜索联系人 */
     @GetMapping("/search")
     public ApiResponse searchContact(
             @RequestParam String userId, @RequestParam String keyword,
@@ -62,6 +67,7 @@ public class ContactController {
         return ApiResponse.success(result);
     }
 
+    /** 获取单个联系人详情 */
     @GetMapping("/detail")
     public ApiResponse getContactDetail(@RequestParam String ctId, @RequestParam(defaultValue = "0") int ctDelete) {
         if (ctId == null || ctId.trim().isEmpty()) return ApiResponse.error("联系人ID不能为空");
@@ -74,6 +80,7 @@ public class ContactController {
         return ApiResponse.success(result);
     }
 
+    /** 添加新联系人，自动生成ctId */
     @PostMapping("/add")
     public ApiResponse addContact(@RequestBody Contact contact) {
         if (contact.getUserId() == null || contact.getUserId().trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
@@ -93,6 +100,7 @@ public class ContactController {
         return ApiResponse.error("添加联系人失败");
     }
 
+    /** 更新联系人全部字段 */
     @PutMapping("/update")
     public ApiResponse updateContact(@RequestBody Contact contact) {
         if (contact.getCtId() == null || contact.getCtId().trim().isEmpty()) return ApiResponse.error("联系人ID不能为空");
@@ -103,6 +111,7 @@ public class ContactController {
         return success ? ApiResponse.success("更新联系人成功", null) : ApiResponse.error("更新联系人失败");
     }
 
+    /** 屏蔽联系人（移入黑名单） */
     @PutMapping("/block")
     public ApiResponse blockContact(@RequestBody Map<String, String> data) {
         String ctId = data.get("ctId");
@@ -110,6 +119,7 @@ public class ContactController {
         return dbUtil.deleteContact(ctId.trim()) ? ApiResponse.success("已加入黑名单", null) : ApiResponse.error("操作失败");
     }
 
+    /** 从黑名单恢复联系人 */
     @PutMapping("/restore")
     public ApiResponse restoreContact(@RequestBody Map<String, String> data) {
         String ctId = data.get("ctId");
@@ -117,6 +127,7 @@ public class ContactController {
         return dbUtil.cancelDeleteContact(ctId.trim()) ? ApiResponse.success("已恢复联系人", null) : ApiResponse.error("操作失败");
     }
 
+    /** 批量屏蔽联系人 */
     @PutMapping("/batchBlock")
     public ApiResponse batchBlock(@RequestBody Map<String, Object> data) {
         @SuppressWarnings("unchecked")
@@ -127,6 +138,7 @@ public class ContactController {
         return ApiResponse.success("已屏蔽" + count + "个联系人", null);
     }
 
+    /** 批量恢复黑名单联系人 */
     @PutMapping("/batchRestore")
     public ApiResponse batchRestore(@RequestBody Map<String, Object> data) {
         @SuppressWarnings("unchecked")
@@ -137,6 +149,7 @@ public class ContactController {
         return ApiResponse.success("已恢复" + count + "个联系人", null);
     }
 
+    /** 批量永久删除联系人及关联数据 */
     @DeleteMapping("/batchPermanent")
     public ApiResponse batchHardDelete(@RequestBody Map<String, Object> data) {
         @SuppressWarnings("unchecked")
@@ -147,18 +160,21 @@ public class ContactController {
         return ApiResponse.success("已永久删除" + count + "个联系人", null);
     }
 
+    /** 永久删除单个联系人 */
     @DeleteMapping("/permanent")
     public ApiResponse hardDelete(@RequestParam String ctId) {
         if (ctId == null || ctId.trim().isEmpty()) return ApiResponse.error("联系人ID不能为空");
         return dbUtil.hardDeleteContact(ctId.trim()) ? ApiResponse.success("已永久删除", null) : ApiResponse.error("删除失败");
     }
 
+    /** 重置联系人头像为默认 */
     @DeleteMapping("/avatar")
     public ApiResponse resetAvatar(@RequestParam String ctId) {
         if (ctId == null || ctId.trim().isEmpty()) return ApiResponse.error("联系人ID不能为空");
         return dbUtil.resetContactPic(ctId.trim()) ? ApiResponse.success("头像已重置", null) : ApiResponse.error("重置失败");
     }
 
+    /** 切换收藏状态 */
     @PutMapping("/favorite")
     public ApiResponse toggleFavorite(@RequestBody Map<String, String> data) {
         String ctId = data.get("ctId");
@@ -168,6 +184,7 @@ public class ContactController {
         return ok ? ApiResponse.success("ok", null) : ApiResponse.error("操作失败");
     }
 
+    /** 获取当前最大联系人ID，用于前端生成新ID */
     @GetMapping("/maxId")
     public ApiResponse getMaxContactId() {
         int maxId = dbUtil.getMaxContactID();

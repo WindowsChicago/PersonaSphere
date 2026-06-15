@@ -20,6 +20,14 @@
         </template>
       </div>
 
+      <!-- 统计面板 -->
+      <div class="card" style="display:flex;gap:12px;flex-wrap:wrap;padding:16px 20px;">
+        <div v-for="s in statsCards" :key="s.label" style="flex:1;min-width:100px;text-align:center;padding:8px;background:#f8fafc;border-radius:8px;">
+          <div style="font-size:24px;font-weight:700;color:#1a73e8;">{{ s.value }}</div>
+          <div style="font-size:12px;color:#888;margin-top:2px;">{{ s.label }}</div>
+        </div>
+      </div>
+
       <!-- 操作栏 -->
       <div class="card">
         <div class="search-bar">
@@ -122,7 +130,7 @@ export default {
       userId: '',
       contactList: [],
       currentPage: 1,
-      pageSize: 6,
+      pageSize: 6, // 每页显示条数，与后端 page.size 配置保持一致
       totalPage: 0,
       searchKeyword: '',
       genderFilter: '',
@@ -136,6 +144,7 @@ export default {
       weatherDays: [],
       weatherLoading: true,
       weatherError: '',
+      statsCards: [],
       selectedIds: new Set()
     }
   },
@@ -182,9 +191,27 @@ export default {
     this.initWeather()
     this.loadContacts()
     this.checkMatterReminders()
+    this.loadStats()
   },
   methods: {
     /** 检查即将到期事项并发送浏览器通知 */
+    /** 加载统计面板数据：联系人数、收藏数、待办数等 */
+    async loadStats() {
+      try {
+        const res = await api.getStats(this.userId)
+        if (res.code === 200) {
+          const d = res.data
+          this.statsCards = [
+            { label: '联系人', value: d.activeContacts || 0 },
+            { label: '⭐ 收藏', value: d.favoriteContacts || 0 },
+            { label: '待办事项', value: d.pendingMatters || 0 },
+            { label: '今日待办', value: d.todayMatters || 0 },
+            { label: '已完成', value: d.completedMatters || 0 },
+            { label: '黑名单', value: d.blockedContacts || 0 }
+          ]
+        }
+      } catch (e) { /* ignore */ }
+    },
     async checkMatterReminders() {
       if (!('Notification' in window)) return
       if (Notification.permission === 'denied') return
@@ -211,7 +238,10 @@ export default {
         })
       } catch (e) { /* ignore */ }
     },
-    /** 自动检测城市，然后加载天气 */
+    /**
+     * 初始化天气：优先使用缓存位置，否则GPS定位 → IP定位兜底
+     * 定位完成后逆地理编码获取地名，再加载天气数据
+     */
     async initWeather() {
       // 先尝试从 localStorage 读取缓存的定位（跨会话保留）
       const cachedLat = localStorage.getItem('weatherLat')
@@ -254,7 +284,10 @@ export default {
       await this.fetchLocationName()
       this.loadWeather()
     },
-    /** 浏览器 GPS 定位（精度最高） */
+    /**
+     * 浏览器原生GPS定位，精度最高（需用户授权）
+     * @returns {Promise<{lat: number, lon: number}>}
+     */
     getBrowserLocation() {
       return new Promise((resolve, reject) => {
         if (!navigator.geolocation) {
@@ -268,7 +301,10 @@ export default {
         )
       })
     },
-    /** 根据经纬度获取实际地名（逆地理编码） */
+    /**
+     * 调用 Nominatim API 根据经纬度反查实际地名
+     * 结果缓存到 localStorage，跨会话保留
+     */
     async fetchLocationName() {
       try {
         const res = await api.getLocationName(this.weatherLat, this.weatherLon)
@@ -295,6 +331,10 @@ export default {
       }
       return this.defaultAvatar || ''
     },
+    /**
+     * 请求 wttr.in API 获取3天天气预报
+     * 解析天气图标、中文描述、组合天气（如晴转多云）
+     */
     async loadWeather() {
       this.weatherLoading = true
       this.weatherError = ''
@@ -405,6 +445,7 @@ export default {
       this.currentPage = page
       this.loadContacts()
     },
+    /** 切换收藏状态，即时更新UI和后端 */
     async toggleFavorite(ct) {
       const action = ct.ctFavorite ? '0' : '1'
       try {
@@ -434,6 +475,7 @@ export default {
         alert('操作失败')
       }
     },
+    /** 切换单个联系人选中状态（批量操作） */
     toggleSelect(ctId) {
       if (this.selectedIds.has(ctId)) this.selectedIds.delete(ctId)
       else this.selectedIds.add(ctId)

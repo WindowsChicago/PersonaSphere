@@ -156,6 +156,10 @@ export default {
     this.loadMatters()
   },
   methods: {
+    /**
+     * 加载事项列表，支持按状态筛选（-1=全部状态）
+     * 全部状态时分三次请求合并结果
+     */
     async loadMatters() {
       try {
         let res
@@ -203,6 +207,7 @@ export default {
         alert('操作失败')
       }
     },
+    /** 切换单个事项选中状态 */
     toggleSelect(id) {
       if (this.selectedIds.has(id)) this.selectedIds.delete(id)
       else this.selectedIds.add(id)
@@ -213,6 +218,7 @@ export default {
       else this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
     },
+    /** 批量完成：仅对待完成事项生效，自动过滤已取消/已完成 */
     async batchComplete() {
       const ids = [...this.selectedIds].filter(id => {
         const m = this.matterList.find(x => x.matterId === id)
@@ -226,6 +232,7 @@ export default {
         else alert(res.message || '操作失败')
       } catch (e) { alert('操作失败') }
     },
+    /** 批量取消：仅对待完成事项生效 */
     async batchCancel() {
       const ids = [...this.selectedIds].filter(id => {
         const m = this.matterList.find(x => x.matterId === id)
@@ -239,6 +246,7 @@ export default {
         else alert(res.message || '操作失败')
       } catch (e) { alert('操作失败') }
     },
+    /** 批量永久删除：仅对已取消/已完成事项生效 */
     async batchHardDelete() {
       const ids = [...this.selectedIds].filter(id => {
         const m = this.matterList.find(x => x.matterId === id)

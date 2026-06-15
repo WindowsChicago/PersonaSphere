@@ -125,6 +125,10 @@ export default {
     return apiClient.get('/matter/contact', { params: { ctId, matterDelete } })
   },
 
+  getStats(userId) {
+    return apiClient.get('/stats', { params: { userId } })
+  },
+
   getUpcomingMatters(userId) {
     return apiClient.get('/matter/upcoming', { params: { userId } })
   },
