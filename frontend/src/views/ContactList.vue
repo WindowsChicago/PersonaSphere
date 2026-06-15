@@ -4,13 +4,17 @@
     <div class="page-container">
       <!-- 天气信息 -->
       <div class="weather-card">
-        <span style="font-size:18px;">🌤️</span>
-        <div v-for="(day, idx) in weatherDays" :key="idx" class="weather-day">
-          <div style="font-size:13px;">{{ day.label }}</div>
-          <div class="weather-icon">{{ day.icon }}</div>
-          <div class="weather-temp">{{ day.temp }}</div>
-        </div>
-        <span style="margin-left:auto;font-size:12px;opacity:0.8;">近三天天气</span>
+        <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">⏳ 定位中...</div>
+        <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;width:100%;text-align:center;">{{ weatherError }}</div>
+        <template v-else>
+          <div style="font-size:13px;font-weight:600;opacity:0.9;width:100%;text-align:center;margin-bottom:6px;">📍 {{ weatherCityName || '当前位置' }}</div>
+          <div v-for="(day, idx) in weatherDays" :key="idx" class="weather-day">
+            <div style="font-size:13px;">{{ day.label }}</div>
+            <div class="weather-icon">{{ day.icon }}</div>
+            <div class="weather-temp">{{ day.temp }}</div>
+            <div style="font-size:10px;opacity:0.8;">{{ day.desc }}</div>
+          </div>
+        </template>
       </div>
 
       <!-- 操作栏 -->
@@ -55,7 +59,7 @@
               </tr>
               <tr v-for="ct in filteredList" :key="ct.ctId">
                 <td>
-                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct.ctId)" alt="头像" />
+                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" />
                 </td>
                 <td>{{ ct.ctName }}</td>
                 <td>
@@ -112,7 +116,13 @@ export default {
       isSearching: false,
       sortField: 'ctId',
       sortAsc: true,
-      weatherDays: []
+      weatherCity: 'Beijing',
+      weatherLat: 39.9,
+      weatherLon: 116.4,
+      weatherCityName: '',
+      weatherDays: [],
+      weatherLoading: false,
+      weatherError: ''
     }
   },
   computed: {
@@ -149,28 +159,128 @@ export default {
       this.$router.push('/Login')
       return
     }
-    this.loadWeather()
+    this.initWeather()
     this.loadContacts()
   },
   methods: {
-    getAvatarUrl(ctId) {
-      return `/uploads/ct_${ctId}_default.png`
+    /** 自动检测城市，然后加载天气 */
+    async initWeather() {
+      // 先尝试从 sessionStorage 读取缓存的定位
+      const cachedLat = sessionStorage.getItem('weatherLat')
+      if (cachedLat) {
+        this.weatherLat = parseFloat(cachedLat)
+        this.weatherLon = parseFloat(sessionStorage.getItem('weatherLon'))
+        this.weatherCityName = sessionStorage.getItem('weatherCityName') || ''
+        this.loadWeather()
+        return
+      }
+      // 方式1：浏览器GPS高精度定位
+      try {
+        const pos = await this.getBrowserLocation()
+        if (pos) {
+          this.weatherLat = pos.lat
+          this.weatherLon = pos.lon
+          sessionStorage.setItem('weatherLat', pos.lat)
+          sessionStorage.setItem('weatherLon', pos.lon)
+          // 逆地理编码获取真实地址名
+          await this.fetchLocationName()
+          this.loadWeather()
+          return
+        }
+      } catch (e) {
+        console.log('GPS定位失败，尝试IP定位')
+      }
+      // 方式2：IP定位兜底
+      try {
+        const resp = await fetch('https://ipapi.co/json/')
+        const geo = await resp.json()
+        if (geo.latitude && geo.longitude) {
+          this.weatherLat = geo.latitude
+          this.weatherLon = geo.longitude
+          sessionStorage.setItem('weatherLat', geo.latitude)
+          sessionStorage.setItem('weatherLon', geo.longitude)
+        }
+      } catch (e) {
+        console.log('IP定位失败，使用默认位置')
+      }
+      await this.fetchLocationName()
+      this.loadWeather()
     },
-    loadWeather() {
-      // 模拟天气数据（实际可接入天气API）
-      const today = new Date()
-      const icons = ['☀️', '⛅', '🌧️', '🌤️', '⛅']
-      const temps = ['28°/22°', '26°/20°', '24°/18°', '30°/24°', '27°/21°']
+    /** 浏览器 GPS 定位（精度最高） */
+    getBrowserLocation() {
+      return new Promise((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error('浏览器不支持GPS'))
+          return
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+          (err) => reject(err),
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 }
+        )
+      })
+    },
+    /** 根据经纬度获取实际地名（逆地理编码） */
+    async fetchLocationName() {
+      try {
+        const res = await api.getLocationName(this.weatherLat, this.weatherLon)
+        const data = typeof res === 'string' ? JSON.parse(res) : (res.data || res)
+        if (data.name) {
+          this.weatherCityName = data.name
+          sessionStorage.setItem('weatherCityName', data.name)
+        }
+      } catch (e) {
+        console.log('获取地名失败')
+      }
+    },
+    getAvatarUrl(ct) {
+      if (ct.picName) {
+        return `/uploads/${ct.picName}`
+      }
+      return `/uploads/default.png`
+    },
+    async loadWeather() {
+      this.weatherLoading = true
+      this.weatherError = ''
       this.weatherDays = []
-      for (let i = 0; i < 3; i++) {
-        const d = new Date(today)
-        d.setDate(d.getDate() + i)
+      try {
+        const res = await api.getWeather(this.weatherLat, this.weatherLon)
+        const data = typeof res === 'string' ? JSON.parse(res) : (res.data || res)
+
+        if (data.error) {
+          this.weatherError = data.error
+          return
+        }
+
+        const weatherArr = data.weather || []
+        const weatherIcons = {
+          'Sunny': '☀️', 'Clear': '☀️',
+          'Partly cloudy': '⛅', 'Cloudy': '☁️',
+          'Overcast': '☁️', 'Mist': '🌫️', 'Fog': '🌫️',
+          'Light rain': '🌧️', 'Moderate rain': '🌧️', 'Heavy rain': '🌧️',
+          'Light snow': '🌨️', 'Moderate snow': '🌨️',
+          'Thunder': '⛈️'
+        }
         const labels = ['今天', '明天', '后天']
-        this.weatherDays.push({
-          label: labels[i],
-          icon: icons[i % icons.length],
-          temp: temps[i % temps.length]
-        })
+
+        for (let i = 0; i < Math.min(weatherArr.length, 3); i++) {
+          const day = weatherArr[i]
+          const desc = day.hourly && day.hourly[4]
+            ? (day.hourly[4].weatherDesc[0]?.value || '')
+            : ''
+          const iconKey = Object.keys(weatherIcons).find(k => desc.includes(k))
+          this.weatherDays.push({
+            label: labels[i],
+            icon: iconKey ? weatherIcons[iconKey] : '🌤️',
+            temp: `${day.maxtempC}°/${day.mintempC}°`,
+            desc: desc
+          })
+        }
+      } catch (e) {
+        console.error('天气加载失败:', e)
+        this.weatherError = '天气加载失败'
+      } finally {
+        this.weatherLoading = false
       }
     },
     async loadContacts() {

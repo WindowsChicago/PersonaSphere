@@ -189,9 +189,11 @@ public class DBUtil {
         try {
             conn = getConnection();
             int offset = (page - 1) * pageSize;
-            String sql = "SELECT ct_id, ct_name, ct_mf, ct_phone FROM contact_info " +
-                         "WHERE user_id = ? AND ct_delete = ? " +
-                         "ORDER BY ct_id " +
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, p.pic_name " +
+                         "FROM contact_info c " +
+                         "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
+                         "WHERE c.user_id = ? AND c.ct_delete = ? " +
+                         "ORDER BY c.ct_id " +
                          "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
@@ -205,6 +207,7 @@ public class DBUtil {
                 contact.setCtName(rs.getString("ct_name"));
                 contact.setCtMf(rs.getString("ct_mf"));
                 contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setPicName(rs.getString("pic_name"));
                 contactList.add(contact);
             }
         } catch (SQLException e) {
@@ -819,9 +822,11 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT ct_id, ct_name, ct_mf, ct_phone FROM contact_info " +
-                         "WHERE user_id = ? AND ct_delete = ? AND (ct_name LIKE ? OR ct_phone LIKE ?) " +
-                         "ORDER BY ct_id";
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, p.pic_name " +
+                         "FROM contact_info c " +
+                         "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
+                         "WHERE c.user_id = ? AND c.ct_delete = ? AND (c.ct_name LIKE ? OR c.ct_phone LIKE ?) " +
+                         "ORDER BY c.ct_id";
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
             ps.setInt(2, ctDelete);
@@ -834,6 +839,7 @@ public class DBUtil {
                 contact.setCtName(rs.getString("ct_name"));
                 contact.setCtMf(rs.getString("ct_mf"));
                 contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setPicName(rs.getString("pic_name"));
                 contactList.add(contact);
             }
         } catch (SQLException e) {

@@ -33,7 +33,7 @@ BEGIN
     CREATE TABLE user_pic_info (
         pic_id CHAR(10) NOT NULL PRIMARY KEY,
         user_id CHAR(10) NOT NULL,
-        pic_name VARCHAR(20) NOT NULL,
+        pic_name VARCHAR(50) NOT NULL,
         CONSTRAINT FK_user_pic_user FOREIGN KEY (user_id) REFERENCES user_info(user_id)
     );
 END
@@ -70,7 +70,7 @@ BEGIN
     CREATE TABLE contact_pic_info (
         pic_id VARCHAR(10) NOT NULL PRIMARY KEY,
         ct_id CHAR(10) NOT NULL,
-        pic_name VARCHAR(10) NOT NULL,
+        pic_name VARCHAR(50) NOT NULL,
         CONSTRAINT FK_contact_pic_contact FOREIGN KEY (ct_id) REFERENCES contact_info(ct_id)
     );
 END

@@ -59,7 +59,7 @@ public class FileController {
             if (originalFilename != null && originalFilename.contains(".")) {
                 suffix = originalFilename.substring(originalFilename.lastIndexOf("."));
             }
-            String savedName = "ct_" + ctId.trim() + "_" + System.currentTimeMillis() + suffix;
+            String savedName = ctId.trim() + suffix;
             Path filePath = Paths.get(uploadPath, savedName);
             Files.write(filePath, file.getBytes());
 
@@ -68,7 +68,11 @@ public class FileController {
             String picId = "CP" + String.format("%03d", maxPicId + 1);
 
             // 更新数据库中的图片记录
-            dbUtil.updateContactPic(ctId.trim(), picId, savedName);
+            boolean dbSuccess = dbUtil.updateContactPic(ctId.trim(), picId, savedName);
+            if (!dbSuccess) {
+                LOGGER.error("更新数据库图片记录失败, ctId: {}", ctId);
+                return ApiResponse.error("头像保存失败，请重试");
+            }
 
             Map<String, String> result = new HashMap<>();
             result.put("picId", picId);
@@ -107,7 +111,7 @@ public class FileController {
             if (originalFilename != null && originalFilename.contains(".")) {
                 suffix = originalFilename.substring(originalFilename.lastIndexOf("."));
             }
-            String savedName = "user_" + userId.trim() + "_" + System.currentTimeMillis() + suffix;
+            String savedName = "user_" + userId.trim() + suffix;
             Path filePath = Paths.get(uploadPath, savedName);
             Files.write(filePath, file.getBytes());
 

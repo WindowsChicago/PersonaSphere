@@ -144,7 +144,10 @@ export default {
   },
   methods: {
     getAvatarUrl(ctId) {
-      return `/uploads/ct_${ctId}_default.png`
+      if (this.picName) {
+        return `/uploads/${this.picName}`
+      }
+      return `/uploads/default.png`
     },
     async loadDetail() {
       try {

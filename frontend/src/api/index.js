@@ -77,6 +77,15 @@ export default {
     return apiClient.put('/matter/complete', { matterId })
   },
 
+  // 天气相关
+  getWeather(lat, lon) {
+    return apiClient.get('/weather/forecast', { params: { lat, lon } })
+  },
+
+  getLocationName(lat, lon) {
+    return apiClient.get('/weather/location', { params: { lat, lon } })
+  },
+
   // 文件上传
   uploadContactPic(file, ctId) {
     const formData = new FormData()
