@@ -8,6 +8,7 @@ const routes = [
     path: '/',
     component: () => import('../views/Layout.vue'),
     children: [
+      { path: 'Home', name: 'Home', component: () => import('../views/Home.vue') },
       { path: 'ContactList', name: 'ContactList', component: () => import('../views/ContactList.vue') },
       { path: 'AddNewCt', name: 'AddNewCt', component: () => import('../views/AddNewCt.vue') },
       { path: 'BlackCtList', name: 'BlackCtList', component: () => import('../views/BlackCtList.vue') },

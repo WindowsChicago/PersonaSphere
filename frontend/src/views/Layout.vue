@@ -18,7 +18,8 @@
           class="metro-nav-item" :class="{ active: isActive(item.path) }" :title="item.title"
           @click="handleNavClick(item.path)">
           <span class="nav-icon">
-            <svg v-if="item.icon==='contacts'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
+            <svg v-if="item.icon==='home'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <svg v-else-if="item.icon==='contacts'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
             <svg v-else-if="item.icon==='add'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/><line x1="19" y1="2" x2="19" y2="8" /><line x1="16" y1="5" x2="22" y2="5" /></svg>
             <svg v-else-if="item.icon==='block'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/></svg>
             <svg v-else-if="item.icon==='bell'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
@@ -36,7 +37,13 @@
     <div class="metro-main">
       <header class="metro-header">
         <div class="header-left">
-          <button class="hamburger-btn" @click="toggleSidebar">
+          <button v-if="!isHomePage" class="hamburger-btn" @click="goBack" title="返回开始屏幕">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"/>
+              <polyline points="12 19 5 12 12 5"/>
+            </svg>
+          </button>
+          <button class="hamburger-btn" @click="toggleSidebar" title="菜单">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
               <line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
               <line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -98,6 +105,7 @@ export default {
       isMobile: false,
       sidebarVisible: false,
       menuItems: [
+        { path: '/Home', title: '开始', icon: 'home' },
         { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
         { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
         { path: '/BlackCtList', title: '黑名单', icon: 'block' },
@@ -108,6 +116,9 @@ export default {
     }
   },
   computed: {
+    isHomePage() {
+      return this.$route.path === '/Home'
+    },
     sidebarClasses() {
       if (this.isMobile) {
         return { open: this.sidebarVisible }
@@ -146,9 +157,15 @@ export default {
     closeSidebar() {
       this.sidebarVisible = false
     },
+    goBack() {
+      this.$router.push('/Home')
+    },
     handleNavClick(path) {
       if (this.isMobile) {
         this.sidebarVisible = false
+      }
+      if (path === '/Home' && this.isActive('/Home')) {
+        this.$router.go(0)
       }
       if (path === '/ContactList' && this.isActive('/ContactList')) {
         this.refreshContactList()

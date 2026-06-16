@@ -1,34 +1,5 @@
 <template>
   <div class="page-container">
-      <!-- 仪表盘：天气 + 统计 -->
-      <div class="dashboard-row">
-        <!-- 天气信息 -->
-        <div class="weather-card">
-        <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;flex:1;text-align:center;">获取天气中...</div>
-        <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;flex:1;text-align:center;">{{ weatherError }}</div>
-        <template v-else>
-          <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:6px;">
-            <span style="font-size:13px;font-weight:600;opacity:0.9;">{{ weatherCityName || '当前位置' }}</span>
-            <button @click="refreshWeather" :disabled="weatherLoading" style="background:none;border:none;cursor:pointer;opacity:0.6;padding:2px 4px;" title="重新定位"><span v-html="$icons.refresh" style="vertical-align:middle;"></span></button>
-          </div>
-          <div v-for="(day, idx) in weatherDays" :key="idx" class="weather-day">
-            <div style="font-size:13px;">{{ day.label }}</div>
-            <div class="weather-icon">{{ day.icon }}</div>
-            <div class="weather-temp">{{ day.temp }}</div>
-            <div style="font-size:10px;opacity:0.8;">{{ day.desc }}</div>
-          </div>
-        </template>
-      </div>
-
-        <!-- 统计面板 -->
-        <div class="card stats-panel" style="display:flex;gap:12px;flex-wrap:wrap;padding:16px 20px;">
-        <div v-for="s in statsCards" :key="s.label" style="flex:1;min-width:100px;text-align:center;padding:8px;background:#f8fafc;">
-          <div style="font-size:24px;font-weight:700;color:#1a73e8;">{{ s.value }}</div>
-          <div style="font-size:12px;color:#888;margin-top:2px;">{{ s.label }}</div>
-        </div>
-      </div>
-      </div>
-
       <!-- 操作栏 -->
       <div class="card">
         <div class="search-bar">
@@ -142,14 +113,6 @@ export default {
       isSearching: false,
       sortField: 'ctId',
       sortAsc: true,
-      weatherCity: 'Beijing',
-      weatherLat: 39.9,
-      weatherLon: 116.4,
-      weatherCityName: '',
-      weatherDays: [],
-      weatherLoading: true,
-      weatherError: '',
-      statsCards: [],
       selectedIds: new Set()
     }
   },
@@ -193,217 +156,14 @@ export default {
       this.$router.push('/Login')
       return
     }
-    this.initWeather()
     this.loadContacts()
-    this.checkMatterReminders()
-    this.loadStats()
   },
   methods: {
-    /** 检查即将到期事项并发送浏览器通知 */
-    /** 加载统计面板数据：联系人数、收藏数、待办数等 */
-    async loadStats() {
-      try {
-        const res = await api.getStats(this.userId)
-        if (res.code === 200) {
-          const d = res.data
-          this.statsCards = [
-            { label: '联系人', value: d.activeContacts || 0 },
-            { label: '收藏', value: d.favoriteContacts || 0 },
-            { label: '待办事项', value: d.pendingMatters || 0 }
-          ]
-        }
-      } catch (e) { /* ignore */ }
-    },
-    async checkMatterReminders() {
-      if (!('Notification' in window)) return
-      if (Notification.permission === 'denied') return
-      try {
-        const res = await api.getUpcomingMatters(this.userId)
-        if (res.code !== 200 || !res.data || res.data.length === 0) return
-        // 只提醒1小时内到期的
-        const urgent = res.data.filter(m => {
-          const t = new Date(m.matterTime).getTime()
-          const now = Date.now()
-          return t > now && t - now < 3600000
-        })
-        if (urgent.length === 0) return
-        // 请求通知权限
-        if (Notification.permission !== 'granted') {
-          const p = await Notification.requestPermission()
-          if (p !== 'granted') return
-        }
-        const first = urgent[0]
-        new Notification('事项提醒', {
-          body: `${first.ctName}: ${first.matter}`,
-          icon: '/favicon.ico',
-          tag: 'matter-reminder'
-        })
-      } catch (e) { /* ignore */ }
-    },
-    /**
-     * 初始化天气：优先使用缓存位置，否则GPS定位 → IP定位兜底
-     * 定位完成后逆地理编码获取地名，再加载天气数据
-     */
-    async initWeather() {
-      // 先尝试从 localStorage 读取缓存的定位（跨会话保留）
-      const cachedLat = localStorage.getItem('weatherLat')
-      if (cachedLat) {
-        this.weatherLat = parseFloat(cachedLat)
-        this.weatherLon = parseFloat(localStorage.getItem('weatherLon'))
-        this.weatherCityName = localStorage.getItem('weatherCityName') || ''
-        this.loadWeather()
-        return
-      }
-      // 方式1：浏览器GPS高精度定位
-      try {
-        const pos = await this.getBrowserLocation()
-        if (pos) {
-          this.weatherLat = pos.lat
-          this.weatherLon = pos.lon
-          localStorage.setItem('weatherLat', pos.lat)
-          localStorage.setItem('weatherLon', pos.lon)
-          // 逆地理编码获取真实地址名
-          await this.fetchLocationName()
-          this.loadWeather()
-          return
-        }
-      } catch (e) {
-        console.log('GPS定位失败，尝试IP定位')
-      }
-      // 方式2：IP定位兜底
-      try {
-        const resp = await fetch('https://ipapi.co/json/')
-        const geo = await resp.json()
-        if (geo.latitude && geo.longitude) {
-          this.weatherLat = geo.latitude
-          this.weatherLon = geo.longitude
-          localStorage.setItem('weatherLat', geo.latitude)
-          localStorage.setItem('weatherLon', geo.longitude)
-        }
-      } catch (e) {
-        console.log('IP定位失败，使用默认位置')
-      }
-      await this.fetchLocationName()
-      this.loadWeather()
-    },
-    /**
-     * 浏览器原生GPS定位，精度最高（需用户授权）
-     * @returns {Promise<{lat: number, lon: number}>}
-     */
-    getBrowserLocation() {
-      return new Promise((resolve, reject) => {
-        if (!navigator.geolocation) {
-          reject(new Error('浏览器不支持GPS'))
-          return
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-          (err) => reject(err),
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 300000 }
-        )
-      })
-    },
-    /**
-     * 调用 Nominatim API 根据经纬度反查实际地名
-     * 结果缓存到 localStorage，跨会话保留
-     */
-    async fetchLocationName() {
-      try {
-        const res = await api.getLocationName(this.weatherLat, this.weatherLon)
-        const data = typeof res === 'string' ? JSON.parse(res) : (res.data || res)
-        if (data.name) {
-          this.weatherCityName = data.name
-          localStorage.setItem('weatherCityName', data.name)
-        }
-      } catch (e) {
-        console.log('获取地名失败')
-      }
-    },
-    /** 手动刷新：清除缓存重新定位 */
-    async refreshWeather() {
-      localStorage.removeItem('weatherLat')
-      localStorage.removeItem('weatherLon')
-      localStorage.removeItem('weatherCityName')
-      this.weatherCityName = ''
-      await this.initWeather()
-    },
     getAvatarUrl(ct) {
       if (ct.picName) {
         return `/uploads/${ct.picName}`
       }
       return this.defaultAvatar || ''
-    },
-    /**
-     * 请求 wttr.in API 获取3天天气预报
-     * 解析天气图标、中文描述、组合天气（如晴转多云）
-     */
-    async loadWeather() {
-      this.weatherLoading = true
-      this.weatherError = ''
-      this.weatherDays = []
-      try {
-        const res = await api.getWeather(this.weatherLat, this.weatherLon)
-        const data = typeof res === 'string' ? JSON.parse(res) : (res.data || res)
-
-        if (data.error) {
-          this.weatherError = data.error
-          return
-        }
-
-        const weatherArr = data.weather || []
-        const weatherIcons = {
-          'Sunny': '☀️', 'Clear': '☀️',
-          'Partly cloudy': '⛅', 'Cloudy': '☁️',
-          'Overcast': '☁️', 'Mist': '🌫️', 'Fog': '🌫️',
-          'Light rain': '🌧️', 'Moderate rain': '🌧️', 'Heavy rain': '🌧️',
-          'Light snow': '🌨️', 'Moderate snow': '🌨️',
-          'Thunder': '⛈️'
-        }
-        const weatherChinese = {
-          'Sunny': '晴', 'Clear': '晴',
-          'Partly cloudy': '多云', 'Cloudy': '阴',
-          'Overcast': '阴', 'Mist': '雾', 'Fog': '雾',
-          'Light rain': '小雨', 'Moderate rain': '中雨', 'Heavy rain': '大雨',
-          'Light snow': '小雪', 'Moderate snow': '中雪',
-          'Thunder': '雷暴'
-        }
-        const labels = ['今天', '明天', '后天']
-
-        for (let i = 0; i < Math.min(weatherArr.length, 3); i++) {
-          const day = weatherArr[i]
-          const desc = day.hourly && day.hourly[4]
-            ? (day.hourly[4].weatherDesc[0]?.value || '')
-            : ''
-          // 格式化日期：2026-06-15 → 6月15日
-          let dateStr = ''
-          if (day.date) {
-            const parts = day.date.split('-')
-            if (parts.length === 3) {
-              dateStr = `${parseInt(parts[1])}/${parseInt(parts[2])}`
-            }
-          }
-          // 匹配天气描述（支持多云转晴等组合），转为中文
-          const matched = Object.keys(weatherChinese).filter(k => desc.includes(k))
-          let chineseDesc = ''
-          if (matched.length >= 2) {
-            chineseDesc = weatherChinese[matched[0]] + '转' + weatherChinese[matched[matched.length - 1]]
-          } else if (matched.length === 1) {
-            chineseDesc = weatherChinese[matched[0]]
-          }
-          const iconKey = matched.length > 0 ? matched[0] : ''
-          this.weatherDays.push({
-            label: dateStr ? `${labels[i]} ${dateStr}` : labels[i],
-            icon: iconKey ? weatherIcons[iconKey] : '🌤️',
-            temp: `${day.maxtempC}°/${day.mintempC}°`,
-            desc: chineseDesc || desc
-          })
-        }
-      } catch (e) {
-        console.error('天气加载失败:', e)
-        this.weatherError = '天气加载失败'
-      } finally {
-        this.weatherLoading = false
-      }
     },
     async loadContacts() {
       try {
@@ -516,23 +276,6 @@ export default {
 /* ============================================
    联系人列表 — 手机竖屏优化
    ============================================ */
-
-/* --- 仪表盘行：桌面端天气与统计并排 --- */
-.dashboard-row {
-  display: flex;
-  gap: 16px;
-  align-items: stretch;
-  margin-bottom: 12px;
-}
-.dashboard-row .weather-card {
-  flex: 1;
-  min-width: 0;
-  margin-bottom: 0;
-}
-.dashboard-row .stats-panel {
-  flex: 1;
-  margin-bottom: 0;
-}
 
 /* --- 搜索栏双行布局（桌面端单行，移动端堆叠） --- */
 .search-bar {

@@ -164,7 +164,7 @@ export default {
           this.loading = false
           this.loginSuccess = true
           setTimeout(() => {
-            this.$router.push('/ContactList')
+            this.$router.push('/Home')
           }, 1100)
         } else {
           this.errorMsg = res.message || '登录失败'
