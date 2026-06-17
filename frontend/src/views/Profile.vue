@@ -146,7 +146,9 @@
               <button class="btn btn-primary btn-sm" @click="handleExport"><span v-html="$icons.download"></span> 导出备份</button>
               <button class="btn btn-outline btn-sm" @click="$refs.importFile.click()"><span v-html="$icons.upload"></span> 从备份恢复</button>
               <button class="btn btn-success btn-sm" @click="handleExportVcf" :disabled="exportingVcf"><span v-html="$icons.download"></span> {{ exportingVcf ? '导出中...' : '导出通讯录(.vcf)' }}</button>
+              <button class="btn btn-outline btn-sm" @click="$refs.importVcfFile.click()" :disabled="importingVcf"><span v-html="$icons.upload"></span> {{ importingVcf ? '导入中...' : '导入通讯录(.vcf)' }}</button>
               <input ref="importFile" type="file" accept=".json" style="display:none;" @change="handleImport" />
+              <input ref="importVcfFile" type="file" accept=".vcf" style="display:none;" @change="handleImportVcf" />
             </div>
             <p v-if="backupMsg" :class="backupOk ? 'alert alert-success' : 'alert alert-error'" style="margin-top:10px;margin-bottom:0;padding:8px 12px;font-size:12px;">{{ backupMsg }}</p>
           </div>
@@ -183,7 +185,8 @@ export default {
       presetColors: PRESET_COLORS,
       backupMsg: '',
       backupOk: false,
-      exportingVcf: false
+      exportingVcf: false,
+      importingVcf: false
     }
   },
   created() {
@@ -359,6 +362,47 @@ export default {
       } finally {
         this.exportingVcf = false
       }
+    },
+    /** 从 VCF 文件批量导入联系人 */
+    async handleImportVcf(e) {
+      const file = e.target.files[0]
+      if (!file) return
+      if (!file.name.toLowerCase().endsWith('.vcf')) {
+        alert('请选择 .vcf 格式的文件')
+        return
+      }
+      if (!confirm(`确定从 "${file.name}" 导入联系人吗？\n\n导入将跳过缺少姓名或电话的条目。`)) {
+        // 重置 input 以允许重复选同一文件
+        e.target.value = ''
+        return
+      }
+
+      this.importingVcf = true
+      this.backupMsg = ''
+      try {
+        const res = await api.importVcf(this.userId, file)
+        if (res.code === 200) {
+          const d = res.data
+          let msg = `导入完成！共解析 ${d.total} 条，成功导入 ${d.success} 条`
+          if (d.skip > 0) msg += `，跳过 ${d.skip} 条`
+          this.backupMsg = msg
+          this.backupOk = d.skip === 0
+          if (d.errors && d.errors.length > 0) {
+            console.warn('VCF导入跳过条目:', d.errors)
+          }
+        } else {
+          this.backupMsg = res.message || '导入失败'
+          this.backupOk = false
+        }
+      } catch (e) {
+        console.error('VCF导入失败:', e)
+        this.backupMsg = '导入请求失败，请检查文件格式'
+        this.backupOk = false
+      } finally {
+        this.importingVcf = false
+        e.target.value = '' // 重置以便重复导入
+      }
+      setTimeout(() => { this.backupMsg = '' }, 6000)
     }
   }
 }

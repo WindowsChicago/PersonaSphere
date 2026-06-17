@@ -125,6 +125,16 @@ export default {
     })
   },
 
+  // 从 VCF 文件批量导入联系人
+  importVcf(userId, file) {
+    const formData = new FormData()
+    formData.append('userId', userId)
+    formData.append('file', file)
+    return apiClient.post('/contact/importVcf', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+
   // 事项相关
   getMattersByUser(userId, matterDelete = 0) {
     return apiClient.get('/matter/user', { params: { userId, matterDelete } })

@@ -7,11 +7,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletResponse;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
@@ -252,6 +256,204 @@ public class ContactController {
         } catch (IOException e) {
             LOGGER.error("导出VCF异常, userId: {}", userId, e);
         }
+    }
+
+    /** 解析 VCF 转义字符（importVcf 使用） */
+    private String unescapeVcf(String value) {
+        if (value == null) return "";
+        return value.replace("\\n", "\n")
+                    .replace("\\;", ";")
+                    .replace("\\,", ",")
+                    .replace("\\\\", "\\");
+    }
+
+    /** 从 VCF 文件批量导入联系人 */
+    @PostMapping("/importVcf")
+    public ApiResponse importVcf(@RequestParam String userId,
+                                  @RequestParam("file") MultipartFile file) {
+        if (userId == null || userId.trim().isEmpty())
+            return ApiResponse.error("用户ID不能为空");
+        if (file == null || file.isEmpty())
+            return ApiResponse.error("请选择要导入的 VCF 文件");
+
+        List<Map<String, String>> parsedCards = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
+
+        // ---- 第一步：解析 VCF 文本 ----
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
+            StringBuilder fullVcf = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                fullVcf.append(line).append("\r\n");
+            }
+
+            // 按 VCARD 块分割
+            String[] cards = fullVcf.toString().split("END:VCARD\\r?\\n");
+            for (String card : cards) {
+                if (!card.contains("BEGIN:VCARD")) continue;
+                // 提取 BEGIN:VCARD 到 END:VCARD 之间的内容
+                String body = card.substring(card.indexOf("BEGIN:VCARD") + "BEGIN:VCARD".length());
+                Map<String, String> fields = new HashMap<>();
+                // 处理折叠行：以空格或 tab 开头的行是上一行的续行
+                StringBuilder unfolded = new StringBuilder();
+                for (String l : body.split("\\r?\\n")) {
+                    if (l.isEmpty()) continue;
+                    if (l.startsWith(" ") || l.startsWith("\t")) {
+                        unfolded.append(l.substring(1));
+                    } else {
+                        if (unfolded.length() > 0) unfolded.append("\n");
+                        unfolded.append(l);
+                    }
+                }
+                // 解析每个字段行
+                for (String l : unfolded.toString().split("\\n")) {
+                    int colonIdx = l.indexOf(':');
+                    if (colonIdx <= 0) continue;
+                    String key = l.substring(0, colonIdx).toUpperCase().trim();
+                    String rawValue = l.substring(colonIdx + 1);
+                    // 处理带参数的 key，如 TEL;TYPE=CELL → TEL
+                    int semiIdx = key.indexOf(';');
+                    String pureKey = semiIdx > 0 ? key.substring(0, semiIdx) : key;
+                    fields.put(pureKey, unescapeVcf(rawValue));
+                    // 同时保留带参数的 key（用于区分多个电话等）
+                    fields.put(key, unescapeVcf(rawValue));
+                }
+                if (!fields.isEmpty()) {
+                    parsedCards.add(fields);
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.error("读取VCF文件异常", e);
+            return ApiResponse.error("读取 VCF 文件失败: " + e.getMessage());
+        }
+
+        if (parsedCards.isEmpty()) {
+            return ApiResponse.error("未在文件中找到有效的联系人数据");
+        }
+
+        // ---- 第二步：批量写入数据库 ----
+        int successCount = 0;
+        int skipCount = 0;
+        int maxId = dbUtil.getMaxContactID();
+
+        for (int i = 0; i < parsedCards.size(); i++) {
+            Map<String, String> card = parsedCards.get(i);
+            String ctName = firstNonEmpty(card, "FN", "N");
+            // N 字段格式: 姓氏;名字;中间名;前缀;后缀
+            if (ctName.isEmpty() && card.containsKey("N")) {
+                String nVal = card.get("N");
+                String[] parts = nVal.split(";");
+                if (parts.length >= 2) {
+                    ctName = (parts[0] + parts[1]).trim();
+                } else {
+                    ctName = parts[0].trim();
+                }
+            }
+            if (ctName.isEmpty()) {
+                skipCount++;
+                errors.add("第" + (i + 1) + "条: 缺少姓名");
+                continue;
+            }
+
+            String ctPhone = findPhone(card);
+            if (ctPhone.isEmpty()) {
+                skipCount++;
+                errors.add("第" + (i + 1) + "条(" + ctName + "): 缺少电话号码");
+                continue;
+            }
+
+            String ctEm = firstNonEmpty(card, "EMAIL");
+            String ctAd = extractAdr(card);
+            String ctBirth = firstNonEmpty(card, "BDAY");
+            String ctMf = firstNonEmpty(card, "X-GENDER", "GENDER");
+            String ctQq = firstNonEmpty(card, "X-QQ", "QQ");
+            String ctWx = firstNonEmpty(card, "X-WECHAT", "X-WX", "WECHAT");
+            String ctYb = extractNoteField(card, "邮编");
+
+            maxId++;
+            String newCtId = "CT" + String.format("%03d", maxId);
+            boolean ok = dbUtil.addContact(userId.trim(), newCtId,
+                    ctName, ctMf, ctEm, ctYb, ctWx, ctQq, ctAd, ctBirth, ctPhone);
+            if (ok) {
+                successCount++;
+            } else {
+                skipCount++;
+                maxId--; // 回退 ID
+                errors.add("第" + (i + 1) + "条(" + ctName + "): 数据库写入失败");
+            }
+        }
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("total", parsedCards.size());
+        result.put("success", successCount);
+        result.put("skip", skipCount);
+        result.put("errors", errors);
+        LOGGER.info("VCF导入完成, userId: {}, total={}, success={}, skip={}",
+                userId, parsedCards.size(), successCount, skipCount);
+        return ApiResponse.success("导入完成", result);
+    }
+
+    /** 从 VCF 卡片中取第一个非空字段值 */
+    private String firstNonEmpty(Map<String, String> card, String... keys) {
+        for (String key : keys) {
+            String val = card.get(key);
+            if (val != null && !val.trim().isEmpty()) return val.trim();
+        }
+        return "";
+    }
+
+    /** 提取电话号码（优先 CELL，其次任意 TEL） */
+    private String findPhone(Map<String, String> card) {
+        for (String key : card.keySet()) {
+            if (key.startsWith("TEL")) {
+                String val = card.get(key);
+                if (val != null && !val.trim().isEmpty()) return val.trim();
+            }
+        }
+        return "";
+    }
+
+    /** 提取地址（ADR 字段格式: 信箱;扩展;街道;城市;省份;邮编;国家） */
+    private String extractAdr(Map<String, String> card) {
+        for (String key : card.keySet()) {
+            if (key.startsWith("ADR")) {
+                String val = card.get(key);
+                if (val != null && !val.trim().isEmpty()) {
+                    // 拼接非空的地址部分
+                    String[] parts = val.split(";");
+                    StringBuilder sb = new StringBuilder();
+                    for (String p : parts) {
+                        if (!p.trim().isEmpty()) {
+                            if (sb.length() > 0) sb.append(" ");
+                            sb.append(p.trim());
+                        }
+                    }
+                    return sb.toString();
+                }
+            }
+        }
+        return "";
+    }
+
+    /** 从 NOTE 字段中提取特定标签的值（如 "邮编 100000" → "100000"） */
+    private String extractNoteField(Map<String, String> card, String tag) {
+        String note = firstNonEmpty(card, "NOTE");
+        if (note.isEmpty()) return "";
+        // 匹配 "标签 值" 格式
+        String prefix = tag + " ";
+        int idx = note.indexOf(prefix);
+        if (idx >= 0) {
+            String after = note.substring(idx + prefix.length());
+            // 取到行尾或下一个中文字符前
+            StringBuilder val = new StringBuilder();
+            for (char c : after.toCharArray()) {
+                if (c >= 0x4e00 && c <= 0x9fff) break; // 中文字符截断
+                val.append(c);
+            }
+            return val.toString().trim();
+        }
+        return "";
     }
 
     /** VCF 字段值转义（处理逗号、分号、反斜杠） */

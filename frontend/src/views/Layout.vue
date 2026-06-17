@@ -38,7 +38,9 @@
       <header class="metro-header">
         <div class="header-left">
           <button v-if="!isHomePage && isLiquidGlass" class="hamburger-btn back-btn" @click="goBack" title="返回">
-            <span class="back-arrow">&lt;</span>
+            <svg class="back-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 20 8 12 16 4"/>
+            </svg>
           </button>
           <button v-else-if="!isHomePage" class="hamburger-btn" @click="goBack" title="返回开始屏幕">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
