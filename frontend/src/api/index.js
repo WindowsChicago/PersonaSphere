@@ -116,6 +116,15 @@ export default {
     return apiClient.get('/contact/maxId')
   },
 
+  // 导出联系人为 VCF 文件
+  exportVcf(userId) {
+    // 直接使用 axios 以触发浏览器文件下载
+    return axios.get('/api/contact/exportVcf', {
+      params: { userId },
+      responseType: 'blob'
+    })
+  },
+
   // 事项相关
   getMattersByUser(userId, matterDelete = 0) {
     return apiClient.get('/matter/user', { params: { userId, matterDelete } })

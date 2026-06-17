@@ -126,6 +126,7 @@
             <div class="btn-group">
               <button class="btn btn-primary btn-sm" @click="handleExport"><span v-html="$icons.download"></span> 导出备份</button>
               <button class="btn btn-outline btn-sm" @click="$refs.importFile.click()"><span v-html="$icons.upload"></span> 从备份恢复</button>
+              <button class="btn btn-success btn-sm" @click="handleExportVcf" :disabled="exportingVcf"><span v-html="$icons.download"></span> {{ exportingVcf ? '导出中...' : '导出通讯录(.vcf)' }}</button>
               <input ref="importFile" type="file" accept=".json" style="display:none;" @change="handleImport" />
             </div>
             <p v-if="backupMsg" :class="backupOk ? 'alert alert-success' : 'alert alert-error'" style="margin-top:10px;margin-bottom:0;padding:8px 12px;font-size:12px;">{{ backupMsg }}</p>
@@ -160,7 +161,10 @@ export default {
       successMsg: '',
       bgImageUrl: '',
       themeStore: theme,
-      presetColors: PRESET_COLORS
+      presetColors: PRESET_COLORS,
+      backupMsg: '',
+      backupOk: false,
+      exportingVcf: false
     }
   },
   created() {
@@ -284,6 +288,58 @@ export default {
       this.bgImageUrl = ''
       this.successMsg = '主题已恢复默认'
       setTimeout(() => { this.successMsg = '' }, 2000)
+    },
+    // ========== 数据备份与导出 ==========
+    /** 导出联系人数据为 JSON 备份 */
+    async handleExport() {
+      try {
+        const res = await api.getContactList(this.userId, 1, 9999, 0)
+        if (res.code === 200) {
+          const contacts = res.data.list || []
+          const backup = {
+            version: '1.0',
+            exportedAt: new Date().toISOString(),
+            userId: this.userId,
+            contacts: contacts
+          }
+          const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement('a')
+          a.href = url
+          a.download = `contacts_backup_${this.userId}.json`
+          a.click()
+          URL.revokeObjectURL(url)
+          this.backupMsg = '备份导出成功'
+          this.backupOk = true
+          setTimeout(() => { this.backupMsg = '' }, 3000)
+        }
+      } catch (e) {
+        this.backupMsg = '导出失败'
+        this.backupOk = false
+      }
+    },
+    /** 导出通讯录为手机标准 VCF 格式 */
+    async handleExportVcf() {
+      this.exportingVcf = true
+      try {
+        const response = await api.exportVcf(this.userId)
+        const blob = response.data
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = `contacts_${this.userId}.vcf`
+        a.click()
+        URL.revokeObjectURL(url)
+        this.backupMsg = 'VCF通讯录导出成功，可导入手机通讯录'
+        this.backupOk = true
+        setTimeout(() => { this.backupMsg = '' }, 3000)
+      } catch (e) {
+        console.error('VCF导出失败:', e)
+        this.backupMsg = 'VCF导出失败'
+        this.backupOk = false
+      } finally {
+        this.exportingVcf = false
+      }
     }
   }
 }

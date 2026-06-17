@@ -140,8 +140,13 @@ export default {
       let list = this.genderFilter
         ? this.contactList.filter(ct => ct.ctMf === this.genderFilter)
         : [...this.contactList]
-      // 排序
+      // 排序：收藏始终置顶，再按指定字段排序
       list.sort((a, b) => {
+        // 先按收藏状态排序：收藏(1)在前，普通(0)在后
+        const favA = a.ctFavorite || 0
+        const favB = b.ctFavorite || 0
+        if (favA !== favB) return favB - favA
+        // 收藏状态相同时，按指定字段排序
         let valA = (a[this.sortField] || '').toString()
         let valB = (b[this.sortField] || '').toString()
         const cmp = valA.localeCompare(valB, 'zh-CN')

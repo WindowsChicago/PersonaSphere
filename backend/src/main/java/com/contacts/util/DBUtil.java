@@ -823,7 +823,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, p.pic_name " +
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
                          "FROM contact_info c " +
                          "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                          "WHERE c.user_id = ? AND c.ct_delete = ? AND (c.ct_name LIKE ? OR c.ct_phone LIKE ?) " +
@@ -840,6 +840,7 @@ public class DBUtil {
                 contact.setCtName(rs.getString("ct_name"));
                 contact.setCtMf(rs.getString("ct_mf"));
                 contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtFavorite(rs.getInt("ct_favorite"));
                 contact.setPicName(rs.getString("pic_name"));
                 contactList.add(contact);
             }
@@ -1138,6 +1139,49 @@ public class DBUtil {
             LOGGER.error("resetContactPic异常, ctId: {}", ctId, e);
         } finally { closeResources(conn, ps, null); }
         return false;
+    }
+
+    /** 获取用户全部正常联系人完整信息（导出用，不分页） */
+    public List<Contact> getAllContactsForExport(String userId) {
+        List<Contact> contactList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getAllContactsForExport: userId参数为空");
+            return contactList;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT ct_id, ct_name, ct_mf, ct_em, ct_yb, ct_wx, ct_qq, " +
+                         "ct_ad, ct_birth, ct_phone, ct_favorite " +
+                         "FROM contact_info " +
+                         "WHERE user_id = ? AND ct_delete = 0 " +
+                         "ORDER BY ct_favorite DESC, ct_id";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Contact contact = new Contact();
+                contact.setCtId(rs.getString("ct_id"));
+                contact.setCtName(rs.getString("ct_name"));
+                contact.setCtMf(rs.getString("ct_mf"));
+                contact.setCtEm(rs.getString("ct_em"));
+                contact.setCtYb(rs.getString("ct_yb"));
+                contact.setCtWx(rs.getString("ct_wx"));
+                contact.setCtQq(rs.getString("ct_qq"));
+                contact.setCtAd(rs.getString("ct_ad"));
+                contact.setCtBirth(rs.getString("ct_birth"));
+                contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtFavorite(rs.getInt("ct_favorite"));
+                contactList.add(contact);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getAllContactsForExport查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return contactList;
     }
 
     /** 修改用户密码 */

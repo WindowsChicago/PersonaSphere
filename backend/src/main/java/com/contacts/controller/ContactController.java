@@ -8,6 +8,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.net.URLEncoder;
 import java.util.*;
 
 /**
@@ -192,6 +196,71 @@ public class ContactController {
         result.put("maxId", maxId);
         result.put("newId", "CT" + String.format("%03d", maxId + 1));
         return ApiResponse.success(result);
+    }
+
+    /** 导出联系人为 VCF（vCard）格式 */
+    @GetMapping("/exportVcf")
+    public void exportVcf(@RequestParam String userId, HttpServletResponse response) {
+        if (userId == null || userId.trim().isEmpty()) {
+            try {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "用户ID不能为空");
+            } catch (IOException ignored) {}
+            return;
+        }
+        List<Contact> contacts = dbUtil.getAllContactsForExport(userId.trim());
+        StringBuilder vcf = new StringBuilder();
+        for (Contact ct : contacts) {
+            vcf.append("BEGIN:VCARD\r\n");
+            vcf.append("VERSION:3.0\r\n");
+            vcf.append("FN:").append(nvl(ct.getCtName())).append("\r\n");
+            vcf.append("N:;").append(nvl(ct.getCtName())).append(";;;\r\n");
+            if (!nvl(ct.getCtPhone()).isEmpty()) {
+                vcf.append("TEL;TYPE=CELL:").append(nvl(ct.getCtPhone())).append("\r\n");
+            }
+            if (!nvl(ct.getCtEm()).isEmpty()) {
+                vcf.append("EMAIL:").append(nvl(ct.getCtEm())).append("\r\n");
+            }
+            if (!nvl(ct.getCtAd()).isEmpty()) {
+                vcf.append("ADR;TYPE=HOME:;;").append(escapeVcf(nvl(ct.getCtAd()))).append("\r\n");
+            }
+            if (!nvl(ct.getCtYb()).isEmpty()) {
+                vcf.append("NOTE:邮编 ").append(nvl(ct.getCtYb())).append("\r\n");
+            }
+            if (!nvl(ct.getCtQq()).isEmpty()) {
+                vcf.append("X-QQ:").append(nvl(ct.getCtQq())).append("\r\n");
+            }
+            if (!nvl(ct.getCtWx()).isEmpty()) {
+                vcf.append("X-WECHAT:").append(nvl(ct.getCtWx())).append("\r\n");
+            }
+            if (!nvl(ct.getCtBirth()).isEmpty()) {
+                vcf.append("BDAY:").append(nvl(ct.getCtBirth())).append("\r\n");
+            }
+            if (!nvl(ct.getCtMf()).isEmpty()) {
+                vcf.append("X-GENDER:").append(nvl(ct.getCtMf())).append("\r\n");
+            }
+            vcf.append("END:VCARD\r\n");
+        }
+
+        try {
+            String fileName = "contacts_" + userId.trim() + ".vcf";
+            response.setContentType("text/vcard;charset=UTF-8");
+            response.setHeader("Content-Disposition", "attachment; filename=\"" +
+                    URLEncoder.encode(fileName, "UTF-8") + "\"");
+            PrintWriter writer = response.getWriter();
+            writer.write(vcf.toString());
+            writer.flush();
+        } catch (IOException e) {
+            LOGGER.error("导出VCF异常, userId: {}", userId, e);
+        }
+    }
+
+    /** VCF 字段值转义（处理逗号、分号、反斜杠） */
+    private String escapeVcf(String value) {
+        if (value == null) return "";
+        return value.replace("\\", "\\\\")
+                    .replace(",", "\\,")
+                    .replace(";", "\\;")
+                    .replace("\n", "\\n");
     }
 
     private String nvl(String s) { return s != null ? s.trim() : ""; }
