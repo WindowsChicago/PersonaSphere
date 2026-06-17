@@ -2,6 +2,7 @@ package com.contacts.controller;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.BufferedReader;
@@ -11,8 +12,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 天气控制器
- * 代理 wttr.in 免费天气API，通过经纬度获取真实天气数据
+ * 天气控制器 — 高德开放平台天气API
+ * 官方链路：IP定位获取城市编码 → 天气查询
  */
 @RestController
 @RequestMapping("/api/weather")
@@ -20,131 +21,207 @@ public class WeatherController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WeatherController.class);
 
-    /** wttr.in 坐标格式: lat,lon */
-    private static final String WEATHER_API_URL = "https://wttr.in/%s,%s?format=j1";
+    @Value("${amap.key}")
+    private String amapKey;
 
-    /** Nominatim 逆地理编码（OpenStreetMap，免费无需Key） */
-    private static final String GEOCODE_API_URL =
-        "https://nominatim.openstreetmap.org/reverse?lat=%s&lon=%s&format=json&accept-language=zh";
+    private static final String AMAP_IP_URL = "https://restapi.amap.com/v3/ip";
+    private static final String AMAP_WEATHER_URL = "https://restapi.amap.com/v3/weather/weatherInfo";
 
-    /**
-     * 根据经纬度获取实际地址名称
-     */
+    // ──────────── 通用 HTTP GET（含错误响应体）────────────
+    private String httpGet(String urlStr) throws Exception {
+        URL url = new URL(urlStr);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("GET");
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        conn.setRequestProperty("User-Agent", "ContactsApp/1.0");
+
+        int code = conn.getResponseCode();
+        // 读取响应（成功或错误流）
+        java.io.InputStream stream = (code >= 200 && code < 300)
+                ? conn.getInputStream() : conn.getErrorStream();
+        BufferedReader reader = new BufferedReader(
+                new InputStreamReader(stream, StandardCharsets.UTF_8));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            sb.append(line);
+        }
+        reader.close();
+        conn.disconnect();
+
+        if (code != 200) {
+            throw new RuntimeException("HTTP " + code + ": " + sb.toString());
+        }
+        return sb.toString();
+    }
+
+    // ──────────── JSON 工具 ────────────
+    private String extractStr(String json, String key) {
+        String k = "\"" + key + "\":\"";
+        int s = json.indexOf(k);
+        if (s == -1) return "";
+        s += k.length();
+        int e = json.indexOf("\"", s);
+        if (e == -1) return "";
+        return json.substring(s, e);
+    }
+
+    // ──────────── IP定位 → 城市名 + adcode ────────────
+    private String[] ipLocation() {
+        try {
+            String url = AMAP_IP_URL + "?key=" + amapKey;
+            LOGGER.info("高德IP定位请求: {}", url);
+            String resp = httpGet(url);
+
+            if (resp.contains("\"status\":\"0\"")) {
+                String info = extractStr(resp, "info");
+                String infocode = extractStr(resp, "infocode");
+                LOGGER.error("高德IP定位失败: info={}, infocode={}", info, infocode);
+                return new String[]{"", ""};
+            }
+
+            String province = extractStr(resp, "province");
+            String city = extractStr(resp, "city");
+            String adcode = extractStr(resp, "adcode");
+
+            String cityName = (!city.isEmpty() && !city.equals("[]")) ? city : province;
+            LOGGER.info("IP定位成功: city={}, adcode={}", cityName, adcode);
+            return new String[]{cityName, adcode};
+        } catch (Exception e) {
+            LOGGER.error("IP定位异常: {}", e.getMessage());
+            return new String[]{"", ""};
+        }
+    }
+
+    // ──────────── 获取城市名称 ────────────
     @GetMapping("/location")
-    public String getLocation(@RequestParam double lat, @RequestParam double lon) {
-        try {
-            String apiUrl = String.format(GEOCODE_API_URL, lat, lon);
-            LOGGER.info("逆地理编码请求, lat: {}, lon: {}", lat, lon);
-
-            URL url = new URL(apiUrl);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(8000);
-            conn.setRequestProperty("User-Agent", "ContactsApp/1.0");
-
-            int responseCode = conn.getResponseCode();
-            if (responseCode != 200) {
-                LOGGER.error("逆地理编码返回错误, code: {}", responseCode);
-                return "{\"name\":\"\"}";
-            }
-
-            BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
-            StringBuilder response = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                response.append(line);
-            }
-            reader.close();
-            conn.disconnect();
-
-            // 解析 Nominatim 响应，提取简洁地址名
-            String raw = response.toString();
-            String name = parseLocationName(raw);
-            LOGGER.info("逆地理编码成功, name: {}", name);
-            return "{\"name\":\"" + name + "\"}";
-        } catch (Exception e) {
-            LOGGER.error("逆地理编码异常", e);
-            return "{\"name\":\"\"}";
-        }
+    public String getLocation() {
+        String[] result = ipLocation();
+        return "{\"name\":\"" + escapeJson(result[0]) + "\"}";
     }
 
-    /** 从 Nominatim JSON 中提取省市/城市名 */
-    private String parseLocationName(String json) {
-        try {
-            // 简单字符串解析，避免引入JSON库
-            String city = extractJsonString(json, "city");
-            String province = extractJsonString(json, "province");
-            String state = extractJsonString(json, "state");
-            String town = extractJsonString(json, "town");
-            String village = extractJsonString(json, "village");
-
-            // 优先用 city/town/village，加上 province/state
-            String locality = "";
-            if (!city.isEmpty()) locality = city;
-            else if (!town.isEmpty()) locality = town;
-            else if (!village.isEmpty()) locality = village;
-
-            String region = !province.isEmpty() ? province : state;
-            if (!locality.isEmpty() && !region.isEmpty() && !locality.equals(region)) {
-                return locality + "，" + region;
-            }
-            return !locality.isEmpty() ? locality : region;
-        } catch (Exception e) {
-            return "";
-        }
-    }
-
-    private String extractJsonString(String json, String key) {
-        String searchKey = "\"" + key + "\":\"";
-        int start = json.indexOf(searchKey);
-        if (start == -1) return "";
-        start += searchKey.length();
-        int end = json.indexOf("\"", start);
-        if (end == -1) return "";
-        return json.substring(start, end);
-    }
-
-    /**
-     * 根据经纬度获取3天天气预报
-     * @param lat 纬度
-     * @param lon 经度
-     */
+    // ──────────── 获取天气预报 ────────────
     @GetMapping("/forecast")
-    public String getForecast(@RequestParam double lat, @RequestParam double lon) {
+    public String getForecast() {
         try {
-            String apiUrl = String.format(WEATHER_API_URL, lat, lon);
-            LOGGER.info("请求天气数据, lat: {}, lon: {}", lat, lon);
+            // 1. IP定位获取 adcode + 城市名
+            String[] geo = ipLocation();
+            String cityName = geo[0];
+            String adcode = geo[1];
 
-            URL url = new URL(apiUrl);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(10000);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            if (adcode.isEmpty()) {
+                LOGGER.error("IP定位获取adcode失败");
+                return "{\"error\":\"无法定位当前城市，请检查API Key是否已开通IP定位服务\"}";
+            }
 
-            int responseCode = conn.getResponseCode();
-            if (responseCode != 200) {
-                LOGGER.error("天气API返回错误, code: {}", responseCode);
+            // 2. 调用天气 API
+            String resp = tryWeatherApi(adcode);
+            if (resp == null) {
                 return "{\"error\":\"天气服务暂不可用\"}";
             }
 
-            BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
-            StringBuilder response = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                response.append(line);
+            // 3. 解析 forecasts[0].casts[]
+            int forecastsStart = resp.indexOf("\"forecasts\"");
+            if (forecastsStart == -1) {
+                LOGGER.error("天气响应无forecasts: {}", resp.substring(0, Math.min(300, resp.length())));
+                return "{\"error\":\"天气数据解析失败\"}";
             }
-            reader.close();
-            conn.disconnect();
+            String cityFromApi = extractStr(resp.substring(0, Math.min(resp.length(), 300)), "city");
+            if (!cityFromApi.isEmpty()) cityName = cityFromApi;
 
-            LOGGER.info("天气数据获取成功, lat: {}, lon: {}", lat, lon);
-            return response.toString();
+            int castsStart = resp.indexOf("\"casts\"", forecastsStart);
+            if (castsStart == -1) {
+                return "{\"error\":\"无预报数据\"}";
+            }
+
+            // 4. 构建简化 JSON
+            StringBuilder json = new StringBuilder();
+            json.append("{\"city\":\"").append(escapeJson(cityName)).append("\",\"forecast\":[");
+
+            int pos = castsStart;
+            int count = 0;
+            while ((pos = resp.indexOf("\"date\":\"", pos)) != -1 && count < 4) {
+                pos += 8;
+                int dateEnd = resp.indexOf("\"", pos);
+                String date = resp.substring(pos, dateEnd);
+
+                String dayWeather = extractBlockStr(resp, dateEnd, "dayweather");
+                String nightWeather = extractBlockStr(resp, dateEnd, "nightweather");
+                String dayTemp = extractBlockStr(resp, dateEnd, "daytemp");
+                String nightTemp = extractBlockStr(resp, dateEnd, "nighttemp");
+                String dayWind = extractBlockStr(resp, dateEnd, "daywind");
+                String nightWind = extractBlockStr(resp, dateEnd, "nightwind");
+                String dayPower = extractBlockStr(resp, dateEnd, "daypower");
+                String nightPower = extractBlockStr(resp, dateEnd, "nightpower");
+                String week = extractBlockStr(resp, dateEnd, "week");
+
+                if (count > 0) json.append(",");
+                json.append("{");
+                json.append("\"date\":\"").append(date).append("\",");
+                json.append("\"week\":\"").append(week).append("\",");
+                json.append("\"dayDesc\":\"").append(dayWeather).append("\",");
+                json.append("\"nightDesc\":\"").append(nightWeather).append("\",");
+                json.append("\"dayTemp\":").append(dayTemp.isEmpty() ? "0" : dayTemp).append(",");
+                json.append("\"nightTemp\":").append(nightTemp.isEmpty() ? "0" : nightTemp).append(",");
+                json.append("\"dayWind\":\"").append(dayWind).append("\",");
+                json.append("\"nightWind\":\"").append(nightWind).append("\",");
+                json.append("\"dayPower\":\"").append(dayPower).append("\",");
+                json.append("\"nightPower\":\"").append(nightPower).append("\"");
+                json.append("}");
+
+                count++;
+            }
+            json.append("]}");
+            LOGGER.info("天气获取成功, city: {}, days: {}", cityName, count);
+            return json.toString();
+
         } catch (Exception e) {
-            LOGGER.error("获取天气数据异常, lat: {}, lon: {}", lat, lon, e);
-            return "{\"error\":\"天气服务暂不可用: " + e.getMessage() + "\"}";
+            LOGGER.error("获取天气异常", e);
+            return "{\"error\":\"天气服务暂不可用\"}";
         }
+    }
+
+    private String tryWeatherApi(String adcode) {
+        try {
+            String url = AMAP_WEATHER_URL + "?key=" + amapKey
+                    + "&city=" + adcode
+                    + "&extensions=all";
+            LOGGER.info("高德天气请求: {}", url);
+            String resp = httpGet(url);
+            if (resp.contains("\"status\":\"0\"")) {
+                String info = extractStr(resp, "info");
+                LOGGER.error("高德天气API失败: info={}", info);
+                return null;
+            }
+            return resp;
+        } catch (Exception e) {
+            LOGGER.error("高德天气API异常: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private String extractBlockStr(String json, int fromIndex, String key) {
+        String search = "\"" + key + "\":\"";
+        int s = json.indexOf(search, fromIndex);
+        if (s == -1) {
+            search = "\"" + key + "\":";
+            s = json.indexOf(search, fromIndex);
+            if (s == -1) return "";
+            s += search.length();
+            int e = json.indexOf(",", s);
+            if (e == -1) e = json.indexOf("}", s);
+            if (e == -1) return "";
+            return json.substring(s, e).trim().replace("\"", "");
+        }
+        s += search.length();
+        int e = json.indexOf("\"", s);
+        if (e == -1) return "";
+        return json.substring(s, e);
+    }
+
+    private String escapeJson(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }

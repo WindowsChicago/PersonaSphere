@@ -192,6 +192,18 @@ public class ContactController {
         return ok ? ApiResponse.success("ok", null) : ApiResponse.error("操作失败");
     }
 
+    /** 批量收藏/取消收藏 */
+    @PutMapping("/batchFavorite")
+    public ApiResponse batchFavorite(@RequestBody Map<String, Object> data) {
+        @SuppressWarnings("unchecked")
+        List<String> ctIds = (List<String>) data.get("ctIds");
+        if (ctIds == null || ctIds.isEmpty()) return ApiResponse.error("请选择联系人");
+        boolean favorite = Boolean.TRUE.equals(data.get("favorite"));
+        int count = dbUtil.batchFavorite(ctIds, favorite);
+        String msg = favorite ? "已收藏" : "已取消收藏";
+        return ApiResponse.success(msg + count + "个联系人", null);
+    }
+
     /** 获取当前最大联系人ID，用于前端生成新ID */
     @GetMapping("/maxId")
     public ApiResponse getMaxContactId() {

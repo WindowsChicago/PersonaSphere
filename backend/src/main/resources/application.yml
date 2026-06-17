@@ -24,3 +24,7 @@ file:
 # 分页配置
 page:
   size: 6
+
+# 高德开放平台
+amap:
+  key: 508affd2c8593966b846ab1df76b02ba

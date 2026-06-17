@@ -6,15 +6,13 @@
             v-model="searchKeyword"
             class="form-input"
             placeholder="搜索姓名或电话..."
-            @keyup.enter="handleSearch"
+            @input="onSearchInput"
           />
-          <select v-model="genderFilter" class="form-select" @change="handleSearch">
-            <option value="">全部性别</option>
+          <select v-model="genderFilter" class="form-select" @change="onSearchInput">
+            <option value="">全部</option>
             <option value="男">男</option>
             <option value="女">女</option>
           </select>
-          <button class="btn btn-primary btn-sm" @click="handleSearch"><span v-html="$icons.search"></span> 搜索</button>
-          <button class="btn btn-secondary btn-sm" @click="handleReset"><span v-html="$icons.refresh"></span> 重置</button>
         </div>
 
         <Transition name="batch-slide">
@@ -97,10 +95,10 @@ export default {
       totalPage: 0,
       searchKeyword: '',
       genderFilter: '',
-      isSearching: false,
       sortField: 'ctId',
       sortAsc: true,
-      selectedIds: new Set()
+      selectedIds: new Set(),
+      searchTimer: null
     }
   },
   computed: {
@@ -122,9 +120,19 @@ export default {
     },
     selectedCount() { return this.selectedIds.size },
     filteredList() {
-      let list = this.genderFilter
-        ? this.contactList.filter(ct => ct.ctMf === this.genderFilter)
-        : [...this.contactList]
+      let list = [...this.contactList]
+      // 性别筛选
+      if (this.genderFilter) {
+        list = list.filter(ct => ct.ctMf === this.genderFilter)
+      }
+      // 关键词搜索（本地过滤）
+      if (this.searchKeyword.trim()) {
+        const kw = this.searchKeyword.trim().toLowerCase()
+        list = list.filter(ct =>
+          ct.ctName.toLowerCase().includes(kw) ||
+          ct.ctPhone.toLowerCase().includes(kw)
+        )
+      }
       list.sort((a, b) => {
         let valA = (a[this.sortField] || '').toString()
         let valB = (b[this.sortField] || '').toString()
@@ -151,12 +159,7 @@ export default {
     },
     async loadBlackList() {
       try {
-        let res
-        if (this.isSearching && this.searchKeyword.trim()) {
-          res = await api.searchContact(this.userId, this.searchKeyword.trim(), this.currentPage, this.pageSize, 1)
-        } else {
-          res = await api.getContactList(this.userId, this.currentPage, this.pageSize, 1)
-        }
+        const res = await api.getContactList(this.userId, this.currentPage, this.pageSize, 1)
         if (res.code === 200) {
           this.contactList = res.data.list || []
           this.totalPage = res.data.totalPage || 0
@@ -165,19 +168,11 @@ export default {
         console.error('加载黑名单失败:', e)
       }
     },
-    handleSearch() {
-      this.currentPage = 1
-      this.isSearching = !!this.searchKeyword.trim()
-      this.loadBlackList()
-    },
-    handleReset() {
-      this.searchKeyword = ''
-      this.genderFilter = ''
-      this.isSearching = false
-      this.sortField = 'ctId'
-      this.sortAsc = true
-      this.currentPage = 1
-      this.loadBlackList()
+    onSearchInput() {
+      if (this.searchTimer) clearTimeout(this.searchTimer)
+      this.searchTimer = setTimeout(() => {
+        this.currentPage = 1
+      }, 300)
     },
     sortBy(field) {
       if (this.sortField === field) {
@@ -274,5 +269,38 @@ export default {
   font-size: 10px;
   margin-left: 3px;
   color: #1a73e8;
+}
+
+/* 搜索栏单行布局 */
+.search-bar .form-input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 13px;
+  height: 34px;
+  box-sizing: border-box;
+}
+
+.search-bar .form-select {
+  flex-shrink: 0;
+  width: auto;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 13px;
+  height: 34px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .search-bar {
+    flex-direction: row !important;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .search-bar .form-select {
+    padding: 3px 6px;
+  }
 }
 </style>

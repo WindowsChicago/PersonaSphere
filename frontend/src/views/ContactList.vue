@@ -3,34 +3,27 @@
       <!-- 操作栏 -->
       <div class="card">
         <div class="search-bar">
-          <!-- 第1行：搜索框 + 搜索/重置按钮 -->
-          <div class="search-row">
-            <input
-              v-model="searchKeyword"
-              class="form-input search-input"
-              placeholder="搜索姓名或电话..."
-              @keyup.enter="handleSearch"
-            />
-            <button class="btn btn-primary btn-sm" @click="handleSearch"><span v-html="$icons.search"></span> 搜索</button>
-            <button class="btn btn-secondary btn-sm" @click="handleReset"><span v-html="$icons.refresh"></span> 重置</button>
-          </div>
-          <!-- 第2行：性别筛选 + 排序 + 添加/事项按钮 -->
-          <div class="action-row">
-            <select v-model="genderFilter" class="form-select action-select" @change="handleSearch">
-              <option value="">全部性别</option>
-              <option value="男">男</option>
-              <option value="女">女</option>
-            </select>
-            <div class="action-spacer"></div>
-            <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')"><span v-html="$icons.add"></span> 添加</button>
-            <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')"><span v-html="$icons.list"></span> 事项</button>
-          </div>
+          <input
+            v-model="searchKeyword"
+            class="form-input"
+            placeholder="搜索姓名或电话..."
+            @input="onSearchInput"
+          />
+          <select v-model="genderFilter" class="form-select" @change="onSearchInput">
+            <option value="">全部</option>
+            <option value="男">男</option>
+            <option value="女">女</option>
+          </select>
+          <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')"><span v-html="$icons.add"></span> 添加</button>
+          <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')"><span v-html="$icons.list"></span> 事项</button>
         </div>
 
         <!-- 批量操作栏 -->
         <Transition name="batch-slide">
           <div v-if="selectedCount > 0" class="batch-bar">
             <span>已选 <b>{{ selectedCount }}</b> 个</span>
+            <button v-if="canBatchFavorite" class="btn btn-warning btn-sm" @click="batchFavorite(true)"><span v-html="$icons.starFilled"></span> 批量收藏</button>
+            <button v-if="canBatchUnfavorite" class="btn btn-secondary btn-sm" @click="batchFavorite(false)"><span v-html="$icons.star"></span> 取消收藏</button>
             <button class="btn btn-danger btn-sm" @click="batchBlock"><span v-html="$icons.block"></span> 批量屏蔽</button>
             <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
           </div>
@@ -112,10 +105,10 @@ export default {
       totalPage: 0,
       searchKeyword: '',
       genderFilter: '',
-      isSearching: false,
       sortField: 'ctId',
       sortAsc: true,
-      selectedIds: new Set()
+      selectedIds: new Set(),
+      searchTimer: null
     }
   },
   computed: {
@@ -138,11 +131,34 @@ export default {
     selectedCount() {
       return this.selectedIds.size
     },
+    /** 选中项中是否有未收藏的（决定是否显示"批量收藏"按钮） */
+    canBatchFavorite() {
+      return [...this.selectedIds].some(id => {
+        const ct = this.contactList.find(c => c.ctId === id)
+        return ct && !ct.ctFavorite
+      })
+    },
+    /** 选中项中是否有已收藏的（决定是否显示"取消收藏"按钮） */
+    canBatchUnfavorite() {
+      return [...this.selectedIds].some(id => {
+        const ct = this.contactList.find(c => c.ctId === id)
+        return ct && ct.ctFavorite
+      })
+    },
     filteredList() {
-      let list = this.genderFilter
-        ? this.contactList.filter(ct => ct.ctMf === this.genderFilter)
-        : [...this.contactList]
-      // 排序：收藏始终置顶，再按指定字段排序
+      let list = [...this.contactList]
+      // 性别筛选
+      if (this.genderFilter) {
+        list = list.filter(ct => ct.ctMf === this.genderFilter)
+      }
+      // 关键词搜索（本地过滤）
+      if (this.searchKeyword.trim()) {
+        const kw = this.searchKeyword.trim().toLowerCase()
+        list = list.filter(ct =>
+          ct.ctName.toLowerCase().includes(kw) ||
+          ct.ctPhone.toLowerCase().includes(kw)
+        )
+      }
       list.sort((a, b) => {
         // 先按收藏状态排序：收藏(1)在前，普通(0)在后
         const favA = a.ctFavorite || 0
@@ -174,12 +190,7 @@ export default {
     },
     async loadContacts() {
       try {
-        let res
-        if (this.isSearching && this.searchKeyword.trim()) {
-          res = await api.searchContact(this.userId, this.searchKeyword.trim(), this.currentPage, this.pageSize, 0)
-        } else {
-          res = await api.getContactList(this.userId, this.currentPage, this.pageSize, 0)
-        }
+        const res = await api.getContactList(this.userId, this.currentPage, this.pageSize, 0)
         if (res.code === 200) {
           this.contactList = res.data.list || []
           this.totalPage = res.data.totalPage || 0
@@ -188,19 +199,11 @@ export default {
         console.error('加载联系人失败:', e)
       }
     },
-    handleSearch() {
-      this.currentPage = 1
-      this.isSearching = !!this.searchKeyword.trim()
-      this.loadContacts()
-    },
-    handleReset() {
-      this.searchKeyword = ''
-      this.genderFilter = ''
-      this.isSearching = false
-      this.sortField = 'ctId'
-      this.sortAsc = true
-      this.currentPage = 1
-      this.loadContacts()
+    onSearchInput() {
+      if (this.searchTimer) clearTimeout(this.searchTimer)
+      this.searchTimer = setTimeout(() => {
+        this.currentPage = 1
+      }, 300)
     },
     sortBy(field) {
       if (this.sortField === field) {
@@ -274,6 +277,18 @@ export default {
           this.loadContacts()
         } else { alert(res.message || '操作失败') }
       } catch (e) { alert('操作失败') }
+    },
+    async batchFavorite(favorite) {
+      if (this.selectedIds.size === 0) return
+      const action = favorite ? '收藏' : '取消收藏'
+      if (!confirm(`确定批量${action} ${this.selectedIds.size} 个联系人吗？`)) return
+      try {
+        const res = await api.batchFavorite([...this.selectedIds], favorite)
+        if (res.code === 200) {
+          this.selectedIds.clear()
+          this.loadContacts()
+        } else { alert(res.message || '操作失败') }
+      } catch (e) { alert('操作失败') }
     }
   }
 }
@@ -284,47 +299,35 @@ export default {
    联系人列表 — 手机竖屏优化
    ============================================ */
 
-/* --- 搜索栏双行布局（桌面端单行，移动端堆叠） --- */
+/* --- 搜索栏单行布局 --- */
 .search-bar {
   display: flex;
-  gap: 10px;
-  align-items: center;
-}
-
-.search-row {
-  display: flex;
   gap: 8px;
   align-items: center;
-  flex: 1;
-  min-width: 0;
 }
 
-.search-row .search-input {
+.search-bar .form-input {
   flex: 1;
   min-width: 0;
-}
-
-/* 统一搜索栏控件高度（与 btn-sm 32px 对齐） */
-.search-row .form-input,
-.action-row .form-select {
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: 5px;
+  padding-bottom: 5px;
   font-size: 13px;
+  height: 34px;
+  box-sizing: border-box;
 }
 
-.action-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.action-row .action-select {
-  width: 110px;
+.search-bar .form-select {
   flex-shrink: 0;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 13px;
+  height: 34px;
+  box-sizing: border-box;
 }
 
-.action-spacer {
-  flex: 1;
+.search-bar .btn-sm {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* 表格标题排序 */
@@ -401,25 +404,20 @@ export default {
   }
 
   .search-bar {
-    flex-direction: column;
-    gap: 8px;
-    align-items: stretch;
-  }
-
-  .search-row,
-  .action-row {
     flex-wrap: nowrap;
-    width: 100%;
+    gap: 6px;
+    align-items: center;
   }
 
-  .search-row .search-input {
+  .search-bar .form-select {
     width: auto;
-    flex: 1;
-    min-width: 0;
+    padding: 3px 6px;
+    font-size: 13px;
   }
 
-  .action-row .action-select {
-    width: 100px;
+  .search-bar .btn-sm {
+    padding: 4px 10px;
+    font-size: 12px;
   }
 
   .btn-icon-only {

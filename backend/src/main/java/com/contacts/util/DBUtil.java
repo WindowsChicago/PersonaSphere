@@ -1027,6 +1027,14 @@ public class DBUtil {
     public boolean favoriteContact(String ctId) { return setFavorite(ctId, 1); }
     /** 取消收藏 */
     public boolean unfavoriteContact(String ctId) { return setFavorite(ctId, 0); }
+    /** 批量收藏/取消收藏 */
+    public int batchFavorite(List<String> ctIds, boolean favorite) {
+        int count = 0;
+        for (String ctId : ctIds) {
+            if (setFavorite(ctId.trim(), favorite ? 1 : 0)) count++;
+        }
+        return count;
+    }
     private boolean setFavorite(String ctId, int val) {
         if (ctId == null || ctId.trim().isEmpty()) return false;
         Connection conn = null; PreparedStatement ps = null;

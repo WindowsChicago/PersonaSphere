@@ -6,20 +6,16 @@
           <input
             v-model="searchKeyword"
             class="form-input"
-            placeholder="搜索事项内容..."
+            placeholder="搜索事项..."
             @keyup.enter="filterMatters"
           />
           <select v-model="statusFilter" class="form-select" @change="loadMatters">
             <option :value="0">待完成</option>
             <option :value="1">已取消</option>
             <option :value="2">已完成</option>
-            <option :value="-1">全部状态</option>
+            <option :value="-1">全部</option>
           </select>
-          <button class="btn btn-primary btn-sm" @click="toggleSortOrder">
-            <span v-html="$icons.sort"></span> {{ sortAsc ? '升序 ↑' : '降序 ↓' }}
-          </button>
-          <div style="flex:1;"></div>
-          <button class="btn btn-success btn-sm" @click="$router.push('/AddMatter')"><span v-html="$icons.add"></span> 添加事项</button>
+          <button class="btn btn-success btn-sm" @click="$router.push('/AddMatter')"><span v-html="$icons.add"></span> 添加</button>
         </div>
 
         <Transition name="batch-slide">
@@ -38,25 +34,31 @@
             <thead>
               <tr>
                 <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
-                <th>事项ID</th>
-                <th>联系人</th>
-                <th>事项时间</th>
-                <th>事项内容</th>
-                <th>状态</th>
+                <th class="sortable" @click="setSortKey('ctName')">
+                  联系人<span class="sort-arrow">{{ sortArrow('ctName') }}</span>
+                </th>
+                <th class="sortable" @click="setSortKey('matterTime')">
+                  事项时间<span class="sort-arrow">{{ sortArrow('matterTime') }}</span>
+                </th>
+                <th class="sortable" @click="setSortKey('matter')">
+                  事项内容<span class="sort-arrow">{{ sortArrow('matter') }}</span>
+                </th>
+                <th class="sortable" @click="setSortKey('matterDelete')">
+                  状态<span class="sort-arrow">{{ sortArrow('matterDelete') }}</span>
+                </th>
                 <th>操作</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="filteredList.length === 0">
-                <td colspan="7" style="text-align:center;padding:40px;color:#999;">
+                <td colspan="6" style="text-align:center;padding:40px;color:#999;">
                   暂无事项数据
                 </td>
               </tr>
               <tr v-for="item in filteredList" :key="item.matterId">
                 <td><input type="checkbox" :checked="selectedIds.has(item.matterId)" @change="toggleSelect(item.matterId)" /></td>
-                <td>{{ item.matterId }}</td>
                 <td>{{ item.ctName }}</td>
-                <td>{{ item.matterTime }}</td>
+                <td>{{ formatTime(item.matterTime) }}</td>
                 <td>{{ item.matter }}</td>
                 <td>
                   <span v-if="item.matterDelete === 0" class="badge badge-pending">待完成</span>
@@ -102,6 +104,7 @@ export default {
       matterList: [],
       searchKeyword: '',
       statusFilter: 0,
+      sortKey: 'matterTime',
       sortAsc: true,
       selectedIds: new Set()
     }
@@ -135,7 +138,17 @@ export default {
       }
       // 排序
       list.sort((a, b) => {
-        const cmp = a.matterTime.localeCompare(b.matterTime)
+        let cmp = 0
+        const key = this.sortKey
+        if (key === 'matterId') {
+          cmp = a.matterId - b.matterId
+        } else if (key === 'matterDelete') {
+          cmp = a.matterDelete - b.matterDelete
+        } else {
+          const va = (a[key] || '').toString()
+          const vb = (b[key] || '').toString()
+          cmp = va.localeCompare(vb)
+        }
         return this.sortAsc ? cmp : -cmp
       })
       return list
@@ -185,8 +198,22 @@ export default {
     filterMatters() {
       // 搜索过滤在computed中处理
     },
-    toggleSortOrder() {
-      this.sortAsc = !this.sortAsc
+    setSortKey(key) {
+      if (this.sortKey === key) {
+        this.sortAsc = !this.sortAsc
+      } else {
+        this.sortKey = key
+        this.sortAsc = true
+      }
+    },
+    sortArrow(key) {
+      if (this.sortKey !== key) return ''
+      return this.sortAsc ? ' ▲' : ' ▼'
+    },
+    formatTime(timeStr) {
+      if (!timeStr) return ''
+      // "2024-01-15 10:30:00" → "2024-01-15 10:30"
+      return timeStr.length >= 16 ? timeStr.substring(0, 16) : timeStr
     },
     async cancelMatter(matterId) {
       if (!confirm('确定要取消此事项吗？')) return
@@ -280,3 +307,55 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+/* 可排序表头 */
+.sortable {
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s;
+}
+.sortable:hover {
+  color: var(--theme-primary);
+}
+.sort-arrow {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+/* 搜索栏：输入框、下拉、按钮统一高度 */
+.search-bar .form-input,
+.search-bar .form-select {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 13px;
+  height: 34px;
+  box-sizing: border-box;
+}
+
+/* 手机模式搜索栏单行布局 */
+@media (max-width: 768px) {
+  .search-bar {
+    flex-direction: row !important;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .search-bar .form-input {
+    width: auto;
+    flex: 1;
+    min-width: 0;
+  }
+  .search-bar .form-select {
+    width: auto;
+    flex-shrink: 0;
+    padding: 3px 6px;
+    font-size: 13px;
+  }
+  .search-bar .btn-sm {
+    padding: 4px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+}
+</style>

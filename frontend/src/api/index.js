@@ -67,6 +67,10 @@ export default {
     return apiClient.put('/contact/favorite', { ctId, action })
   },
 
+  batchFavorite(ctIds, favorite) {
+    return apiClient.put('/contact/batchFavorite', { ctIds, favorite })
+  },
+
   resetContactAvatar(ctId) {
     return apiClient.delete('/contact/avatar', { params: { ctId } })
   },
@@ -164,13 +168,13 @@ export default {
     return apiClient.put('/matter/complete', { matterId })
   },
 
-  // 天气相关
-  getWeather(lat, lon) {
-    return apiClient.get('/weather/forecast', { params: { lat, lon } })
+  // 天气相关（高德IP定位，无需传参）
+  getWeather() {
+    return apiClient.get('/weather/forecast')
   },
 
-  getLocationName(lat, lon) {
-    return apiClient.get('/weather/location', { params: { lat, lon } })
+  getLocationName() {
+    return apiClient.get('/weather/location')
   },
 
   // 文件上传
