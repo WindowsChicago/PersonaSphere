@@ -234,6 +234,32 @@ table tr:hover { background: var(--bg-card-alt); transition: background 0.1s eas
 .batch-bar {
   background: #e8f0fe; padding: 8px 12px; margin-bottom: 12px;
   display: flex; align-items: center; gap: 10px; font-size: 13px;
+  color: #333;
+  transition: background 0.3s, color 0.3s;
+}
+.dark-mode .batch-bar {
+  background: rgba(30,40,60,0.5);
+  color: #ccc;
+}
+
+/* --- 批量操作栏过渡动画 --- */
+.batch-slide-enter-active {
+  transition: all 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.batch-slide-leave-active {
+  transition: all 0.2s cubic-bezier(0.55, 0.06, 0.68, 0.19);
+}
+.batch-slide-enter-from {
+  opacity: 0;
+  transform: translateY(-12px);
+  max-height: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.batch-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 
 /* --- UWP 自适应双栏布局 --- */
@@ -340,7 +366,8 @@ table tr:hover { background: var(--bg-card-alt); transition: background 0.1s eas
 .color-mode-custom .btn-danger,
 .color-mode-custom .btn-success,
 .color-mode-custom .btn-warning,
-.color-mode-custom .btn-secondary {
+.color-mode-custom .btn-secondary,
+.color-mode-custom .btn-accent {
   background: var(--theme-primary) !important;
   color: #fff !important;
 }
@@ -354,3 +381,1135 @@ table tr:hover { background: var(--bg-card-alt); transition: background 0.1s eas
    ============================================ */
 .dark-mode .alert-error { background: rgba(234,67,53,0.15); color: #f28b82; }
 .dark-mode .alert-success { background: rgba(52,168,83,0.15); color: #81c995; }
+
+/* ============================================
+   iOS 26 液态玻璃风格 (Liquid Glass)
+   核心：深度模糊 + 渐变边框边缘高光 + 镜面反射
+   ============================================ */
+
+/* --- 全局基调：柔和渐变背景（衬托玻璃透明感）--- */
+.theme-liquid-glass body {
+  font-family: 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: linear-gradient(160deg, #e8eeff 0%, #f3e8ff 20%, #ffe8f0 45%, #e8f4ff 65%, #efe8ff 100%);
+  background-attachment: fixed;
+  letter-spacing: 0.01em;
+}
+.theme-liquid-glass.dark-mode body {
+  background: linear-gradient(160deg, #06060f 0%, #0a0614 25%, #0f0a10 50%, #060d14 75%, #080810 100%);
+  background-attachment: fixed;
+}
+
+/* ============================================
+   卡片 — 液态玻璃核心
+   边缘高光：border 用渐变模拟顶部/左侧亮，底部/右侧暗
+   镜面反射：::before 伪元素模拟光源反射
+   ============================================ */
+.theme-liquid-glass .card {
+  position: relative;
+  background: rgba(255,255,255,0.48);
+  backdrop-filter: blur(40px) saturate(200%);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  border-radius: 20px;
+  margin-bottom: 16px;
+  padding: 20px 24px;
+  /* 渐变边框：左上亮 → 右下暗，模拟定向光源打在玻璃边缘 */
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow:
+    /* 外部投影 */
+    0 8px 40px rgba(0,0,0,0.06),
+    0 2px 8px rgba(0,0,0,0.03),
+    /* 边缘高光：内阴影模拟顶部亮光 */
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    /* 左侧边缘微光 */
+    inset 1px 0 0 rgba(255,255,255,0.4),
+    /* 底部暗边 */
+    inset 0 -1px 0 rgba(0,0,0,0.04),
+    inset -1px 0 0 rgba(0,0,0,0.02);
+  transition: all 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  overflow: hidden;
+}
+/* 伪元素绘制渐变边框（边缘高光） */
+.theme-liquid-glass .card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.7) 0%,    /* 左上角 — 最亮 */
+    rgba(255,255,255,0.3) 25%,   /* 顶部 — 亮 */
+    rgba(255,255,255,0.05) 50%,  /* 中部 — 透明 */
+    rgba(0,0,0,0.06) 75%,        /* 底部 — 暗 */
+    rgba(0,0,0,0.1) 100%         /* 右下角 — 最暗 */
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 镜面反射光斑 */
+.theme-liquid-glass .card::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  left: 10%;
+  width: 45%;
+  height: 80%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255,255,255,0.25) 0%,
+    rgba(255,255,255,0.06) 40%,
+    transparent 70%
+  );
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  transform: rotate(-8deg);
+}
+.theme-liquid-glass .card:hover {
+  box-shadow:
+    0 12px 48px rgba(0,0,0,0.08),
+    0 4px 12px rgba(0,0,0,0.05),
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 1px 0 0 rgba(255,255,255,0.5),
+    inset 0 -1px 0 rgba(0,0,0,0.05),
+    inset -1px 0 0 rgba(0,0,0,0.03);
+  transform: translateY(-2px);
+}
+/* 深色模式卡片 */
+.theme-liquid-glass.dark-mode .card {
+  background: rgba(25,25,45,0.45);
+  box-shadow:
+    0 8px 40px rgba(0,0,0,0.35),
+    0 2px 8px rgba(0,0,0,0.2),
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    inset 1px 0 0 rgba(255,255,255,0.03),
+    inset 0 -1px 0 rgba(0,0,0,0.3),
+    inset -1px 0 0 rgba(0,0,0,0.2);
+}
+.theme-liquid-glass.dark-mode .card::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.12) 0%,
+    rgba(255,255,255,0.05) 25%,
+    rgba(255,255,255,0.01) 50%,
+    rgba(0,0,0,0.3) 75%,
+    rgba(0,0,0,0.45) 100%
+  );
+}
+.theme-liquid-glass.dark-mode .card::after {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255,255,255,0.06) 0%,
+    rgba(255,255,255,0.02) 40%,
+    transparent 70%
+  );
+}
+.theme-liquid-glass.dark-mode .card:hover {
+  box-shadow:
+    0 12px 48px rgba(0,0,0,0.45),
+    0 4px 12px rgba(0,0,0,0.3),
+    inset 0 1px 0 rgba(255,255,255,0.1),
+    inset 1px 0 0 rgba(255,255,255,0.04),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    inset -1px 0 0 rgba(0,0,0,0.25);
+}
+
+/* --- 卡片内容层级（确保文字在反射层之上）--- */
+.theme-liquid-glass .card > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* --- 页面容器 --- */
+.theme-liquid-glass .page-container {
+  padding: 20px 24px;
+}
+
+/* --- 页面标题 --- */
+.theme-liquid-glass .page-title {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  border-bottom: none;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  position: relative;
+}
+.theme-liquid-glass .page-title::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 48px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(135deg, var(--theme-primary), var(--theme-primary-light));
+}
+
+/* ============================================
+   表单控件 — 毛玻璃输入框 + 聚焦辉光
+   ============================================ */
+.theme-liquid-glass .form-input,
+.theme-liquid-glass .form-select,
+.theme-liquid-glass .form-textarea {
+  border-radius: 14px;
+  padding: 12px 16px;
+  background: rgba(255,255,255,0.4);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.7),
+    inset 0 -1px 0 rgba(0,0,0,0.03),
+    0 1px 3px rgba(0,0,0,0.03);
+  transition: all 0.3s ease;
+  position: relative;
+}
+/* 输入框渐变边框（边缘高光） */
+.theme-liquid-glass .form-input,
+.theme-liquid-glass .form-select,
+.theme-liquid-glass .form-textarea {
+  outline: none;
+}
+.theme-liquid-glass .form-input:focus,
+.theme-liquid-glass .form-select:focus,
+.theme-liquid-glass .form-textarea:focus {
+  background: rgba(255,255,255,0.65);
+  border-color: transparent;
+  box-shadow:
+    0 0 0 4px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -1px 0 rgba(0,0,0,0.04),
+    0 2px 8px rgba(0,0,0,0.05);
+}
+.theme-liquid-glass.dark-mode .form-input,
+.theme-liquid-glass.dark-mode .form-select,
+.theme-liquid-glass.dark-mode .form-textarea {
+  background: rgba(18,18,35,0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    inset 0 -1px 0 rgba(0,0,0,0.3),
+    0 1px 3px rgba(0,0,0,0.15);
+  color: #e0e0e0;
+}
+.theme-liquid-glass.dark-mode .form-input:focus,
+.theme-liquid-glass.dark-mode .form-select:focus,
+.theme-liquid-glass.dark-mode .form-textarea:focus {
+  background: rgba(30,30,55,0.65);
+  box-shadow:
+    0 0 0 4px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    0 2px 8px rgba(0,0,0,0.25);
+}
+.theme-liquid-glass .form-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+}
+.theme-liquid-glass .form-textarea {
+  resize: vertical;
+  min-height: 90px;
+}
+
+/* ============================================
+   按钮 — 玻璃胶囊 + 边缘高光 + 悬浮光泽
+   ============================================ */
+.theme-liquid-glass .btn {
+  border-radius: 100px;
+  padding: 12px 28px;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  gap: 8px;
+  transition: all 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+  overflow: hidden;
+}
+/* 按钮顶部高光线 */
+.theme-liquid-glass .btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: rgba(255,255,255,0.5);
+  border-radius: 1px;
+  opacity: 0.7;
+  transition: opacity 0.3s ease;
+}
+.theme-liquid-glass .btn:hover::before {
+  opacity: 1;
+}
+.theme-liquid-glass .btn:active {
+  transform: scale(0.97);
+}
+/* 主要按钮 */
+.theme-liquid-glass .btn-primary {
+  background: linear-gradient(135deg,
+    var(--theme-primary-light) 0%,
+    var(--theme-primary) 40%,
+    var(--theme-primary-hover) 100%);
+  color: #fff;
+  box-shadow:
+    0 4px 20px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.3);
+  border: none;
+}
+.theme-liquid-glass .btn-primary:hover {
+  box-shadow:
+    0 8px 32px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.4);
+  transform: translateY(-2px);
+}
+/* 危险按钮 */
+.theme-liquid-glass .btn-danger {
+  background: linear-gradient(135deg, #ff7b7b, #ea4335 50%, #c5221f 100%);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(234,67,53,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.theme-liquid-glass .btn-danger:hover {
+  box-shadow: 0 8px 32px rgba(234,67,53,0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+  transform: translateY(-2px);
+}
+/* 成功按钮 */
+.theme-liquid-glass .btn-success {
+  background: linear-gradient(135deg, #6ee7a0, #34a853 50%, #1e8e3e 100%);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(52,168,83,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.theme-liquid-glass .btn-success:hover {
+  box-shadow: 0 8px 32px rgba(52,168,83,0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+  transform: translateY(-2px);
+}
+/* 警告按钮 */
+.theme-liquid-glass .btn-warning {
+  background: linear-gradient(135deg, #fcd34d, #f59e0b 50%, #d97706 100%);
+  color: #1a1a1a;
+  box-shadow: 0 4px 20px rgba(251,191,36,0.35), inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.theme-liquid-glass .btn-warning:hover {
+  box-shadow: 0 8px 32px rgba(251,191,36,0.45), inset 0 1px 0 rgba(255,255,255,0.4);
+  transform: translateY(-2px);
+}
+/* 次要按钮 — 玻璃风格 */
+.theme-liquid-glass .btn-secondary {
+  background: rgba(128,128,128,0.08);
+  color: var(--text-primary);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(128,128,128,0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.5),
+    0 2px 8px rgba(0,0,0,0.04);
+}
+.theme-liquid-glass .btn-secondary:hover {
+  background: rgba(128,128,128,0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.6),
+    0 4px 16px rgba(0,0,0,0.06);
+}
+.theme-liquid-glass.dark-mode .btn-secondary {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.05),
+    0 2px 8px rgba(0,0,0,0.2);
+}
+/* 轮廓按钮 */
+.theme-liquid-glass .btn-outline {
+  background: transparent;
+  border: 1.5px solid var(--theme-primary);
+  color: var(--theme-primary);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.theme-liquid-glass .btn-outline:hover {
+  background: var(--theme-primary-glow);
+}
+/* 紫色按钮 — 用于快捷操作 */
+.theme-liquid-glass .btn-accent {
+  background: linear-gradient(135deg, #a78bfa, #7c3aed 50%, #6d28d9 100%);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(124,58,237,0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+}
+.theme-liquid-glass .btn-accent:hover {
+  box-shadow: 0 8px 32px rgba(124,58,237,0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+  transform: translateY(-2px);
+}
+.theme-liquid-glass .btn-sm {
+  padding: 8px 18px;
+  font-size: 13px;
+  min-height: 36px;
+}
+
+/* ============================================
+   表格 — 轻量玻璃行
+   ============================================ */
+.theme-liquid-glass table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.theme-liquid-glass table th {
+  background: rgba(128,128,128,0.05);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+  padding: 14px 16px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);
+}
+.theme-liquid-glass table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(0,0,0,0.04);
+}
+.theme-liquid-glass table tr:hover td {
+  background: rgba(255,255,255,0.3);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.theme-liquid-glass.dark-mode table th {
+  background: rgba(255,255,255,0.03);
+  border-bottom-color: rgba(255,255,255,0.05);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+}
+.theme-liquid-glass.dark-mode table td {
+  border-bottom-color: rgba(255,255,255,0.03);
+}
+.theme-liquid-glass.dark-mode table tr:hover td {
+  background: rgba(255,255,255,0.04);
+}
+
+/* ============================================
+   分页 — 玻璃胶囊
+   ============================================ */
+.theme-liquid-glass .pagination button {
+  border-radius: 100px;
+  padding: 8px 16px;
+  background: rgba(255,255,255,0.4);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(0,0,0,0.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.6),
+    0 2px 6px rgba(0,0,0,0.03);
+  transition: all 0.25s ease;
+  font-weight: 500;
+}
+.theme-liquid-glass .pagination button.active {
+  background: linear-gradient(135deg, var(--theme-primary), var(--theme-primary-hover));
+  color: #fff;
+  border-color: transparent;
+  box-shadow:
+    0 4px 16px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.3);
+}
+.theme-liquid-glass .pagination button:hover:not(.active):not(:disabled) {
+  background: rgba(255,255,255,0.65);
+  border-color: rgba(0,0,0,0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    0 4px 12px rgba(0,0,0,0.05);
+  transform: translateY(-1px);
+}
+.theme-liquid-glass.dark-mode .pagination button {
+  background: rgba(30,30,50,0.4);
+  border-color: rgba(255,255,255,0.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 2px 6px rgba(0,0,0,0.2);
+  color: #ccc;
+}
+.theme-liquid-glass.dark-mode .pagination button:hover:not(.active):not(:disabled) {
+  background: rgba(40,40,65,0.55);
+}
+
+/* ============================================
+   头像 — 发光玻璃边框
+   ============================================ */
+.theme-liquid-glass .avatar {
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.7);
+  box-shadow:
+    0 4px 20px rgba(0,0,0,0.1),
+    inset 0 1px 3px rgba(0,0,0,0.05);
+  transition: all 0.35s ease;
+}
+.theme-liquid-glass .avatar:hover {
+  transform: scale(1.06);
+  box-shadow:
+    0 8px 32px rgba(0,0,0,0.15),
+    inset 0 1px 3px rgba(0,0,0,0.08);
+}
+.theme-liquid-glass.dark-mode .avatar {
+  border-color: rgba(255,255,255,0.1);
+}
+
+/* ============================================
+   提示消息 — 玻璃浮层
+   ============================================ */
+.theme-liquid-glass .alert {
+  border-radius: 16px;
+  border-left: none;
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  font-weight: 500;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.4),
+    0 2px 8px rgba(0,0,0,0.03);
+}
+.theme-liquid-glass .alert-error {
+  background: rgba(234,67,53,0.07);
+  color: #c5221f;
+  border: 1px solid rgba(234,67,53,0.12);
+}
+.theme-liquid-glass .alert-success {
+  background: rgba(52,168,83,0.07);
+  color: #1e8e3e;
+  border: 1px solid rgba(52,168,83,0.12);
+}
+
+/* ============================================
+   标签/徽标
+   ============================================ */
+.theme-liquid-glass .badge {
+  border-radius: 100px;
+  padding: 3px 12px;
+  font-weight: 600;
+  font-size: 11px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* 搜索栏 */
+.theme-liquid-glass .search-bar {
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+/* ============================================
+   天气卡片 — 液态玻璃渐变 + 光斑装饰
+   ============================================ */
+.theme-liquid-glass .weather-card {
+  border-radius: 24px;
+  background: linear-gradient(135deg,
+    var(--theme-primary) 0%,
+    color-mix(in srgb, var(--theme-primary) 55%, #7c3aed) 40%,
+    color-mix(in srgb, var(--theme-primary) 35%, #db2777) 100%);
+  box-shadow:
+    0 12px 48px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.25),
+    inset 0 -1px 0 rgba(0,0,0,0.1);
+  margin-bottom: 16px;
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+}
+/* 镜面反射光斑 */
+.theme-liquid-glass .weather-card::before {
+  content: '';
+  position: absolute;
+  top: -40%;
+  right: -15%;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255,255,255,0.12) 0%,
+    rgba(255,255,255,0.04) 50%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+/* 第二个光斑 */
+.theme-liquid-glass .weather-card::after {
+  content: '';
+  position: absolute;
+  bottom: -30%;
+  left: 5%;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255,255,255,0.08) 0%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+/* 上传区域 */
+.theme-liquid-glass .upload-area .avatar {
+  transition: all 0.35s ease;
+}
+.theme-liquid-glass .upload-area .avatar:hover {
+  opacity: 0.85;
+  filter: brightness(1.05);
+}
+
+/* ============================================
+   批量操作栏 — 玻璃浮动工具条
+   ============================================ */
+.theme-liquid-glass .batch-bar {
+  border-radius: 16px;
+  background: rgba(232,240,254,0.5) !important;
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.7),
+    0 2px 12px rgba(0,0,0,0.04);
+}
+.theme-liquid-glass.dark-mode .batch-bar {
+  background: rgba(30,40,60,0.5) !important;
+  border-color: rgba(255,255,255,0.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 2px 12px rgba(0,0,0,0.25);
+}
+
+/* UWP 双列布局间距 */
+.theme-liquid-glass .uwp-columns {
+  gap: 20px;
+}
+
+/* ============================================
+   导航栏 / 侧边栏 / 顶栏 — 深度玻璃
+   ============================================ */
+.theme-liquid-glass .nav-bar {
+  background: rgba(20,20,30,0.7) !important;
+  backdrop-filter: blur(40px) saturate(200%);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset;
+}
+
+/* --- 侧边栏 --- */
+.theme-liquid-glass .metro-sidebar {
+  backdrop-filter: blur(40px) saturate(200%);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  background: rgba(18,18,30,0.65) !important;
+  border-right: 1px solid rgba(255,255,255,0.05);
+}
+
+/* --- 侧边栏导航项：圆形玻璃按钮 --- */
+.theme-liquid-glass .metro-nav-item {
+  position: relative;
+  border-radius: 16px;
+  margin: 3px 10px;
+  padding: 10px 14px;
+  transition: all 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  background: rgba(255,255,255,0.04);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 1px 2px rgba(0,0,0,0.05);
+}
+/* 边栏项边缘高光渐变边框 */
+.theme-liquid-glass .metro-nav-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.08) 0%,
+    rgba(255,255,255,0.02) 40%,
+    rgba(0,0,0,0.06) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.theme-liquid-glass .metro-nav-item:hover::before,
+.theme-liquid-glass .metro-nav-item.active::before {
+  opacity: 1;
+}
+.theme-liquid-glass .metro-nav-item:hover {
+  background: rgba(255,255,255,0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    0 3px 12px rgba(0,0,0,0.1);
+  transform: translateX(2px);
+}
+.theme-liquid-glass .metro-nav-item.active {
+  background: rgba(255,255,255,0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.1),
+    inset 1px 0 0 rgba(255,255,255,0.03),
+    0 4px 16px rgba(0,0,0,0.15);
+}
+.theme-liquid-glass .metro-nav-item .nav-icon {
+  transition: transform 0.3s ease;
+}
+.theme-liquid-glass .metro-nav-item:hover .nav-icon {
+  transform: scale(1.1);
+}
+/* 导航指示器改为发光点 */
+.theme-liquid-glass .metro-nav-item .nav-indicator {
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--theme-primary);
+  box-shadow: 0 0 8px var(--theme-primary-glow);
+}
+
+/* --- 内容区 --- */
+.theme-liquid-glass .metro-content {
+  background: transparent;
+}
+
+/* --- 顶栏 --- */
+.theme-liquid-glass .metro-header {
+  background: rgba(255,255,255,0.45);
+  backdrop-filter: blur(40px) saturate(200%);
+  -webkit-backdrop-filter: blur(40px) saturate(200%);
+  border-bottom: 1px solid rgba(0,0,0,0.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.6),
+    0 1px 4px rgba(0,0,0,0.03);
+}
+.theme-liquid-glass.dark-mode .metro-header {
+  background: rgba(20,20,35,0.45);
+  border-bottom-color: rgba(255,255,255,0.04);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 1px 4px rgba(0,0,0,0.2);
+}
+
+/* ============================================
+   顶栏圆形玻璃按钮（返回 + 菜单）
+   液态玻璃效果 + 边缘高光 + 圆形背景
+   ============================================ */
+.theme-liquid-glass .hamburger-btn {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(255,255,255,0.35) !important;
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid transparent !important;
+  background-clip: padding-box;
+  color: #555 !important;
+  box-shadow:
+    0 2px 10px rgba(0,0,0,0.06),
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    inset 0 -1px 0 rgba(0,0,0,0.04);
+  transition: all 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+  cursor: pointer !important;
+}
+/* 圆形按钮渐变边框（边缘高光） */
+.theme-liquid-glass .hamburger-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.7) 0%,
+    rgba(255,255,255,0.2) 40%,
+    rgba(0,0,0,0.08) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 圆形按钮镜面反光 */
+.theme-liquid-glass .hamburger-btn::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 8px;
+  width: 16px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255,255,255,0.5) 0%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+.theme-liquid-glass .hamburger-btn:hover {
+  background: rgba(255,255,255,0.55) !important;
+  color: var(--theme-primary) !important;
+  box-shadow:
+    0 4px 20px rgba(0,0,0,0.1),
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 0 -1px 0 rgba(0,0,0,0.06);
+  transform: scale(1.06);
+}
+.theme-liquid-glass .hamburger-btn:active {
+  transform: scale(0.94);
+  transition: transform 0.1s ease;
+}
+/* 深色模式圆形按钮 */
+.theme-liquid-glass.dark-mode .hamburger-btn {
+  background: rgba(255,255,255,0.08) !important;
+  color: #ccc !important;
+  box-shadow:
+    0 2px 10px rgba(0,0,0,0.3),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 0 -1px 0 rgba(0,0,0,0.3);
+}
+.theme-liquid-glass.dark-mode .hamburger-btn::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.1) 0%,
+    rgba(255,255,255,0.04) 40%,
+    rgba(0,0,0,0.3) 100%
+  );
+}
+.theme-liquid-glass.dark-mode .hamburger-btn::after {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255,255,255,0.1) 0%,
+    transparent 70%
+  );
+}
+.theme-liquid-glass.dark-mode .hamburger-btn:hover {
+  background: rgba(255,255,255,0.14) !important;
+  color: #fff !important;
+  box-shadow:
+    0 4px 20px rgba(0,0,0,0.45),
+    inset 0 1px 0 rgba(255,255,255,0.1),
+    inset 0 -1px 0 rgba(0,0,0,0.35);
+}
+
+/* 返回箭头 "<" 液态玻璃专属样式 */
+.theme-liquid-glass .back-arrow {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: inherit;
+  transform: translateX(-1px);
+  transition: transform 0.3s ease;
+}
+.theme-liquid-glass .back-btn:hover .back-arrow {
+  transform: translateX(-3px);
+}
+.theme-liquid-glass .back-btn:active .back-arrow {
+  transform: translateX(-1px) scale(0.9);
+}
+
+/* ============================================
+   账户下拉菜单 — 液态玻璃浮层
+   ============================================ */
+.theme-liquid-glass .user-dropdown {
+  background: rgba(255,255,255,0.65) !important;
+  backdrop-filter: blur(36px) saturate(200%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  border: 1px solid transparent !important;
+  border-radius: 18px !important;
+  padding: 6px 0 !important;
+  box-shadow:
+    0 8px 40px rgba(0,0,0,0.1),
+    0 2px 8px rgba(0,0,0,0.04),
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    inset 0 -1px 0 rgba(0,0,0,0.03) !important;
+  z-index: 1001 !important;
+  overflow: hidden;
+  min-width: 180px !important;
+}
+/* 下拉菜单渐变边框（边缘高光） */
+.theme-liquid-glass .user-dropdown::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.8) 0%,
+    rgba(255,255,255,0.3) 30%,
+    rgba(0,0,0,0.04) 70%,
+    rgba(0,0,0,0.08) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 下拉菜单项 */
+.theme-liquid-glass .dropdown-item {
+  position: relative;
+  z-index: 2;
+  padding: 11px 20px !important;
+  font-size: 14px !important;
+  color: #333 !important;
+  transition: all 0.2s ease;
+}
+.theme-liquid-glass .dropdown-item:hover {
+  background: rgba(0,0,0,0.04) !important;
+}
+.theme-liquid-glass .dropdown-item svg {
+  color: #666 !important;
+}
+.theme-liquid-glass .dropdown-divider {
+  background: rgba(0,0,0,0.06) !important;
+  margin: 4px 0 !important;
+}
+/* 退出登录项 */
+.theme-liquid-glass .logout-item {
+  color: #e74c3c !important;
+}
+.theme-liquid-glass .logout-item:hover {
+  background: rgba(231,76,60,0.06) !important;
+}
+.theme-liquid-glass .logout-item svg {
+  color: #e74c3c !important;
+}
+
+/* 深色模式下拉菜单 */
+.theme-liquid-glass.dark-mode .user-dropdown {
+  background: rgba(28,28,48,0.7) !important;
+  box-shadow:
+    0 8px 40px rgba(0,0,0,0.4),
+    0 2px 8px rgba(0,0,0,0.25),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 0 -1px 0 rgba(0,0,0,0.3) !important;
+}
+.theme-liquid-glass.dark-mode .user-dropdown::before {
+  background: linear-gradient(
+    135deg,
+    rgba(255,255,255,0.12) 0%,
+    rgba(255,255,255,0.04) 30%,
+    rgba(0,0,0,0.2) 70%,
+    rgba(0,0,0,0.35) 100%
+  );
+}
+.theme-liquid-glass.dark-mode .dropdown-item {
+  color: #ddd !important;
+}
+.theme-liquid-glass.dark-mode .dropdown-item:hover {
+  background: rgba(255,255,255,0.05) !important;
+}
+.theme-liquid-glass.dark-mode .dropdown-item svg {
+  color: #aaa !important;
+}
+.theme-liquid-glass.dark-mode .dropdown-divider {
+  background: rgba(255,255,255,0.06) !important;
+}
+
+/* ============================================
+   液态玻璃手机底部导航栏 (iOS 26 悬浮风格)
+   栏容器 fixed + 透明 = 完全不可见，仅按钮漂浮
+   ============================================ */
+
+/* 栏容器 — 彻底隐形，仅作按钮定位锚点 */
+.theme-liquid-glass .bottom-tab-bar {
+  background: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+.theme-liquid-glass .bottom-tab-bar::before,
+.theme-liquid-glass .bottom-tab-bar::after {
+  display: none !important;
+}
+
+/* 每个按钮 — 悬浮液态玻璃胶囊 */
+.theme-liquid-glass .bottom-tab-item {
+  position: relative;
+  background: rgba(255,255,255,0.4);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  border-radius: 100px;
+  box-shadow:
+    0 4px 16px rgba(0,0,0,0.07),
+    0 1px 3px rgba(0,0,0,0.04),
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    inset 0 -1px 0 rgba(0,0,0,0.03);
+  overflow: hidden;
+  width: 78px;
+}
+/* 渐变边框（左上亮 → 右下暗） */
+.theme-liquid-glass .bottom-tab-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 100px;
+  padding: 1px;
+  background: linear-gradient(
+    150deg,
+    rgba(255,255,255,0.85) 0%,
+    rgba(255,255,255,0.35) 30%,
+    rgba(255,255,255,0.05) 55%,
+    rgba(0,0,0,0.04) 75%,
+    rgba(0,0,0,0.1) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 顶部镜面反射光 */
+.theme-liquid-glass .bottom-tab-item::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 5px;
+  right: 5px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    rgba(255,255,255,0.4) 0%,
+    rgba(255,255,255,0.1) 40%,
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 悬浮态 */
+.theme-liquid-glass .bottom-tab-item:hover {
+  background: rgba(255,255,255,0.55);
+  box-shadow:
+    0 6px 24px rgba(0,0,0,0.1),
+    0 2px 6px rgba(0,0,0,0.05),
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -1px 0 rgba(0,0,0,0.04);
+  transform: translateY(-3px);
+}
+
+/* 激活态 — 更亮的玻璃 + 主题色辉光 */
+.theme-liquid-glass .bottom-tab-item.active {
+  background: rgba(255,255,255,0.65);
+  box-shadow:
+    0 6px 28px var(--theme-primary-glow),
+    0 2px 8px rgba(0,0,0,0.06),
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 0 -1px 0 rgba(0,0,0,0.04);
+  transform: translateY(-3px);
+}
+.theme-liquid-glass .bottom-tab-item.active::before {
+  background: linear-gradient(
+    150deg,
+    rgba(255,255,255,0.95) 0%,
+    var(--theme-primary-glow) 30%,
+    rgba(255,255,255,0.08) 55%,
+    rgba(0,0,0,0.05) 75%,
+    rgba(0,0,0,0.12) 100%
+  );
+}
+
+/* 点击反馈 */
+.theme-liquid-glass .bottom-tab-item:active {
+  transform: scale(0.9) !important;
+}
+
+/* 深色模式按钮 */
+.theme-liquid-glass.dark-mode .bottom-tab-item {
+  background: rgba(255,255,255,0.07);
+  box-shadow:
+    0 4px 16px rgba(0,0,0,0.3),
+    0 1px 3px rgba(0,0,0,0.2),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 0 -1px 0 rgba(0,0,0,0.25);
+}
+.theme-liquid-glass.dark-mode .bottom-tab-item::before {
+  background: linear-gradient(
+    150deg,
+    rgba(255,255,255,0.12) 0%,
+    rgba(255,255,255,0.04) 30%,
+    rgba(255,255,255,0.01) 55%,
+    rgba(0,0,0,0.15) 75%,
+    rgba(0,0,0,0.35) 100%
+  );
+}
+.theme-liquid-glass.dark-mode .bottom-tab-item::after {
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    rgba(255,255,255,0.08) 0%,
+    transparent 70%
+  );
+}
+.theme-liquid-glass.dark-mode .bottom-tab-item:hover {
+  background: rgba(255,255,255,0.12);
+}
+.theme-liquid-glass.dark-mode .bottom-tab-item.active {
+  background: rgba(255,255,255,0.16);
+  box-shadow:
+    0 6px 28px var(--theme-primary-glow),
+    0 2px 8px rgba(0,0,0,0.35),
+    inset 0 1px 0 rgba(255,255,255,0.1),
+    inset 0 -1px 0 rgba(0,0,0,0.3);
+}
+.theme-liquid-glass.dark-mode .bottom-tab-item.active::before {
+  background: linear-gradient(
+    150deg,
+    rgba(255,255,255,0.18) 0%,
+    var(--theme-primary-glow) 30%,
+    rgba(255,255,255,0.02) 55%,
+    rgba(0,0,0,0.2) 75%,
+    rgba(0,0,0,0.45) 100%
+  );
+}
+
+/* ============================================
+   响应式适配
+   ============================================ */
+@media (min-width: 1024px) {
+  .theme-liquid-glass .page-container { padding: 20px 28px; }
+  .theme-liquid-glass .card { padding: 24px 28px; }
+}
+@media (max-width: 768px) {
+  .theme-liquid-glass .card { border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .theme-liquid-glass .card::before { border-radius: 16px; }
+  .theme-liquid-glass .card::after { display: none; }
+  .theme-liquid-glass .btn { padding: 10px 20px; font-size: 13px; }
+  .theme-liquid-glass .page-title { font-size: 24px; }
+}
+@media (max-width: 480px) {
+  .theme-liquid-glass .card { border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .theme-liquid-glass .card::before { border-radius: 14px; }
+  .theme-liquid-glass .btn { padding: 8px 16px; font-size: 12px; }
+  .theme-liquid-glass .btn-sm { padding: 6px 14px; font-size: 11px; }
+  .theme-liquid-glass .page-container { padding: 12px; }
+}

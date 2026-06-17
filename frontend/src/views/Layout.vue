@@ -1,10 +1,10 @@
 <template>
-  <div class="metro-layout" :class="{ 'is-mobile': isMobile }">
-    <!-- 侧边栏 -->
+  <div class="metro-layout" :class="{ 'is-mobile': isMobile, 'has-bottom-bar': showBottomBar }">
+    <!-- 侧边栏（液态玻璃手机模式隐藏） -->
     <transition name="sidebar-backdrop">
-      <div v-if="isMobile && sidebarVisible" class="sidebar-backdrop" @click="closeSidebar"></div>
+      <div v-if="isMobile && sidebarVisible && !showBottomBar" class="sidebar-backdrop" @click="closeSidebar"></div>
     </transition>
-    <aside class="metro-sidebar" :class="sidebarClasses">
+    <aside v-show="!showBottomBar" class="metro-sidebar" :class="sidebarClasses">
       <div class="metro-logo">
         <svg class="logo-icon" viewBox="0 0 32 32" fill="none" width="28" height="28">
           <circle cx="16" cy="10" r="6" stroke="currentColor" stroke-width="1.5"/>
@@ -37,13 +37,16 @@
     <div class="metro-main">
       <header class="metro-header">
         <div class="header-left">
-          <button v-if="!isHomePage" class="hamburger-btn" @click="goBack" title="返回开始屏幕">
+          <button v-if="!isHomePage && isLiquidGlass" class="hamburger-btn back-btn" @click="goBack" title="返回">
+            <span class="back-arrow">&lt;</span>
+          </button>
+          <button v-else-if="!isHomePage" class="hamburger-btn" @click="goBack" title="返回开始屏幕">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="19" y1="12" x2="5" y2="12"/>
               <polyline points="12 19 5 12 12 5"/>
             </svg>
           </button>
-          <button class="hamburger-btn" @click="toggleSidebar" title="菜单">
+          <button v-if="!showBottomBar" class="hamburger-btn" @click="toggleSidebar" title="菜单">
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
               <line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
               <line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -87,12 +90,27 @@
           </transition>
         </router-view>
       </main>
+
+      <!-- 液态玻璃手机模式底部导航栏 -->
+      <nav v-if="showBottomBar" class="bottom-tab-bar">
+        <router-link
+          v-for="item in bottomTabItems"
+          :key="item.path"
+          :to="item.path"
+          class="bottom-tab-item"
+          :class="{ active: isActive(item.path) }"
+        >
+          <span class="bottom-tab-icon" v-html="item.iconSvg"></span>
+          <span class="bottom-tab-label">{{ item.label }}</span>
+        </router-link>
+      </nav>
     </div>
   </div>
 </template>
 
 <script>
 import api from '../api'
+import { theme } from '../store/theme'
 
 export default {
   name: 'LayoutView',
@@ -104,6 +122,7 @@ export default {
       showUserMenu: false,
       isMobile: false,
       sidebarVisible: false,
+      themeStore: theme,
       menuItems: [
         { path: '/Home', title: '开始', icon: 'home' },
         { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
@@ -112,12 +131,24 @@ export default {
         { path: '/Matter', title: '事项提醒', icon: 'bell' },
         { path: '/AddMatter', title: '添加事项', icon: 'edit' },
         { path: '/Profile', title: '账户设置', icon: 'settings' }
+      ],
+      bottomTabItems: [
+        { path: '/Home', label: '首页', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' },
+        { path: '/ContactList', label: '联系人', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>' },
+        { path: '/Matter', label: '事项', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>' },
+        { path: '/Profile', label: '我的', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>' }
       ]
     }
   },
   computed: {
     isHomePage() {
       return this.$route.path === '/Home'
+    },
+    isLiquidGlass() {
+      return this.themeStore.themeMode === 'liquidGlass'
+    },
+    showBottomBar() {
+      return this.isMobile && this.isLiquidGlass
     },
     sidebarClasses() {
       if (this.isMobile) {
@@ -145,6 +176,8 @@ export default {
       this.isMobile = window.innerWidth < 768
       if (!this.isMobile) {
         this.sidebarVisible = false
+      } else {
+        this.isCollapse = false
       }
     },
     toggleSidebar() {
@@ -230,18 +263,18 @@ export default {
 <style scoped>
 .metro-layout { display: flex; height: 100vh; overflow: hidden; }
 
-/* 侧边栏 —— UWP Acrylic 亚克力透明 */
+/* 侧边栏 —— UWP Acrylic 亚克力透明（Win10 1903+ 浅色/深色自适应） */
 .metro-sidebar {
   width: 220px;
   background: var(--sidebar-bg-solid);
-  background: rgba(18, 18, 18, var(--sidebar-opacity));
+  background: rgba(var(--sidebar-acrylic-base), var(--sidebar-opacity));
   backdrop-filter: blur(var(--sidebar-blur)) saturate(140%);
   -webkit-backdrop-filter: blur(var(--sidebar-blur)) saturate(140%);
   color: var(--sidebar-text);
   display: flex; flex-direction: column;
-  transition: width 0.2s cubic-bezier(0.4,0,0.2,1);
+  transition: width 0.2s cubic-bezier(0.4,0,0.2,1), background 0.3s, color 0.3s;
   flex-shrink: 0;
-  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-right: 1px solid var(--sidebar-border);
   position: relative;
 }
 /* 自定义亚克力背景图（桌面端） */
@@ -251,7 +284,7 @@ export default {
   background-image: var(--sidebar-bg-image);
   background-size: cover;
   background-position: center;
-  opacity: 0.15;
+  opacity: var(--sidebar-image-opacity);
   pointer-events: none;
   z-index: 0;
 }
@@ -260,7 +293,7 @@ export default {
 
 .metro-logo {
   display: flex; align-items: center; gap: 10px;
-  padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,0.08);
+  padding: 20px 16px; border-bottom: 1px solid var(--sidebar-border);
 }
 .logo-icon { color: var(--theme-primary); flex-shrink: 0; }
 .logo-text { font-size: 16px; font-weight: 300; white-space: nowrap; letter-spacing: 1px; }
@@ -292,13 +325,22 @@ export default {
   height: 52px; padding: 0 20px; background: var(--header-bg);
   border-bottom: 1px solid var(--border-color); flex-shrink: 0;
   transition: background 0.3s, border-color 0.3s;
+  position: relative; z-index: 100;
 }
 .header-left { display: flex; align-items: center; gap: 12px; }
 .hamburger-btn {
   background: none; border: none; cursor: pointer;
-  padding: 4px; color: #666; display: flex; align-items: center;
+  padding: 4px; color: var(--text-secondary); display: flex; align-items: center; justify-content: center;
 }
 .hamburger-btn:hover { color: #1a73e8; }
+.back-arrow {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .header-title { font-size: 18px; font-weight: 300; color: var(--text-primary); margin: 0; }
 .header-right { display: flex; align-items: center; gap: 12px; position: relative; }
 
@@ -309,32 +351,39 @@ export default {
   padding: 4px 10px; cursor: pointer; user-select: none;
   transition: background 0.15s;
 }
-.header-user-info:hover { background: rgba(0,0,0,0.04); }
+.header-user-info:hover { background: var(--bg-card-alt); }
 .menu-arrow {
-  color: #999; flex-shrink: 0; transition: transform 0.2s;
+  color: var(--text-muted); flex-shrink: 0; transition: transform 0.2s;
 }
 .menu-arrow.open { transform: rotate(180deg); }
-.header-user-name { font-size: 13px; color: #666; }
+.header-user-name { font-size: 13px; color: var(--text-secondary); }
 
-/* 下拉菜单 */
+/* 下拉菜单（浅色/深色自适应） */
 .user-dropdown {
   position: absolute; top: calc(100% + 4px); right: 0;
-  min-width: 170px; background: #fff;
-  border: 1px solid #e0e0e0; padding: 4px 0;
+  min-width: 170px; background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  padding: 4px 0;
   box-shadow: 0 6px 20px rgba(0,0,0,0.12);
   z-index: 1000;
+  transition: background 0.3s, border-color 0.3s;
 }
 .dropdown-item {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 18px; font-size: 14px; color: #333;
+  padding: 10px 18px; font-size: 14px; color: var(--text-primary);
   cursor: pointer; transition: background 0.1s; white-space: nowrap;
 }
-.dropdown-item:hover { background: #f5f5f5; }
-.dropdown-item svg { flex-shrink: 0; color: #888; }
-.dropdown-divider { height: 1px; background: #eee; margin: 4px 0; }
+.dropdown-item:hover { background: var(--bg-card-alt); }
+.dropdown-item svg { flex-shrink: 0; color: var(--text-secondary); }
+.dropdown-divider { height: 1px; background: var(--border-light); margin: 4px 0; }
 .logout-item { color: #e74c3c; }
-.logout-item:hover { background: #fef2f2; }
+.logout-item:hover { background: rgba(231, 76, 60, 0.08); }
 .logout-item svg { color: #e74c3c; }
+
+/* 深色模式下拉阴影增强 */
+:global(.dark-mode) .user-dropdown {
+  box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+}
 
 /* 下拉动画 */
 .menu-drop-enter-active { transition: all 0.18s ease-out; }
@@ -354,10 +403,10 @@ export default {
 
 /* 移动端 —— UWP 覆盖模式 */
 @media (max-width: 768px) {
-  /* 侧边栏浮动覆盖 */
+  /* 侧边栏浮动覆盖（z-index 需高于 header 的 100） */
   .metro-sidebar {
     position: fixed; top: 0; left: 0; bottom: 0;
-    z-index: 100;
+    z-index: 110;
     transform: translateX(-100%);
     transition: transform 0.25s cubic-bezier(0.4,0,0.2,1);
   }
@@ -366,11 +415,11 @@ export default {
     box-shadow: 4px 0 20px rgba(0,0,0,0.3);
   }
 
-  /* 遮罩 */
+  /* 遮罩（z-index 低于侧边栏 110、高于 header 100） */
   .sidebar-backdrop {
     position: fixed; inset: 0;
     background: rgba(0,0,0,0.4);
-    z-index: 99;
+    z-index: 109;
   }
 
   /* 遮罩过渡 */
@@ -384,5 +433,67 @@ export default {
   }
 
   .metro-header { padding: 0 12px; }
+}
+
+/* ============================================
+   液态玻璃底部导航栏 — fixed 悬浮，彻底脱离布局流
+   ============================================ */
+.bottom-tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  padding: 0 24px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  height: auto;
+  z-index: 100;
+  background: none;
+  border: none;
+  pointer-events: none;
+}
+.bottom-tab-bar > * {
+  pointer-events: auto;
+}
+.bottom-tab-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 78px;
+  padding: 8px 8px 7px;
+  text-decoration: none;
+  color: #999;
+  transition: all 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+  border-radius: 100px;
+}
+.bottom-tab-item.active {
+  color: var(--theme-primary);
+}
+.bottom-tab-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  transition: transform 0.35s ease;
+}
+.bottom-tab-item.active .bottom-tab-icon {
+  transform: translateY(-2px);
+}
+.bottom-tab-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: opacity 0.3s ease;
+}
+/* 有底部栏时内容区底部留白（避免内容被按钮遮挡） */
+.has-bottom-bar .metro-content {
+  padding-bottom: 90px;
 }
 </style>

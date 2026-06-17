@@ -23,6 +23,7 @@ const defaults = {
   acrylicOpacity: 0.65,
   acrylicBgImage: '',
   colorMode: 'colorful',
+  themeMode: 'metro',       // 'metro' | 'liquidGlass'
   darkMode: false,
   darkModeAuto: false,
   darkModeStart: '20:00',
@@ -50,14 +51,25 @@ watch(theme, (val) => {
 function applyCSSVariables() {
   const root = document.documentElement
   const isDark = theme.darkMode
+  const isLiquid = theme.themeMode === 'liquidGlass'
 
   // 主题色
   root.style.setProperty('--theme-primary', theme.accentColor)
   root.style.setProperty('--theme-primary-hover', adjustBrightness(theme.accentColor, -12))
+  root.style.setProperty('--theme-primary-light', adjustBrightness(theme.accentColor, 40))
+  root.style.setProperty('--theme-primary-glow', hexToRgba(theme.accentColor, 0.3))
+
+  // 主题模式 class
+  if (isLiquid) {
+    root.classList.add('theme-liquid-glass')
+    root.classList.remove('theme-metro')
+  } else {
+    root.classList.add('theme-metro')
+    root.classList.remove('theme-liquid-glass')
+  }
 
   // 侧边栏亚克力
   root.style.setProperty('--sidebar-blur', theme.acrylicBlur + 'px')
-  root.style.setProperty('--sidebar-opacity', theme.acrylicOpacity)
   root.style.setProperty('--sidebar-bg-image', theme.acrylicBgImage ? `url(${theme.acrylicBgImage})` : 'none')
 
   // 多彩/自定义模式
@@ -67,22 +79,30 @@ function applyCSSVariables() {
     root.classList.remove('color-mode-custom')
   }
 
-  // 深色/浅色模式
-  root.style.setProperty('--bg-main', isDark ? '#1a1a2e' : '#f0f2f5')
-  root.style.setProperty('--bg-card', isDark ? '#252540' : '#ffffff')
-  root.style.setProperty('--bg-card-alt', isDark ? '#1e1e35' : '#f8fafc')
-  root.style.setProperty('--text-primary', isDark ? '#e0e0e0' : '#1a1a1a')
-  root.style.setProperty('--text-secondary', isDark ? '#aaa' : '#666')
-  root.style.setProperty('--text-muted', isDark ? '#777' : '#999')
-  root.style.setProperty('--border-color', isDark ? '#333' : '#e8e8e8')
-  root.style.setProperty('--border-light', isDark ? '#2a2a3a' : '#e0e0e0')
-  root.style.setProperty('--input-bg', isDark ? '#1a1a30' : '#fafafa')
-  root.style.setProperty('--header-bg', isDark ? '#1e1e35' : '#ffffff')
-  root.style.setProperty('--sidebar-bg-solid', isDark ? '#0f0f1a' : '#1a1a1a')
-  root.style.setProperty('--sidebar-text', isDark ? '#ccc' : '#fff')
-  root.style.setProperty('--sidebar-text-dim', isDark ? '#888' : '#aaa')
-  root.style.setProperty('--sidebar-hover', isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.05)')
-  root.style.setProperty('--sidebar-active', isDark ? 'rgba(255,255,255,0.1)' : 'rgba(26,115,232,0.2)')
+  // 深色/浅色模式 —— 深色采用 Windows 11 / iOS 中性灰色调
+  root.style.setProperty('--bg-main', isDark ? '#1b1b1b' : '#f0f2f5')
+  root.style.setProperty('--bg-card', isDark ? '#2d2d2d' : '#ffffff')
+  root.style.setProperty('--bg-card-alt', isDark ? '#252525' : '#f8fafc')
+  root.style.setProperty('--text-primary', isDark ? '#e8e8e8' : '#1a1a1a')
+  root.style.setProperty('--text-secondary', isDark ? '#a0a0a0' : '#666')
+  root.style.setProperty('--text-muted', isDark ? '#6e6e6e' : '#999')
+  root.style.setProperty('--border-color', isDark ? '#3a3a3a' : '#e8e8e8')
+  root.style.setProperty('--border-light', isDark ? '#333333' : '#e0e0e0')
+  root.style.setProperty('--input-bg', isDark ? '#1e1e1e' : '#fafafa')
+  root.style.setProperty('--header-bg', isDark ? '#252525' : '#ffffff')
+
+  // 侧边栏 —— Win10 1903+ 浅色/深色操作中心配色
+  // 深色：仿 Win10 深色操作中心，深炭灰底色 + 亮白文字
+  // 浅色：仿 Win10 浅色操作中心，浅灰白底色 + 深色文字
+  root.style.setProperty('--sidebar-acrylic-base', isDark ? '20, 20, 20' : '243, 243, 247')
+  root.style.setProperty('--sidebar-bg-solid', isDark ? '#0c0c0c' : '#e8ecf0')
+  root.style.setProperty('--sidebar-text', isDark ? '#e0e0e0' : '#1a1a1a')
+  root.style.setProperty('--sidebar-text-dim', isDark ? '#777' : '#5a5a5a')
+  root.style.setProperty('--sidebar-hover', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)')
+  root.style.setProperty('--sidebar-active', isDark ? 'rgba(255,255,255,0.14)' : hexToRgba(theme.accentColor, 0.12))
+  root.style.setProperty('--sidebar-border', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)')
+  root.style.setProperty('--sidebar-image-opacity', isDark ? '0.12' : '0.06')
+  root.style.setProperty('--sidebar-opacity', isDark ? '0.85' : theme.acrylicOpacity)
 
   // 深色模式 class
   if (isDark) {
@@ -113,6 +133,26 @@ function adjustBrightness(hex, amount) {
   g = Math.max(0, Math.min(255, g + amount))
   b = Math.max(0, Math.min(255, b + amount))
   return '#' + [r, g, b].map(c => c.toString(16).padStart(2, '0')).join('')
+}
+
+/** hex 颜色转 rgba */
+function hexToRgba(hex, alpha) {
+  let r, g, b
+  if (hex.startsWith('#')) {
+    const h = hex.slice(1)
+    if (h.length === 3) {
+      r = parseInt(h[0] + h[0], 16)
+      g = parseInt(h[1] + h[1], 16)
+      b = parseInt(h[2] + h[2], 16)
+    } else {
+      r = parseInt(h.slice(0, 2), 16)
+      g = parseInt(h.slice(2, 4), 16)
+      b = parseInt(h.slice(4, 6), 16)
+    }
+  } else {
+    return hex
+  }
+  return `rgba(${r},${g},${b},${alpha})`
 }
 
 // ============================================
@@ -159,6 +199,7 @@ watch(() => theme.acrylicBlur, applyCSSVariables)
 watch(() => theme.acrylicOpacity, applyCSSVariables)
 watch(() => theme.acrylicBgImage, applyCSSVariables)
 watch(() => theme.colorMode, applyCSSVariables)
+watch(() => theme.themeMode, applyCSSVariables)
 watch(() => theme.darkMode, applyCSSVariables)
 watch(() => theme.darkModeAuto, (val) => {
   if (val) startAutoSwitch()

@@ -17,12 +17,14 @@
           <button class="btn btn-secondary btn-sm" @click="handleReset"><span v-html="$icons.refresh"></span> 重置</button>
         </div>
 
-        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
-          <span>已选 <b>{{ selectedCount }}</b> 个</span>
-          <button class="btn btn-success btn-sm" @click="batchRestore"><span v-html="$icons.restore"></span> 批量还原</button>
-          <button class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
-          <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
-        </div>
+        <Transition name="batch-slide">
+          <div v-if="selectedCount > 0" class="batch-bar">
+            <span>已选 <b>{{ selectedCount }}</b> 个</span>
+            <button class="btn btn-success btn-sm" @click="batchRestore"><span v-html="$icons.restore"></span> 批量还原</button>
+            <button class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
+            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+          </div>
+        </Transition>
 
         <div class="table-container">
           <table>
@@ -45,7 +47,7 @@
               <tr v-for="ct in filteredList" :key="ct.ctId">
                 <td><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
                 <td>
-                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = defaultAvatar" />
+                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = $contactAvatar(ct.ctName)" />
                 </td>
                 <td>{{ ct.ctName }}</td>
                 <td>
@@ -145,7 +147,7 @@ export default {
       if (ct.picName) {
         return `/uploads/${ct.picName}`
       }
-      return this.defaultAvatar || ''
+      return this.$contactAvatar(ct.ctName)
     },
     async loadBlackList() {
       try {

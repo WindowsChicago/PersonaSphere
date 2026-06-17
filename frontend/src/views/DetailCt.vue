@@ -1,99 +1,88 @@
 <template>
-  <div class="page-container" style="max-width:600px;">
-      <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
-      <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
+  <div class="page-container">
+    <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
+    <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
 
-      <div class="card" v-if="contact">
-        <!-- 头像 -->
-        <div class="upload-area" style="margin-bottom:20px;">
-          <img
-            :src="avatarPreview || getAvatarUrl(contact.ctId)" @error="e => e.target.src = defaultAvatar"
-            class="avatar"
-            alt="头像"
-            @click="$refs.fileInput.click()"
-          />
-          <span style="font-size:12px;color:#999;">点击更换头像</span>
-          <button v-if="picName" class="btn btn-outline btn-sm" style="margin-top:6px;" @click="resetContactAvatar"><span v-html="$icons.refresh"></span> 重置</button>
-          <input
-            ref="fileInput"
-            type="file"
-            accept="image/*"
-            style="display:none;"
-            @change="handleFileChange"
-          />
+    <div v-if="contact" class="card uwp-add-card">
+      <!-- 头像区域（桌面左侧，手机顶部居中） -->
+      <div class="uwp-add-avatar">
+        <img
+          :src="avatarPreview || getAvatarUrl(contact.ctId)"
+          @error="e => e.target.src = $contactAvatar(contact?.ctName || '?')"
+          class="avatar"
+          alt="头像"
+          @click="$refs.fileInput.click()"
+        />
+        <span style="font-size:12px;color:var(--text-muted);margin-top:4px;">点击更换头像</span>
+        <button v-if="picName" class="btn btn-outline btn-sm" style="margin-top:6px;" @click="resetContactAvatar"><span v-html="$icons.refresh"></span> 重置</button>
+        <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleFileChange" />
+        <div style="margin-top:8px;text-align:center;">
+          <span class="badge" style="font-size:11px;opacity:0.7;">{{ contact.ctId }}</span>
         </div>
+      </div>
 
-        <div class="form-group">
-          <label class="form-label">联系人ID</label>
-          <input class="form-input" :value="contact.ctId" disabled style="background:#eee;" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">姓名 *</label>
-          <input v-model="form.ctName" class="form-input" maxlength="10" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">性别 *</label>
-          <select v-model="form.ctMf" class="form-select">
-            <option value="男">男</option>
-            <option value="女">女</option>
-          </select>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">电话 *</label>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <input v-model="form.ctPhone" class="form-input" maxlength="11" style="flex:1;" />
-            <a :href="'tel:' + form.ctPhone" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="拨号"><span v-html="$icons.phone"></span></a>
+      <!-- 表单区域（桌面双列，手机单列） -->
+      <div class="uwp-add-form">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">姓名 *</label>
+            <input v-model="form.ctName" class="form-input" maxlength="10" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">性别 *</label>
+            <select v-model="form.ctMf" class="form-select">
+              <option value="男">男</option>
+              <option value="女">女</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">电话 *</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input v-model="form.ctPhone" class="form-input" maxlength="11" style="flex:1;" />
+              <a :href="'tel:' + form.ctPhone" class="btn btn-sm btn-outline icon-only-btn" title="拨号"><span v-html="$icons.phone"></span></a>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">邮箱</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input v-model="form.ctEm" class="form-input" maxlength="20" style="flex:1;" />
+              <a :href="'mailto:' + form.ctEm" class="btn btn-sm btn-outline icon-only-btn" title="发邮件"><span v-html="$icons.mail"></span></a>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">QQ</label>
+            <input v-model="form.ctQq" class="form-input" maxlength="11" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">微信</label>
+            <input v-model="form.ctWx" class="form-input" maxlength="11" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">邮编</label>
+            <input v-model="form.ctYb" class="form-input" maxlength="6" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">出生日期</label>
+            <input v-model="form.ctBirth" class="form-input" type="date" />
           </div>
         </div>
-
-        <div class="form-group">
-          <label class="form-label">邮箱</label>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <input v-model="form.ctEm" class="form-input" maxlength="20" style="flex:1;" />
-            <a :href="'mailto:' + form.ctEm" class="btn btn-sm btn-outline" style="white-space:nowrap;" title="发邮件"><span v-html="$icons.mail"></span></a>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">QQ</label>
-          <input v-model="form.ctQq" class="form-input" maxlength="11" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">微信</label>
-          <input v-model="form.ctWx" class="form-input" maxlength="11" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">邮编</label>
-          <input v-model="form.ctYb" class="form-input" maxlength="6" />
-        </div>
-
-        <div class="form-group">
-          <label class="form-label">出生日期</label>
-          <input v-model="form.ctBirth" class="form-input" maxlength="10" />
-        </div>
-
         <div class="form-group">
           <label class="form-label">地址</label>
           <textarea v-model="form.ctAd" class="form-textarea" maxlength="100"></textarea>
         </div>
-
-        <div class="btn-group" style="margin-top:20px;">
+        <div class="btn-group" style="margin-top:8px;">
           <button class="btn btn-primary" @click="handleUpdate" :disabled="loading">
-            {{ loading ? '更新中...' : '' }}<span v-html="$icons.save"></span> {{ loading ? '更新中...' : '更新' }}
+            <span v-html="$icons.save"></span> {{ loading ? '更新中...' : '更新' }}
           </button>
           <button class="btn btn-warning" @click="goMatter"><span v-html="$icons.list"></span> 事项</button>
           <button class="btn btn-secondary" @click="goBack"><span v-html="$icons.back"></span> 返回</button>
         </div>
       </div>
+    </div>
 
-      <div v-else class="card" style="text-align:center;padding:40px;color:#999;">
-        加载中...
-      </div>
+    <div v-else class="card" style="text-align:center;padding:40px;color:var(--text-muted);">
+      加载中...
+    </div>
   </div>
 </template>
 
@@ -147,7 +136,7 @@ export default {
       if (this.picName) {
         return `/uploads/${this.picName}`
       }
-      return this.defaultAvatar || ''
+      return this.$contactAvatar(this.contact?.ctName || '?')
     },
     /** 加载联系人详情及头像信息 */
     async loadDetail() {

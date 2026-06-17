@@ -42,6 +42,25 @@
           <div class="card">
             <h3 style="margin-bottom:12px;font-size:15px;font-weight:500;"><span v-html="$icons.settings" style="vertical-align:middle;margin-right:4px;"></span>主题设置</h3>
 
+            <!-- 主题风格切换：Metro / 液态玻璃 -->
+            <div style="margin-bottom:14px;">
+              <label class="form-label">主题风格</label>
+              <div style="display:flex;gap:8px;">
+                <button
+                  class="btn btn-sm"
+                  :class="themeStore.themeMode === 'metro' ? 'btn-primary' : 'btn-secondary'"
+                  @click="themeStore.themeMode = 'metro'"
+                  style="flex:1;"
+                >Metro 扁平</button>
+                <button
+                  class="btn btn-sm"
+                  :class="themeStore.themeMode === 'liquidGlass' ? 'btn-primary' : 'btn-secondary'"
+                  @click="themeStore.themeMode = 'liquidGlass'"
+                  style="flex:1;"
+                >✨ 液态玻璃</button>
+              </div>
+            </div>
+
             <!-- 配色模式 -->
             <div style="margin-bottom:10px;">
               <label class="form-label">配色模式</label>

@@ -22,13 +22,15 @@
           <button class="btn btn-success btn-sm" @click="$router.push('/AddMatter')"><span v-html="$icons.add"></span> 添加事项</button>
         </div>
 
-        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
-          <span>已选 <b>{{ selectedCount }}</b> 个</span>
-          <button v-if="hasSelectedPending" class="btn btn-success btn-sm" @click="batchComplete"><span v-html="$icons.complete"></span> 批量完成</button>
-          <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel"><span v-html="$icons.cancel"></span> 批量取消</button>
-          <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
-          <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
-        </div>
+        <Transition name="batch-slide">
+          <div v-if="selectedCount > 0" class="batch-bar">
+            <span>已选 <b>{{ selectedCount }}</b> 个</span>
+            <button v-if="hasSelectedPending" class="btn btn-success btn-sm" @click="batchComplete"><span v-html="$icons.complete"></span> 批量完成</button>
+            <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel"><span v-html="$icons.cancel"></span> 批量取消</button>
+            <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
+            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+          </div>
+        </Transition>
 
         <!-- 事项表格 -->
         <div class="table-container">

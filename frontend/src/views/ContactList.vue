@@ -28,11 +28,13 @@
         </div>
 
         <!-- 批量操作栏 -->
-        <div v-if="selectedCount > 0" style="background:#e8f0fe;padding:8px 12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;font-size:13px;">
-          <span>已选 <b>{{ selectedCount }}</b> 个</span>
-          <button class="btn btn-danger btn-sm" @click="batchBlock"><span v-html="$icons.block"></span> 批量屏蔽</button>
-          <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
-        </div>
+        <Transition name="batch-slide">
+          <div v-if="selectedCount > 0" class="batch-bar">
+            <span>已选 <b>{{ selectedCount }}</b> 个</span>
+            <button class="btn btn-danger btn-sm" @click="batchBlock"><span v-html="$icons.block"></span> 批量屏蔽</button>
+            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+          </div>
+        </Transition>
 
         <!-- 联系人表格 -->
         <div class="table-container">
@@ -56,7 +58,7 @@
               <tr v-for="ct in filteredList" :key="ct.ctId">
                 <td><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
                 <td>
-                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = defaultAvatar" />
+                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = $contactAvatar(ct.ctName)" />
                 </td>
                 <td>{{ ct.ctName }}</td>
                 <td>
@@ -168,7 +170,7 @@ export default {
       if (ct.picName) {
         return `/uploads/${ct.picName}`
       }
-      return this.defaultAvatar || ''
+      return this.$contactAvatar(ct.ctName)
     },
     async loadContacts() {
       try {

@@ -2,7 +2,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import metroIcons from './utils/metroIcons'
-import { initTheme } from './store/theme'
+import { initTheme, theme } from './store/theme'
 import './assets/global.css'
 
 const app = createApp(App)
@@ -14,8 +14,34 @@ initTheme()
 // 全局 Metro 图标
 app.config.globalProperties.$icons = metroIcons
 
-// 全局默认头像
+// 全局默认头像（用户使用）
 app.config.globalProperties.defaultAvatar =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='50' fill='%23e2e8f0'/%3E%3Ccircle cx='50' cy='38' r='24' fill='%2394a3b8'/%3E%3Cellipse cx='50' cy='88' rx='34' ry='20' fill='%2394a3b8'/%3E%3C/svg%3E"
+
+// 联系人默认字母头像 —— 姓或首字母 + 彩色背景
+// 多彩模式：20 色调色板；自定义模式：使用用户设定的主题色
+const AVATAR_COLORS = [
+  '#1a73e8', '#34a853', '#fbbc04', '#ea4335', '#7c3aed',
+  '#0891b2', '#db2777', '#ea580c', '#16a34a', '#4f46e5',
+  '#9333ea', '#dc2626', '#2563eb', '#c026d3', '#65a30d',
+  '#0d9488', '#d946ef', '#0284c7', '#ca8a04', '#be123c'
+]
+function getLetterAvatar(name) {
+  if (!name) name = '?'
+  const first = name.trim().charAt(0)
+  let color
+  if (theme.colorMode === 'custom') {
+    color = theme.accentColor
+  } else {
+    const hash = name.split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) & 0x7fffffff, 0)
+    color = AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" rx="50" fill="${color}"/>
+  <text x="50" y="68" font-size="42" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-weight="500" fill="white" text-anchor="middle">${first}</text>
+</svg>`
+  return 'data:image/svg+xml,' + encodeURIComponent(svg)
+}
+app.config.globalProperties.$contactAvatar = getLetterAvatar
 
 app.mount('#app')
