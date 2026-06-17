@@ -128,6 +128,38 @@ public class DBUtil {
     // 3. getTotalContactPage - 获取联系人总页数
     // =============================================
     /**
+     * 获取联系人总数
+     * @param userId 当前登录用户ID
+     * @param ctDelete 联系人状态（0-正常, 1-屏蔽）
+     * @return 总条数
+     */
+    public int getContactCount(String userId, int ctDelete) {
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getContactCount: userId参数为空");
+            return 0;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT COUNT(*) AS total FROM contact_info WHERE user_id = ? AND ct_delete = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setInt(2, ctDelete);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt("total");
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getContactCount查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return 0;
+    }
+
+    /**
      * 获取当前登录账户中联系人的总页数，服务于分页功能
      * @param userId 当前登录用户ID
      * @param pageSize 每页联系人个数
@@ -1207,5 +1239,76 @@ public class DBUtil {
             LOGGER.error("updatePassword异常, userId: {}", userId, e);
         } finally { closeResources(conn, ps, null); }
         return false;
+    }
+
+    // =============================================
+    // 扩展方法：获取近期生日的联系人
+    // =============================================
+    /**
+     * 获取未来N天内过生日的联系人（不含黑名单）
+     * @param userId 用户ID
+     * @param days 未来天数（含今天）
+     * @return 即将过生日的联系人列表
+     */
+    public List<Contact> getUpcomingBirthdays(String userId, int days) {
+        List<Contact> contactList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) return contactList;
+        Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = getConnection();
+            // 获取所有有生日的正常联系人
+            String sql = "SELECT ct_id, ct_name, ct_birth, ct_phone, ct_mf, ct_favorite " +
+                         "FROM contact_info " +
+                         "WHERE user_id = ? AND ct_delete = 0 " +
+                         "AND ct_birth IS NOT NULL AND ct_birth <> '' " +
+                         "ORDER BY ct_name";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+
+            java.time.LocalDate today = java.time.LocalDate.now();
+            while (rs.next()) {
+                String birthStr = rs.getString("ct_birth");
+                if (birthStr == null || birthStr.trim().isEmpty()) continue;
+                try {
+                    java.time.LocalDate birth = java.time.LocalDate.parse(birthStr.trim());
+                    // 计算今年生日
+                    java.time.LocalDate thisYearBirth = java.time.LocalDate.of(
+                        today.getYear(), birth.getMonth(), birth.getDayOfMonth());
+                    // 如果今年生日已过，取明年
+                    if (thisYearBirth.isBefore(today)) {
+                        thisYearBirth = thisYearBirth.plusYears(1);
+                    }
+                    long daysUntil = java.time.temporal.ChronoUnit.DAYS.between(today, thisYearBirth);
+                    if (daysUntil >= 0 && daysUntil <= days) {
+                        Contact contact = new Contact();
+                        contact.setCtId(rs.getString("ct_id"));
+                        contact.setCtName(rs.getString("ct_name"));
+                        contact.setCtBirth(birthStr.trim());
+                        contact.setCtPhone(rs.getString("ct_phone"));
+                        contact.setCtMf(rs.getString("ct_mf"));
+                        contact.setCtFavorite(rs.getInt("ct_favorite"));
+                        // 用临时字段传递剩余天数（借ctAd字段传递）
+                        contact.setCtAd(String.valueOf(daysUntil));
+                        contactList.add(contact);
+                    }
+                } catch (Exception e) {
+                    // 日期解析失败，跳过
+                }
+            }
+            // 按距离生日天数排序
+            contactList.sort((a, b) -> {
+                try {
+                    return Integer.compare(
+                        Integer.parseInt(a.getCtAd() == null ? "999" : a.getCtAd()),
+                        Integer.parseInt(b.getCtAd() == null ? "999" : b.getCtAd()));
+                } catch (Exception e) { return 0; }
+            });
+        } catch (SQLException e) {
+            LOGGER.error("getUpcomingBirthdays查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return contactList;
     }
 }

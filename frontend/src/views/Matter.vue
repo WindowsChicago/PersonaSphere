@@ -3,12 +3,16 @@
       <div class="card">
         <!-- 操作栏 -->
         <div class="search-bar">
-          <input
-            v-model="searchKeyword"
-            class="form-input"
-            placeholder="搜索事项..."
-            @keyup.enter="filterMatters"
-          />
+          <div class="metro-search">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input
+              v-model="searchKeyword"
+              class="form-input metro-search-input"
+              placeholder="搜索事项..."
+              @input="filterMatters"
+            />
+            <button v-if="searchKeyword" class="search-clear" @click="searchKeyword=''">✕</button>
+          </div>
           <select v-model="statusFilter" class="form-select" @change="loadMatters">
             <option :value="0">待完成</option>
             <option :value="1">已取消</option>
@@ -322,6 +326,47 @@ export default {
 .sort-arrow {
   font-size: 11px;
   opacity: 0.7;
+}
+
+/* Metro 风格搜索框 */
+.metro-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: #aaa;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.metro-search-input {
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+}
+
+.search-clear {
+  position: absolute;
+  right: 4px;
+  border: none;
+  background: none;
+  color: #999;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px 6px;
+  line-height: 1;
+  z-index: 1;
+}
+
+.search-clear:hover {
+  color: #555;
 }
 
 /* 搜索栏：输入框、下拉、按钮统一高度 */

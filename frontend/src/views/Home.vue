@@ -103,6 +103,39 @@
         </div>
       </div>
     </div>
+
+    <!-- 生日提醒 -->
+    <div v-if="birthdayContacts.length > 0" class="card birthday-section">
+      <div class="section-title">
+        <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:middle;margin-right:4px;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>近期生日</span>
+      </div>
+      <div class="birthday-list">
+        <div
+          v-for="b in birthdayContacts"
+          :key="b.ctId"
+          class="birthday-item"
+          :class="{ 'lg-rounded': themeStore.themeMode === 'liquidGlass', 'today-birthday': b._days === 0 }"
+          @click="$router.push({ path: '/DetailCt', query: { ctId: b.ctId } })"
+        >
+          <img
+            :src="getContactAvatar(b)"
+            class="avatar avatar-sm"
+            alt="头像"
+            @error="e => e.target.src = $contactAvatar(b.ctName)"
+          />
+          <div class="birthday-info">
+            <div class="birthday-name">
+              {{ b.ctName }}
+              <svg v-if="b.ctFavorite === 1" width="14" height="14" viewBox="0 0 24 24" fill="#fbbc04" stroke="#fbbc04" stroke-width="1.5" style="vertical-align:middle;margin-left:2px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </div>
+            <div class="birthday-date">{{ formatBirthday(b.ctBirth) }}</div>
+          </div>
+          <span class="birthday-badge" :class="{ today: b._days === 0 }">
+            {{ b._days === 0 ? '今天' : (b._days === 1 ? '明天' : b._days + '天后') }}
+          </span>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -123,6 +156,7 @@ export default {
       statsCards: [],
       recentContacts: [],
       upcomingMatters: [],
+      birthdayContacts: [],
       isMobile: false
     }
   },
@@ -146,6 +180,7 @@ export default {
     this.loadStats()
     this.loadRecentContacts()
     this.loadUpcomingMatters()
+    this.loadBirthdays()
   },
   mounted() {
     this._resizeHandler = () => this.checkScreenSize()
@@ -242,6 +277,25 @@ export default {
       }
       return timeStr
     },
+    async loadBirthdays() {
+      try {
+        const res = await api.getUpcomingBirthdays(this.userId)
+        if (res.code === 200) {
+          this.birthdayContacts = (res.data || []).map(b => ({
+            ...b,
+            _days: parseInt(b.ctAd) || 0
+          }))
+        }
+      } catch (e) { /* ignore */ }
+    },
+    formatBirthday(dateStr) {
+      if (!dateStr) return ''
+      const parts = dateStr.split('-')
+      if (parts.length === 3) {
+        return `${parseInt(parts[1])}月${parseInt(parts[2])}日`
+      }
+      return dateStr
+    },
     async initWeather() {
       this.weatherCityName = localStorage.getItem('weatherCityName') || ''
       this.loadWeather()
@@ -337,7 +391,7 @@ export default {
   display: flex;
   gap: 16px;
   align-items: stretch;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 .dashboard-row .weather-card {
   flex: 1;
@@ -401,13 +455,13 @@ export default {
 
 /* ===== 快捷操作 ===== */
 .quick-actions-card {
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 .section-title {
   font-size: 14px;
   font-weight: 600;
   color: var(--text-secondary);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -436,6 +490,7 @@ export default {
   grid-template-columns: 1fr 1fr;
   gap: 16px;
   align-items: start;
+  margin-bottom: 16px;
 }
 
 /* ===== 最近联系人 ===== */
@@ -559,10 +614,10 @@ export default {
   }
   .dashboard-row .weather-card {
     min-width: 0;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
   }
   .dashboard-row .stats-panel {
-    margin-bottom: 12px;
+    margin-bottom: 16px;
   }
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -578,5 +633,70 @@ export default {
   .quick-actions-row .btn {
     width: 100%;
   }
+}
+
+/* ============================================
+   生日提醒卡片
+   ============================================ */
+.birthday-section {
+  margin-bottom: 0;
+}
+.birthday-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.birthday-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-card-alt);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.3s;
+  flex: 1;
+  min-width: 200px;
+}
+.birthday-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+}
+.birthday-item.today-birthday {
+  background: linear-gradient(135deg, #fff3e0, #ffe0b2);
+  border: 1px solid #ff9800;
+}
+.dark-mode .birthday-item.today-birthday {
+  background: linear-gradient(135deg, rgba(255,152,0,0.15), rgba(255,152,0,0.08));
+  border-color: rgba(255,152,0,0.4);
+}
+.birthday-info {
+  flex: 1;
+  min-width: 0;
+}
+.birthday-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.birthday-date {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.birthday-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 100px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.birthday-badge.today {
+  background: #ff9800;
+  color: #fff;
 }
 </style>

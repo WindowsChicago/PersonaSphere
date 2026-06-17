@@ -15,7 +15,7 @@
           </div>
           <div class="card">
             <h3 style="margin-bottom:10px;font-size:15px;font-weight:500;">基本信息</h3>
-            <div class="form-group" style="margin-bottom:0;"><label class="form-label">用户ID</label><input class="form-input" :value="userId" disabled style="background:#eee;" /></div>
+            <div class="form-group" style="margin-bottom:0;"><label class="form-label">用户ID</label><input class="form-input" :value="userId" disabled /></div>
           </div>
           <div class="card">
             <h3 style="margin-bottom:10px;font-size:15px;font-weight:500;color:#ea4335;"><span v-html="$icons.alert" style="vertical-align:middle;margin-right:4px;"></span>注销账户</h3>

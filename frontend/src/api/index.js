@@ -76,11 +76,11 @@ export default {
   },
 
   // 联系人相关
-  getContactList(userId, page = 1, pageSize = 6, ctDelete = 0) {
+  getContactList(userId, page = 1, pageSize = 10, ctDelete = 0) {
     return apiClient.get('/contact/list', { params: { userId, page, pageSize, ctDelete } })
   },
 
-  searchContact(userId, keyword, page = 1, pageSize = 6, ctDelete = 0) {
+  searchContact(userId, keyword, page = 1, pageSize = 10, ctDelete = 0) {
     return apiClient.get('/contact/search', { params: { userId, keyword, page, pageSize, ctDelete } })
   },
 
@@ -154,6 +154,10 @@ export default {
 
   getUpcomingMatters(userId) {
     return apiClient.get('/matter/upcoming', { params: { userId } })
+  },
+
+  getUpcomingBirthdays(userId) {
+    return apiClient.get('/contact/birthdays', { params: { userId } })
   },
 
   addMatter(ctId, matterTime, matter) {

@@ -2,12 +2,16 @@
   <div class="page-container">
       <div class="card">
         <div class="search-bar">
-          <input
-            v-model="searchKeyword"
-            class="form-input"
-            placeholder="搜索姓名或电话..."
-            @input="onSearchInput"
-          />
+          <div class="metro-search">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input
+              v-model="searchKeyword"
+              class="form-input metro-search-input"
+              placeholder="搜索姓名或电话..."
+              @input="onSearchInput"
+            />
+            <button v-if="searchKeyword" class="search-clear" @click="searchKeyword='';genderFilter='';currentPage=1">✕</button>
+          </div>
           <select v-model="genderFilter" class="form-select" @change="onSearchInput">
             <option value="">全部</option>
             <option value="男">男</option>
@@ -66,16 +70,24 @@
           </table>
         </div>
 
-        <div class="pagination" v-if="totalPage > 1">
-          <button :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
-          <button
-            v-for="p in pageNumbers"
-            :key="p"
-            :class="{ active: p === currentPage }"
-            @click="changePage(p)"
-          >{{ p }}</button>
-          <button :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
-          <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
+        <div class="pagination" v-if="totalCount > 0">
+          <span class="pagination-info">共 {{ totalCount }} 条</span>
+          <div class="pagination-controls">
+            <select v-model="pageSize" class="pagination-select" @change="onPageSizeChange">
+              <option :value="10">10条/页</option>
+              <option :value="20">20条/页</option>
+              <option :value="50">50条/页</option>
+            </select>
+            <button :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
+            <button
+              v-for="p in pageNumbers"
+              :key="p"
+              :class="{ active: p === currentPage }"
+              @click="changePage(p)"
+            >{{ p }}</button>
+            <button :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
+            <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
+          </div>
         </div>
       </div>
   </div>
@@ -92,8 +104,9 @@ export default {
       userId: '',
       contactList: [],
       currentPage: 1,
-      pageSize: 6, // 每页显示条数
+      pageSize: 10, // 每页显示条数
       totalPage: 0,
+      totalCount: 0,
       searchKeyword: '',
       genderFilter: '',
       sortField: 'ctId',
@@ -164,6 +177,7 @@ export default {
         if (res.code === 200) {
           this.contactList = res.data.list || []
           this.totalPage = res.data.totalPage || 0
+          this.totalCount = res.data.totalCount || 0
         }
       } catch (e) {
         console.error('加载黑名单失败:', e)
@@ -190,6 +204,10 @@ export default {
     changePage(page) {
       if (page < 1 || page > this.totalPage) return
       this.currentPage = page
+      this.loadBlackList()
+    },
+    onPageSizeChange() {
+      this.currentPage = 1
       this.loadBlackList()
     },
     viewDetail(ctId) {
@@ -277,6 +295,53 @@ export default {
 }
 
 /* 搜索栏单行布局 */
+.search-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Metro 风格搜索框 */
+.metro-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.search-icon {
+  position: absolute;
+  left: 10px;
+  width: 16px;
+  height: 16px;
+  color: #aaa;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.metro-search-input {
+  padding-left: 32px !important;
+  padding-right: 32px !important;
+}
+
+.search-clear {
+  position: absolute;
+  right: 4px;
+  border: none;
+  background: none;
+  color: #999;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 4px 6px;
+  line-height: 1;
+  z-index: 1;
+}
+
+.search-clear:hover {
+  color: #555;
+}
+
 .search-bar .form-input {
   flex: 1;
   min-width: 0;
@@ -296,6 +361,46 @@ export default {
   font-size: 13px;
   height: 34px;
   box-sizing: border-box;
+}
+
+/* ============================================
+   分页增强
+   ============================================ */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pagination-info {
+  font-size: 13px;
+  color: #888;
+  flex-shrink: 0;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pagination-select {
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid #d0d0d0;
+  font-size: 12px;
+  color: #555;
+  background: #fff;
+  outline: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.pagination-select:focus {
+  border-color: var(--theme-primary);
 }
 
 @media (max-width: 768px) {

@@ -42,12 +42,14 @@ public class ContactController {
             @RequestParam(defaultValue = "0") int ctDelete) {
         if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
         List<Contact> contacts = dbUtil.getContact(userId, page, pageSize, ctDelete);
+        int totalCount = dbUtil.getContactCount(userId, ctDelete);
         int totalPage = dbUtil.getTotalContactPage(userId, pageSize, ctDelete);
         Map<String, Object> result = new HashMap<>();
         result.put("list", contacts);
         result.put("currentPage", page);
         result.put("pageSize", pageSize);
         result.put("totalPage", totalPage);
+        result.put("totalCount", totalCount);
         return ApiResponse.success(result);
     }
 
@@ -478,4 +480,14 @@ public class ContactController {
     }
 
     private String nvl(String s) { return s != null ? s.trim() : ""; }
+
+    // =============================================
+    // 生日提醒：获取未来7天内过生日的联系人
+    // =============================================
+    @GetMapping("/birthdays")
+    public ApiResponse getUpcomingBirthdays(@RequestParam String userId) {
+        if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        List<Contact> list = dbUtil.getUpcomingBirthdays(userId, 7);
+        return ApiResponse.success(list);
+    }
 }
