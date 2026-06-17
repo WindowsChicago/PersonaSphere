@@ -8,9 +8,10 @@
 body {
   font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
   font-size: 14px;
-  color: #1a1a1a;
-  background: #f0f2f5;
+  color: var(--text-primary);
+  background: var(--bg-main);
   -webkit-font-smoothing: antialiased;
+  transition: background 0.3s, color 0.3s;
 }
 
 /* --- 页面容器 --- */
@@ -31,10 +32,10 @@ body {
 .page-title {
   font-size: 24px;
   font-weight: 300;
-  color: #1a73e8;
+  color: var(--theme-primary);
   margin-bottom: 16px;
   padding-bottom: 8px;
-  border-bottom: 2px solid #1a73e8;
+  border-bottom: 2px solid var(--theme-primary);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -43,10 +44,11 @@ body {
 
 /* --- 卡片 --- */
 .card {
-  background: #fff;
-  border: 1px solid #e0e0e0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
   padding: 16px 20px;
   margin-bottom: 12px;
+  transition: background 0.3s, border-color 0.3s;
 }
 
 /* --- 表单 --- */
@@ -56,7 +58,7 @@ body {
   display: block;
   font-weight: 500;
   margin-bottom: 6px;
-  color: #555;
+  color: var(--text-secondary);
   font-size: 13px;
   letter-spacing: 0.5px;
 }
@@ -66,19 +68,20 @@ body {
 .form-textarea {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid #d0d0d0;
+  border: 1px solid var(--border-light);
   font-size: 14px;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, background 0.3s;
   outline: none;
-  background: #fafafa;
+  background: var(--input-bg);
+  color: var(--text-primary);
 }
 
 .form-input:focus,
 .form-select:focus,
 .form-textarea:focus {
-  border-color: #1a73e8;
-  background: #fff;
-  box-shadow: 0 0 0 1px #1a73e8 inset;
+  border-color: var(--theme-primary);
+  background: var(--bg-card);
+  box-shadow: 0 0 0 1px var(--theme-primary) inset;
 }
 
 .form-textarea { resize: vertical; min-height: 80px; }
@@ -98,8 +101,8 @@ body {
   letter-spacing: 0.5px;
 }
 
-.btn-primary  { background: #1a73e8; color: #fff; }
-.btn-primary:hover  { background: #1557b0; }
+.btn-primary  { background: var(--theme-primary); color: #fff; }
+.btn-primary:hover  { background: var(--theme-primary-hover); }
 .btn-danger   { background: #ea4335; color: #fff; }
 .btn-danger:hover   { background: #c5221f; }
 .btn-success  { background: #34a853; color: #fff; }
@@ -111,10 +114,10 @@ body {
 
 .btn-outline {
   background: transparent;
-  border: 1px solid #1a73e8;
-  color: #1a73e8;
+  border: 1px solid var(--theme-primary);
+  color: var(--theme-primary);
 }
-.btn-outline:hover { background: #e8f0fe; }
+.btn-outline:hover { background: var(--bg-card-alt); }
 
 .btn-sm { padding: 6px 14px; font-size: 12px; min-height: 32px; }
 .btn-block { width: 100%; }
@@ -125,16 +128,16 @@ body {
 /* --- 表格 --- */
 .table-container { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
-table th, table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #eee; }
+table th, table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border-light); }
 table th {
-  background: #f8f9fa;
+  background: var(--bg-card-alt);
   font-weight: 600;
-  color: #555;
+  color: var(--text-secondary);
   font-size: 13px;
   white-space: nowrap;
-  border-bottom: 2px solid #ddd;
+  border-bottom: 2px solid var(--border-light);
 }
-table tr:hover { background: #f5f8ff; transition: background 0.1s ease; }
+table tr:hover { background: var(--bg-card-alt); transition: background 0.1s ease; }
 
 /* --- 搜索栏 --- */
 .search-bar {
@@ -150,14 +153,14 @@ table tr:hover { background: #f5f8ff; transition: background 0.1s ease; }
   gap: 4px; margin-top: 20px;
 }
 .pagination button {
-  padding: 6px 12px; border: 1px solid #ddd; background: #fff;
+  padding: 6px 12px; border: 1px solid var(--border-light); background: var(--bg-card);
   cursor: pointer; font-size: 13px; min-width: 32px; min-height: 32px;
-  transition: background 0.15s ease;
+  transition: background 0.15s ease; color: var(--text-primary);
 }
-.pagination button:hover { background: #e8f0fe; border-color: #1a73e8; }
-.pagination button.active { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+.pagination button:hover { background: var(--bg-card-alt); border-color: var(--theme-primary); }
+.pagination button.active { background: var(--theme-primary); color: #fff; border-color: var(--theme-primary); }
 .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
-.pagination .page-info { font-size: 13px; color: #666; margin: 0 8px; }
+.pagination .page-info { font-size: 13px; color: var(--text-secondary); margin: 0 8px; }
 
 /* --- 头像 --- */
 .avatar {
@@ -213,7 +216,7 @@ table tr:hover { background: #f5f8ff; transition: background 0.1s ease; }
 
 /* --- 天气卡片 --- */
 .weather-card {
-  background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+  background: linear-gradient(135deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary) 70%, #000) 100%);
   color: #fff; padding: 16px 20px; margin-bottom: 20px;
   display: flex; align-items: center; gap: 16px; overflow-x: auto;
   min-height: 96px; box-sizing: border-box;
@@ -329,3 +332,25 @@ table tr:hover { background: #f5f8ff; transition: background 0.1s ease; }
   .weather-card .weather-icon { font-size: 22px; }
   .weather-card .weather-temp { font-size: 11px; }
 }
+
+/* ============================================
+   自定义配色模式 —— 所有按钮统一主题色
+   ============================================ */
+.color-mode-custom .btn-primary,
+.color-mode-custom .btn-danger,
+.color-mode-custom .btn-success,
+.color-mode-custom .btn-warning,
+.color-mode-custom .btn-secondary {
+  background: var(--theme-primary) !important;
+  color: #fff !important;
+}
+.color-mode-custom .btn-outline {
+  border-color: var(--theme-primary) !important;
+  color: var(--theme-primary) !important;
+}
+
+/* ============================================
+   深色模式覆盖
+   ============================================ */
+.dark-mode .alert-error { background: rgba(234,67,53,0.15); color: #f28b82; }
+.dark-mode .alert-success { background: rgba(52,168,83,0.15); color: #81c995; }

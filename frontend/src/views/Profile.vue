@@ -40,6 +40,88 @@
             <button class="btn btn-primary" @click="handleChangePassword" :disabled="changingPwd"><span v-html="$icons.lock"></span> {{ changingPwd ? '修改中...' : '修改密码' }}</button>
           </div>
           <div class="card">
+            <h3 style="margin-bottom:12px;font-size:15px;font-weight:500;"><span v-html="$icons.settings" style="vertical-align:middle;margin-right:4px;"></span>主题设置</h3>
+
+            <!-- 配色模式 -->
+            <div style="margin-bottom:10px;">
+              <label class="form-label">配色模式</label>
+              <div style="display:flex;gap:8px;">
+                <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;">
+                  <input type="radio" value="colorful" :checked="themeStore.colorMode === 'colorful'" @change="themeStore.colorMode = 'colorful'" />
+                  多彩
+                </label>
+                <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;">
+                  <input type="radio" value="custom" :checked="themeStore.colorMode === 'custom'" @change="themeStore.colorMode = 'custom'" />
+                  自定义
+                </label>
+              </div>
+            </div>
+
+            <!-- 主题色（自定义模式下生效） -->
+            <div v-if="themeStore.colorMode === 'custom'" style="margin-bottom:14px;">
+              <label class="form-label">主题色</label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+                <button v-for="c in presetColors" :key="c.value"
+                  @click="setAccentColor(c.value)"
+                  :style="{ background: c.value, border: themeStore.accentColor === c.value ? '2px solid #fff' : '2px solid transparent', outline: themeStore.accentColor === c.value ? '2px solid '+c.value : 'none' }"
+                  :title="c.name"
+                  style="width:28px;height:28px;cursor:pointer;outline-offset:1px;"
+                ></button>
+                <input type="color" :value="themeStore.accentColor" @input="setAccentColor($event.target.value)"
+                  style="width:28px;height:28px;border:none;cursor:pointer;padding:0;background:none;" title="自定义颜色" />
+              </div>
+            </div>
+
+            <!-- 亚克力模糊 -->
+            <div style="margin-bottom:14px;">
+              <label class="form-label">亚克力模糊：{{ themeStore.acrylicBlur }}px</label>
+              <input type="range" :value="themeStore.acrylicBlur" @input="themeStore.acrylicBlur = +$event.target.value"
+                min="0" max="50" step="2" style="width:100%;" />
+            </div>
+
+            <!-- 亚克力透明度 -->
+            <div style="margin-bottom:14px;">
+              <label class="form-label">亚克力透明度</label>
+              <input type="range" :value="themeStore.acrylicOpacity" @input="themeStore.acrylicOpacity = +$event.target.value"
+                min="0.2" max="0.95" step="0.05" style="width:100%;" />
+            </div>
+
+            <!-- 自定义亚克力背景图 -->
+            <div style="margin-bottom:14px;">
+              <label class="form-label">亚克力背景图（桌面端生效）</label>
+              <div style="display:flex;gap:8px;">
+                <input v-model="bgImageUrl" class="form-input" placeholder="输入图片URL" style="flex:1;" />
+                <button class="btn btn-primary btn-sm" @click="applyBgImage">应用</button>
+                <button v-if="themeStore.acrylicBgImage" class="btn btn-secondary btn-sm" @click="clearBgImage">清除</button>
+              </div>
+            </div>
+
+            <!-- 深色模式 -->
+            <div style="margin-bottom:14px;">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);">
+                <input type="checkbox" :checked="themeStore.darkMode" @change="toggleDarkMode" style="width:16px;height:16px;" />
+                深色模式
+              </label>
+            </div>
+
+            <!-- 自动深色模式 -->
+            <div style="margin-bottom:14px;">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);margin-bottom:6px;">
+                <input type="checkbox" :checked="themeStore.darkModeAuto" @change="toggleAutoDarkMode" style="width:16px;height:16px;" />
+                自动切换深色模式
+              </label>
+              <div v-if="themeStore.darkModeAuto" style="display:flex;gap:8px;align-items:center;">
+                <input type="time" :value="themeStore.darkModeStart" @change="themeStore.darkModeStart = $event.target.value"
+                  class="form-input" style="flex:1;padding:6px 10px;font-size:13px;" />
+                <span style="font-size:13px;color:var(--text-muted);">至</span>
+                <input type="time" :value="themeStore.darkModeEnd" @change="themeStore.darkModeEnd = $event.target.value"
+                  class="form-input" style="flex:1;padding:6px 10px;font-size:13px;" />
+              </div>
+            </div>
+
+            <button class="btn btn-secondary btn-sm" @click="resetTheme">恢复默认主题</button>
+          </div>
+          <div class="card">
             <h3 style="margin-bottom:12px;font-size:15px;font-weight:500;">数据备份与恢复</h3>
             <div class="btn-group">
               <button class="btn btn-primary btn-sm" @click="handleExport"><span v-html="$icons.download"></span> 导出备份</button>
@@ -55,6 +137,7 @@
 
 <script>
 import api from '../api'
+import { theme, PRESET_COLORS, resetTheme as resetThemeAction, setAccentColor as setColor } from '../store/theme'
 
 export default {
   name: 'Profile',
@@ -74,7 +157,10 @@ export default {
       deletePwd: '',
       deleting: false,
       errorMsg: '',
-      successMsg: ''
+      successMsg: '',
+      bgImageUrl: '',
+      themeStore: theme,
+      presetColors: PRESET_COLORS
     }
   },
   created() {
@@ -175,6 +261,29 @@ export default {
       } finally {
         this.changingPwd = false
       }
+    },
+    // ========== 主题方法 ==========
+    setAccentColor(color) {
+      setColor(color)
+    },
+    toggleDarkMode(e) {
+      theme.darkMode = e.target.checked
+    },
+    toggleAutoDarkMode(e) {
+      theme.darkModeAuto = e.target.checked
+    },
+    applyBgImage() {
+      theme.acrylicBgImage = this.bgImageUrl.trim()
+    },
+    clearBgImage() {
+      theme.acrylicBgImage = ''
+      this.bgImageUrl = ''
+    },
+    resetTheme() {
+      resetThemeAction()
+      this.bgImageUrl = ''
+      this.successMsg = '主题已恢复默认'
+      setTimeout(() => { this.successMsg = '' }, 2000)
     }
   }
 }

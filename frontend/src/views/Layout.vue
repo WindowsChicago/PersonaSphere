@@ -233,51 +233,65 @@ export default {
 /* 侧边栏 —— UWP Acrylic 亚克力透明 */
 .metro-sidebar {
   width: 220px;
-  background: #1a1a1a; /* 不支持 backdrop-filter 的降级 */
-  background: rgba(18, 18, 18, 0.65);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  color: #fff;
+  background: var(--sidebar-bg-solid);
+  background: rgba(18, 18, 18, var(--sidebar-opacity));
+  backdrop-filter: blur(var(--sidebar-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--sidebar-blur)) saturate(140%);
+  color: var(--sidebar-text);
   display: flex; flex-direction: column;
   transition: width 0.2s cubic-bezier(0.4,0,0.2,1);
   flex-shrink: 0;
   border-right: 1px solid rgba(255, 255, 255, 0.06);
+  position: relative;
 }
+/* 自定义亚克力背景图（桌面端） */
+.metro-sidebar::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image: var(--sidebar-bg-image);
+  background-size: cover;
+  background-position: center;
+  opacity: 0.15;
+  pointer-events: none;
+  z-index: 0;
+}
+.metro-sidebar > * { position: relative; z-index: 1; }
 .metro-sidebar.collapsed { width: 60px; }
 
 .metro-logo {
   display: flex; align-items: center; gap: 10px;
-  padding: 20px 16px; border-bottom: 1px solid #2a2a2a;
+  padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,0.08);
 }
-.logo-icon { color: #1a73e8; flex-shrink: 0; }
+.logo-icon { color: var(--theme-primary); flex-shrink: 0; }
 .logo-text { font-size: 16px; font-weight: 300; white-space: nowrap; letter-spacing: 1px; }
 
 /* 导航 */
 .metro-nav { flex: 1; padding: 8px 0; overflow-y: auto; }
 .metro-nav-item {
   display: flex; align-items: center; gap: 10px;
-  padding: 12px 16px; color: #aaa; text-decoration: none;
+  padding: 12px 16px; color: var(--sidebar-text-dim); text-decoration: none;
   position: relative; transition: all 0.15s; font-size: 14px;
 }
-.metro-nav-item:hover { color: #fff; background: rgba(255,255,255,0.05); }
-.metro-nav-item.active { color: #fff; background: rgba(26,115,232,0.2); }
+.metro-nav-item:hover { color: var(--sidebar-text); background: var(--sidebar-hover); }
+.metro-nav-item.active { color: var(--sidebar-text); background: var(--sidebar-active); }
 .nav-icon { flex-shrink: 0; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
 .nav-label { white-space: nowrap; }
 .nav-indicator {
   position: absolute; left: 0; top: 8px; bottom: 8px;
-  width: 3px; background: #1a73e8;
+  width: 3px; background: var(--theme-primary);
 }
 
 
 
 /* 主区域 */
-.metro-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #f0f2f5; }
+.metro-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-main); transition: background 0.3s; }
 
 /* 顶栏 */
 .metro-header {
   display: flex; align-items: center; justify-content: space-between;
-  height: 52px; padding: 0 20px; background: #fff;
-  border-bottom: 1px solid #e8e8e8; flex-shrink: 0;
+  height: 52px; padding: 0 20px; background: var(--header-bg);
+  border-bottom: 1px solid var(--border-color); flex-shrink: 0;
+  transition: background 0.3s, border-color 0.3s;
 }
 .header-left { display: flex; align-items: center; gap: 12px; }
 .hamburger-btn {
@@ -285,7 +299,7 @@ export default {
   padding: 4px; color: #666; display: flex; align-items: center;
 }
 .hamburger-btn:hover { color: #1a73e8; }
-.header-title { font-size: 18px; font-weight: 300; color: #1a1a1a; margin: 0; }
+.header-title { font-size: 18px; font-weight: 300; color: var(--text-primary); margin: 0; }
 .header-right { display: flex; align-items: center; gap: 12px; position: relative; }
 
 /* 用户菜单触发区 */

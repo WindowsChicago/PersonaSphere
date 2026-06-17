@@ -2,10 +2,14 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 import metroIcons from './utils/metroIcons'
+import { initTheme } from './store/theme'
 import './assets/global.css'
 
 const app = createApp(App)
 app.use(router)
+
+// 初始化主题系统
+initTheme()
 
 // 全局 Metro 图标
 app.config.globalProperties.$icons = metroIcons

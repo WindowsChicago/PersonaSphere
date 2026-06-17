@@ -151,38 +151,146 @@ export default {
         const data = typeof res === 'string' ? JSON.parse(res) : (res.data || res)
         if (data.error) { this.weatherError = data.error; return }
         const weatherArr = data.weather || []
-        const weatherIcons = {
-          'Sunny': '☀️', 'Clear': '☀️', 'Partly cloudy': '⛅', 'Cloudy': '☁️',
-          'Overcast': '☁️', 'Mist': '🌫️', 'Fog': '🌫️',
-          'Light rain': '🌧️', 'Moderate rain': '🌧️', 'Heavy rain': '🌧️',
-          'Light snow': '🌨️', 'Moderate snow': '🌨️', 'Thunder': '⛈️'
+        // ========== 天气翻译工具函数 ==========
+        // 精确匹配字典（覆盖 wttr.in 已知的所有标准天气描述）
+        const exactMap = {
+          'sunny': '晴', 'clear': '晴', 'fair': '晴',
+          'partly cloudy': '多云', 'cloudy': '阴', 'overcast': '阴',
+          'mist': '雾', 'fog': '雾', 'freezing fog': '冻雾',
+          'patchy light drizzle': '局部毛毛雨', 'light drizzle': '毛毛雨',
+          'freezing drizzle': '冻毛毛雨', 'heavy freezing drizzle': '大冻毛毛雨',
+          'patchy freezing drizzle possible': '可能有冻毛毛雨',
+          'patchy light rain': '局部小雨', 'light rain': '小雨',
+          'moderate rain at times': '偶有中雨', 'moderate rain': '中雨',
+          'heavy rain at times': '偶有大雨', 'heavy rain': '大雨',
+          'light freezing rain': '冻雨', 'moderate or heavy freezing rain': '大冻雨',
+          'patchy rain possible': '可能有雨',
+          'light rain shower': '小阵雨', 'moderate or heavy rain shower': '大阵雨',
+          'torrential rain shower': '暴雨',
+          'light sleet': '小雨夹雪', 'moderate or heavy sleet': '中到大雨夹雪',
+          'light sleet showers': '阵雨夹雪', 'moderate or heavy sleet showers': '大阵雨夹雪',
+          'patchy sleet possible': '可能有雨夹雪',
+          'patchy light snow': '局部小雪', 'light snow': '小雪',
+          'patchy moderate snow': '局部中雪', 'moderate snow': '中雪',
+          'moderate snow at times': '偶有中雪',
+          'patchy heavy snow': '局部大雪', 'heavy snow': '大雪',
+          'heavy snow at times': '偶有大雪',
+          'blowing snow': '吹雪', 'blizzard': '暴风雪',
+          'patchy snow possible': '可能有雪',
+          'ice pellets': '冰粒', 'light showers of ice pellets': '小阵冰粒',
+          'moderate or heavy showers of ice pellets': '大阵冰粒',
+          'light snow showers': '小阵雪', 'moderate or heavy snow showers': '大阵雪',
+          'thundery outbreaks possible': '可能有雷暴',
+          'patchy light rain with thunder': '雷阵雨',
+          'moderate or heavy rain with thunder': '大雷雨',
+          'patchy light snow with thunder': '雷阵雪',
+          'moderate or heavy snow with thunder': '大雷雪',
+          // 补充：烟/霾/尘/沙/风暴等
+          'smoky haze': '烟霾', 'smoke haze': '烟霾', 'haze': '霾',
+          'smoke': '烟', 'smoky': '烟',
+          'dust storm': '沙尘暴', 'sand storm': '沙尘暴',
+          'dust': '扬尘', 'sand': '扬沙',
+          'tropical storm': '热带风暴', 'storm': '风暴',
+          'tornado': '龙卷风', 'hurricane': '飓风', 'cyclone': '气旋',
+          'hail': '冰雹',
+          'windy': '大风', 'wind': '风', 'breeze': '微风', 'gale': '大风', 'squall': '狂风',
+          'frost': '霜', 'dew': '露',
         }
-        const weatherChinese = {
-          'Sunny': '晴', 'Clear': '晴', 'Partly cloudy': '多云', 'Cloudy': '阴',
-          'Overcast': '阴', 'Mist': '雾', 'Fog': '雾',
-          'Light rain': '小雨', 'Moderate rain': '中雨', 'Heavy rain': '大雨',
-          'Light snow': '小雪', 'Moderate snow': '中雪', 'Thunder': '雷暴'
+        // 图标映射：根据中文反向查 emoji
+        const iconByType = (zh) => {
+          if (/雷/.test(zh)) return '⛈️'
+          if (/雨|阵|毛毛|暴雨/.test(zh)) return '🌧️'
+          if (/雪|冰|雹|吹|暴风/.test(zh)) return '🌨️'
+          if (/雾|霾|烟|尘|沙/.test(zh)) return '🌫️'
+          if (/多云/.test(zh)) return '⛅'
+          if (/阴|云/.test(zh)) return '☁️'
+          if (/晴/.test(zh)) return '☀️'
+          if (/风/.test(zh)) return '💨'
+          return '🌤️'
         }
+        // 关键字拆解兜底：将任意英文天气描述翻译为中文
+        const translateByKeywords = (desc) => {
+          if (!desc) return ['', '']
+          // 关键字列表：长的放前面，避免"dust storm"被"dust"和"storm"分别吃掉的短匹配问题
+          const kw = [
+            ['tropical storm', '热带风暴'], ['dust storm', '沙尘暴'], ['sand storm', '沙尘暴'],
+            ['smoky haze', '烟霾'], ['smoke haze', '烟霾'],
+            ['freezing drizzle', '冻毛毛雨'], ['freezing rain', '冻雨'], ['freezing fog', '冻雾'],
+            ['ice pellets', '冰粒'],
+            ['rain shower', '阵雨'], ['rain showers', '阵雨'],
+            ['snow showers', '阵雪'], ['snow shower', '阵雪'],
+            ['sleet showers', '阵雨夹雪'], ['sleet shower', '阵雨夹雪'],
+            ['thundery outbreaks', '雷暴'],
+            ['light drizzle', '毛毛雨'],
+            ['light rain', '小雨'], ['moderate rain', '中雨'], ['heavy rain', '大雨'],
+            ['light snow', '小雪'], ['moderate snow', '中雪'], ['heavy snow', '大雪'],
+            ['light sleet', '小雨夹雪'], ['moderate sleet', '中雨夹雪'], ['heavy sleet', '大雨夹雪'],
+            ['at times', '偶'],
+            ['tornado', '龙卷风'], ['hurricane', '飓风'], ['cyclone', '气旋'],
+            ['blizzard', '暴风雪'], ['hail', '冰雹'],
+            ['thunder', '雷'], ['lightning', '闪电'], ['storm', '风暴'],
+            ['drizzle', '毛毛雨'], ['showers', '阵'], ['shower', '阵'],
+            ['rain', '雨'], ['snow', '雪'], ['sleet', '雨夹雪'],
+            ['haze', '霾'], ['smoky', '烟'], ['smoke', '烟'],
+            ['dust', '尘'], ['sand', '沙'],
+            ['fog', '雾'], ['mist', '雾'],
+            ['cloudy', '多云'], ['overcast', '阴'], ['sunny', '晴'], ['clear', '晴'], ['fair', '晴'],
+            ['windy', '大风'], ['wind', '风'], ['breeze', '微风'], ['gale', '大风'], ['squall', '狂风'],
+            ['frost', '霜'], ['dew', '露'], ['ice', '冰'],
+            ['patchy', '局部'], ['light', '小'], ['moderate', '中'], ['heavy', '大'],
+            ['torrential', '暴'], ['freezing', '冻'], ['blowing', '吹'], ['drifting', '吹'],
+            ['possible', '可能'], ['outbreaks', '爆发'],
+            ['with', '伴'], ['or', '或'], ['and', '和'],
+          ]
+          let result = desc
+          for (const [en, zh] of kw) {
+            const re = new RegExp(en.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&'), 'gi')
+            result = result.replace(re, zh)
+          }
+          // 清理多余空格
+          result = result.replace(/\s+/g, '').trim()
+          return [result || desc, result]
+        }
+        // ========== 解析并展示天气 ==========
         const labels = ['今天', '明天', '后天']
         for (let i = 0; i < Math.min(weatherArr.length, 3); i++) {
           const day = weatherArr[i]
-          const desc = day.hourly && day.hourly[4] ? (day.hourly[4].weatherDesc[0]?.value || '') : ''
+          const desc = (day.hourly && day.hourly[4] ? (day.hourly[4].weatherDesc[0]?.value || '') : '').toLowerCase().trim()
           let dateStr = ''
           if (day.date) {
             const parts = day.date.split('-')
             if (parts.length === 3) dateStr = `${parseInt(parts[1])}/${parseInt(parts[2])}`
           }
-          const matched = Object.keys(weatherChinese).filter(k => desc.includes(k))
           let chineseDesc = ''
-          if (matched.length >= 2) {
-            chineseDesc = weatherChinese[matched[0]] + '转' + weatherChinese[matched[matched.length - 1]]
-          } else if (matched.length === 1) {
-            chineseDesc = weatherChinese[matched[0]]
+          let emoji = '🌤️'
+          // 1) 精确匹配
+          if (exactMap[desc]) {
+            chineseDesc = exactMap[desc]
+            emoji = iconByType(chineseDesc)
+          } else {
+            // 2) 子串匹配（按长度降序，去重）
+            const matched = Object.keys(exactMap)
+              .filter(k => desc.includes(k))
+              .sort((a, b) => b.length - a.length)
+            const filtered = []
+            for (const k of matched) {
+              if (!filtered.some(f => f.includes(k))) filtered.push(k)
+            }
+            if (filtered.length >= 2) {
+              chineseDesc = exactMap[filtered[0]] + '转' + exactMap[filtered[filtered.length - 1]]
+              emoji = iconByType(chineseDesc)
+            } else if (filtered.length === 1) {
+              chineseDesc = exactMap[filtered[0]]
+              emoji = iconByType(chineseDesc)
+            } else {
+              // 3) 关键字拆解兜底
+              chineseDesc = translateByKeywords(desc)[0]
+              emoji = iconByType(chineseDesc)
+            }
           }
-          const iconKey = matched.length > 0 ? matched[0] : ''
           this.weatherDays.push({
             label: dateStr ? `${labels[i]} ${dateStr}` : labels[i],
-            icon: iconKey ? weatherIcons[iconKey] : '🌤️',
+            icon: emoji,
             temp: `${day.maxtempC}°/${day.mintempC}°`,
             desc: chineseDesc || desc
           })
