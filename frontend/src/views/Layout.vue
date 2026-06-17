@@ -107,15 +107,19 @@
         </router-link>
       </nav>
     </div>
+    <ToastContainer />
   </div>
 </template>
 
 <script>
 import api from '../api'
 import { theme } from '../store/theme'
+import { toast } from '../utils/toast'
+import ToastContainer from '../components/ToastContainer.vue'
 
 export default {
   name: 'LayoutView',
+  components: { ToastContainer },
   data() {
     return {
       userId: '',
@@ -137,6 +141,7 @@ export default {
       bottomTabItems: [
         { path: '/Home', label: '首页', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' },
         { path: '/ContactList', label: '联系人', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>' },
+        { path: '/BlackCtList', label: '黑名单', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1" stroke-linecap="round"/></svg>' },
         { path: '/Matter', label: '事项', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>' },
         { path: '/Profile', label: '我的', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>' }
       ]
@@ -238,8 +243,8 @@ export default {
     async handleUserPicUpload(e) {
       const file = e.target.files[0]
       if (!file) return
-      if (!file.type.startsWith('image/')) { alert('请选择图片文件'); return }
-      if (file.size > 5 * 1024 * 1024) { alert('图片不能超过5MB'); return }
+      if (!file.type.startsWith('image/')) { toast.error('请选择图片文件'); return }
+      if (file.size > 5 * 1024 * 1024) { toast.error('图片不能超过5MB'); return }
       try {
         const res = await api.uploadUserPic(file, this.userId)
         const data = res.data || res
@@ -247,7 +252,7 @@ export default {
           this.userPic = data.data.picName
           sessionStorage.setItem('userPic', data.data.picName)
         }
-      } catch (e) { alert('上传失败') }
+      } catch (e) { toast.error('上传失败') }
     }
   },
   mounted() {
@@ -465,8 +470,10 @@ export default {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  width: 78px;
-  padding: 8px 8px 7px;
+  flex: 0 1 auto;
+  min-width: 56px;
+  max-width: 78px;
+  padding: 8px 4px 7px;
   text-decoration: none;
   color: #999;
   transition: all 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);

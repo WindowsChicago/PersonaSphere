@@ -139,6 +139,15 @@ table th {
 }
 table tr:hover { background: var(--bg-card-alt); transition: background 0.1s ease; }
 
+/* 可点击行 —— 整行点击跳转详情 */
+tr.clickable-row {
+  cursor: pointer;
+  user-select: none;
+}
+tr.clickable-row:hover {
+  background: var(--bg-card-alt);
+}
+
 /* --- 搜索栏 --- */
 .search-bar {
   display: flex; gap: 10px; margin-bottom: 20px;

@@ -24,6 +24,7 @@
 
 <script>
 import api from '../api'
+import { toast } from '../utils/toast'
 export default {
   name: 'NavBar',
   data() {
@@ -62,8 +63,8 @@ export default {
     async handleUserPicUpload(e) {
       const file = e.target.files[0]
       if (!file) return
-      if (!file.type.startsWith('image/')) { alert('请选择图片文件'); return }
-      if (file.size > 5 * 1024 * 1024) { alert('图片不能超过5MB'); return }
+      if (!file.type.startsWith('image/')) { toast.error('请选择图片文件'); return }
+      if (file.size > 5 * 1024 * 1024) { toast.error('图片不能超过5MB'); return }
       try {
         const res = await api.uploadUserPic(file, this.userId)
         const data = res.data || res
@@ -71,10 +72,10 @@ export default {
           this.userPic = data.data.picName
           sessionStorage.setItem('userPic', data.data.picName)
         } else {
-          alert(data.message || '上传失败')
+          toast.error(data.message || '上传失败')
         }
       } catch (e) {
-        alert('上传失败')
+        toast.error('上传失败')
       }
     }
   }

@@ -1,8 +1,5 @@
 <template>
   <div class="page-container add-matter-page">
-    <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
-    <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
-
     <div class="card add-matter-card" :class="{ 'dropdown-open': showDropdown }">
       <!-- 选择联系人 -->
       <div class="form-group search-group">
@@ -89,6 +86,7 @@
 
 <script>
 import api from '../api'
+import { toast } from '../utils/toast'
 
 export default {
   name: 'AddMatter',
@@ -105,8 +103,6 @@ export default {
       matterDate: '',
       matterTime: '10:00',
       matterContent: '',
-      errorMsg: '',
-      successMsg: '',
       loading: false
     }
   },
@@ -173,45 +169,43 @@ export default {
     },
     validate() {
       if (!this.selectedCt) {
-        this.errorMsg = '请选择联系人'
+        toast.error('请选择联系人')
         return false
       }
       if (!this.matterDate) {
-        this.errorMsg = '请选择事项日期'
+        toast.error('请选择事项日期')
         return false
       }
       if (!this.matterTime) {
-        this.errorMsg = '请选择事项时间'
+        toast.error('请选择事项时间')
         return false
       }
       if (!this.matterContent.trim()) {
-        this.errorMsg = '事项内容不能为空'
+        toast.error('事项内容不能为空')
         return false
       }
       if (this.matterContent.trim().length > 100) {
-        this.errorMsg = '事项内容不能超过100字'
+        toast.error('事项内容不能超过100字')
         return false
       }
       return true
     },
     async handleAdd() {
-      this.errorMsg = ''
-      this.successMsg = ''
       if (!this.validate()) return
       this.loading = true
       try {
         const fullTime = this.matterDate + ' ' + this.matterTime + ':00'
         const res = await api.addMatter(this.selectedCt.ctId, fullTime, this.matterContent.trim())
         if (res.code === 200) {
-          this.successMsg = '添加事项成功！'
+          toast.success('添加事项成功！')
           setTimeout(() => {
             this.$router.push('/Matter')
           }, 1000)
         } else {
-          this.errorMsg = res.message || '添加失败'
+          toast.error(res.message || '添加失败')
         }
       } catch (e) {
-        this.errorMsg = '添加请求失败，请检查服务器连接'
+        toast.error('添加请求失败，请检查服务器连接')
       } finally {
         this.loading = false
       }

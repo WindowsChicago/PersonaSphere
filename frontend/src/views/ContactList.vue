@@ -35,6 +35,7 @@
             <thead>
               <tr>
                 <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
+                <th style="text-align:center;">收藏</th>
                 <th>头像</th>
                 <th class="sortable" @click="sortBy('ctName')">姓名<span class="sort-arrow">{{ sortIndicator('ctName') }}</span></th>
                 <th class="sortable" @click="sortBy('ctMf')">性别<span class="sort-arrow">{{ sortIndicator('ctMf') }}</span></th>
@@ -44,12 +45,15 @@
             </thead>
             <tbody>
               <tr v-if="contactList.length === 0">
-                <td colspan="6" style="text-align:center;padding:40px;color:#999;">
+                <td colspan="7" style="text-align:center;padding:40px;color:#999;">
                   暂无联系人数据
                 </td>
               </tr>
-              <tr v-for="ct in filteredList" :key="ct.ctId">
-                <td><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
+              <tr v-for="ct in filteredList" :key="ct.ctId" class="clickable-row" @click="viewDetail(ct.ctId)">
+                <td @click.stop><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
+                <td @click.stop style="text-align:center;">
+                  <button class="btn-icon-only" :class="{ 'fav-active': ct.ctFavorite }" :style="{ color: ct.ctFavorite ? '#fbbc04' : '#aaa' }" @click="toggleFavorite(ct)" :title="ct.ctFavorite ? '取消收藏' : '收藏'"><span v-html="ct.ctFavorite ? $icons.starFilled : $icons.star"></span></button>
+                </td>
                 <td>
                   <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = $contactAvatar(ct.ctName)" />
                 </td>
@@ -59,11 +63,10 @@
                     {{ ct.ctMf }}
                   </span>
                 </td>
-                <td><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
-                <td>
+                <td @click.stop><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
+                <td @click.stop>
                   <div class="table-actions">
-                    <button class="btn-icon-only" :class="{ 'fav-active': ct.ctFavorite }" :style="{ color: ct.ctFavorite ? '#fbbc04' : '#aaa' }" @click="toggleFavorite(ct)" :title="ct.ctFavorite ? '取消收藏' : '收藏'"><span v-html="ct.ctFavorite ? $icons.starFilled : $icons.star"></span></button>
-                    <button class="btn btn-primary btn-sm table-btn" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span><span class="btn-text">详情</span></button>
+                    <button class="btn btn-primary btn-sm table-btn btn-detail" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span><span class="btn-text">详情</span></button>
                     <button class="btn btn-warning btn-sm table-btn" @click="goMatter(ct.ctId)"><span v-html="$icons.list"></span><span class="btn-text">事项</span></button>
                     <button class="btn btn-danger btn-sm table-btn" @click="blockContact(ct.ctId)"><span v-html="$icons.block"></span><span class="btn-text">屏蔽</span></button>
                   </div>
@@ -93,6 +96,7 @@
 
 <script>
 import api from '../api'
+import { toast } from '../utils/toast'
 
 export default {
   name: 'ContactList',
@@ -243,13 +247,13 @@ export default {
       try {
         const res = await api.blockContact(ctId)
         if (res.code === 200) {
-          alert('已加入黑名单')
+          toast.success('已加入黑名单')
           this.loadContacts()
         } else {
-          alert(res.message || '操作失败')
+          toast.error(res.message || '操作失败')
         }
       } catch (e) {
-        alert('操作失败')
+        toast.error('操作失败')
       }
     },
     /** 切换单个联系人选中状态（批量操作） */
@@ -272,11 +276,11 @@ export default {
       try {
         const res = await api.batchBlock([...this.selectedIds])
         if (res.code === 200) {
-          alert(res.message)
+          toast.success(res.message)
           this.selectedIds.clear()
           this.loadContacts()
-        } else { alert(res.message || '操作失败') }
-      } catch (e) { alert('操作失败') }
+        } else { toast.error(res.message || '操作失败') }
+      } catch (e) { toast.error('操作失败') }
     },
     async batchFavorite(favorite) {
       if (this.selectedIds.size === 0) return
@@ -287,8 +291,8 @@ export default {
         if (res.code === 200) {
           this.selectedIds.clear()
           this.loadContacts()
-        } else { alert(res.message || '操作失败') }
-      } catch (e) { alert('操作失败') }
+        } else { toast.error(res.message || '操作失败') }
+      } catch (e) { toast.error('操作失败') }
     }
   }
 }
@@ -298,6 +302,19 @@ export default {
 /* ============================================
    联系人列表 — 手机竖屏优化
    ============================================ */
+
+/* --- 多选列 & 收藏列紧凑间距 --- */
+th:first-child,
+td:first-child {
+  padding-right: 4px;
+  width: 36px;
+}
+th:nth-child(2),
+td:nth-child(2) {
+  padding-left: 4px;
+  padding-right: 8px;
+  width: 48px;
+}
 
 /* --- 搜索栏单行布局 --- */
 .search-bar {
@@ -353,7 +370,7 @@ export default {
   flex-wrap: nowrap;
 }
 
-/* 收藏星标：始终纯图标 */
+/* 收藏：始终纯图标 */
 .btn-icon-only {
   display: inline-flex;
   align-items: center;
@@ -404,13 +421,20 @@ export default {
   }
 
   .search-bar {
+    flex-direction: row !important;
     flex-wrap: nowrap;
     gap: 6px;
-    align-items: center;
+  }
+
+  .search-bar .form-input {
+    width: auto;
+    flex: 1;
+    min-width: 0;
   }
 
   .search-bar .form-select {
     width: auto;
+    flex-shrink: 0;
     padding: 3px 6px;
     font-size: 13px;
   }
@@ -418,11 +442,18 @@ export default {
   .search-bar .btn-sm {
     padding: 4px 10px;
     font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .btn-icon-only {
     width: 30px;
     height: 30px;
+  }
+
+  /* 手机端：隐藏详情按钮（整行可点击跳转） */
+  .btn-detail {
+    display: none !important;
   }
 
   /* 手机端：操作按钮隐藏文字，变为纯图标 */

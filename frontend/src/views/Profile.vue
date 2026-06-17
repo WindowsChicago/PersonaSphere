@@ -1,8 +1,5 @@
 <template>
   <div class="page-container uwp-profile">
-      <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
-      <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
-
       <div class="uwp-columns">
         <!-- 左栏：头像 + 基本信息 + 注销 -->
         <div class="uwp-left">
@@ -150,7 +147,6 @@
               <input ref="importFile" type="file" accept=".json" style="display:none;" @change="handleImport" />
               <input ref="importVcfFile" type="file" accept=".vcf" style="display:none;" @change="handleImportVcf" />
             </div>
-            <p v-if="backupMsg" :class="backupOk ? 'alert alert-success' : 'alert alert-error'" style="margin-top:10px;margin-bottom:0;padding:8px 12px;font-size:12px;">{{ backupMsg }}</p>
           </div>
         </div>
       </div>
@@ -159,6 +155,7 @@
 
 <script>
 import api from '../api'
+import { toast } from '../utils/toast'
 import { theme, PRESET_COLORS, resetTheme as resetThemeAction, setAccentColor as setColor } from '../store/theme'
 
 export default {
@@ -183,8 +180,6 @@ export default {
       bgImageUrl: '',
       themeStore: theme,
       presetColors: PRESET_COLORS,
-      backupMsg: '',
-      backupOk: false,
       exportingVcf: false,
       importingVcf: false
     }
@@ -199,8 +194,8 @@ export default {
     handleAvatarChange(e) {
       const file = e.target.files[0]
       if (!file) return
-      if (!file.type.startsWith('image/')) { alert('请选择图片文件'); return }
-      if (file.size > 5 * 1024 * 1024) { alert('图片不能超过5MB'); return }
+      if (!file.type.startsWith('image/')) { toast.error('请选择图片文件'); return }
+      if (file.size > 5 * 1024 * 1024) { toast.error('图片不能超过5MB'); return }
       this.avatarFile = file
       const reader = new FileReader()
       reader.onload = (ev) => { this.avatarPreview = ev.target.result }
@@ -218,13 +213,12 @@ export default {
           this.avatarPreview = ''
           this.avatarFile = null
           sessionStorage.setItem('userPic', this.userPic)
-          this.successMsg = '头像已更新'
-          setTimeout(() => { this.successMsg = '' }, 2000)
+          toast.success('头像已更新')
         } else {
-          this.errorMsg = data.message || '保存失败'
+          toast.error(data.message || '保存失败')
         }
       } catch (e) {
-        this.errorMsg = '头像保存失败'
+        toast.error('头像保存失败')
       } finally {
         this.savingAvatar = false
       }
@@ -240,50 +234,48 @@ export default {
           this.avatarFile = null
           this.avatarPreview = ''
           sessionStorage.removeItem('userPic')
-          this.successMsg = '头像已重置'
+          toast.success('头像已重置')
         } else {
-          this.errorMsg = res.message || '重置失败'
+          toast.error(res.message || '重置失败')
         }
       } catch (e) {
-        this.errorMsg = '重置失败'
+        toast.error('重置失败')
       } finally { this.resetting = false }
     },
     async handleDeleteAccount() {
-      if (!this.deletePwd) { this.errorMsg = '请输入密码'; return }
+      if (!this.deletePwd) { toast.error('请输入密码'); return }
       if (!confirm('注销后所有数据将永久删除，不可恢复！确定继续吗？')) return
       if (!confirm('最后一次确认：真的要注销账户吗？')) return
       this.deleting = true
       try {
         const res = await api.deleteAccount(this.userId, this.deletePwd)
         if (res.code === 200) {
-          alert('账户已注销')
+          toast.info('账户已注销')
           sessionStorage.clear()
           this.$router.push('/Register')
         } else {
-          this.errorMsg = res.message || '注销失败'
+          toast.error(res.message || '注销失败')
         }
-      } catch (e) { this.errorMsg = '请求失败' }
+      } catch (e) { toast.error('请求失败') }
       finally { this.deleting = false }
     },
     async handleChangePassword() {
-      this.errorMsg = ''
-      this.successMsg = ''
-      if (!this.oldPassword) { this.errorMsg = '请输入旧密码'; return }
-      if (!this.newPassword) { this.errorMsg = '请输入新密码'; return }
-      if (this.newPassword.length > 20) { this.errorMsg = '密码不能超过20位'; return }
-      if (this.newPassword !== this.confirmPassword) { this.errorMsg = '两次密码不一致'; return }
+      if (!this.oldPassword) { toast.error('请输入旧密码'); return }
+      if (!this.newPassword) { toast.error('请输入新密码'); return }
+      if (this.newPassword.length > 20) { toast.error('密码不能超过20位'); return }
+      if (this.newPassword !== this.confirmPassword) { toast.error('两次密码不一致'); return }
 
       this.changingPwd = true
       try {
         const res = await api.changePassword(this.userId, this.oldPassword, this.newPassword)
         if (res.code === 200) {
-          this.successMsg = '密码修改成功'
+          toast.success('密码修改成功')
           this.oldPassword = ''; this.newPassword = ''; this.confirmPassword = ''
         } else {
-          this.errorMsg = res.message || '修改失败'
+          toast.error(res.message || '修改失败')
         }
       } catch (e) {
-        this.errorMsg = '请求失败'
+        toast.error('请求失败')
       } finally {
         this.changingPwd = false
       }
@@ -308,8 +300,7 @@ export default {
     resetTheme() {
       resetThemeAction()
       this.bgImageUrl = ''
-      this.successMsg = '主题已恢复默认'
-      setTimeout(() => { this.successMsg = '' }, 2000)
+      toast.success('主题已恢复默认')
     },
     // ========== 数据备份与导出 ==========
     /** 导出联系人数据为 JSON 备份 */
@@ -331,13 +322,10 @@ export default {
           a.download = `contacts_backup_${this.userId}.json`
           a.click()
           URL.revokeObjectURL(url)
-          this.backupMsg = '备份导出成功'
-          this.backupOk = true
-          setTimeout(() => { this.backupMsg = '' }, 3000)
+          toast.success('备份导出成功')
         }
       } catch (e) {
-        this.backupMsg = '导出失败'
-        this.backupOk = false
+        toast.error('导出失败')
       }
     },
     /** 导出通讯录为手机标准 VCF 格式 */
@@ -352,13 +340,10 @@ export default {
         a.download = `contacts_${this.userId}.vcf`
         a.click()
         URL.revokeObjectURL(url)
-        this.backupMsg = 'VCF通讯录导出成功，可导入手机通讯录'
-        this.backupOk = true
-        setTimeout(() => { this.backupMsg = '' }, 3000)
+        toast.success('VCF通讯录导出成功，可导入手机通讯录')
       } catch (e) {
         console.error('VCF导出失败:', e)
-        this.backupMsg = 'VCF导出失败'
-        this.backupOk = false
+        toast.error('VCF导出失败')
       } finally {
         this.exportingVcf = false
       }
@@ -368,7 +353,7 @@ export default {
       const file = e.target.files[0]
       if (!file) return
       if (!file.name.toLowerCase().endsWith('.vcf')) {
-        alert('请选择 .vcf 格式的文件')
+        toast.error('请选择 .vcf 格式的文件')
         return
       }
       if (!confirm(`确定从 "${file.name}" 导入联系人吗？\n\n导入将跳过缺少姓名或电话的条目。`)) {
@@ -378,31 +363,26 @@ export default {
       }
 
       this.importingVcf = true
-      this.backupMsg = ''
       try {
         const res = await api.importVcf(this.userId, file)
         if (res.code === 200) {
           const d = res.data
           let msg = `导入完成！共解析 ${d.total} 条，成功导入 ${d.success} 条`
           if (d.skip > 0) msg += `，跳过 ${d.skip} 条`
-          this.backupMsg = msg
-          this.backupOk = d.skip === 0
+          toast.success(msg)
           if (d.errors && d.errors.length > 0) {
             console.warn('VCF导入跳过条目:', d.errors)
           }
         } else {
-          this.backupMsg = res.message || '导入失败'
-          this.backupOk = false
+          toast.error(res.message || '导入失败')
         }
       } catch (e) {
         console.error('VCF导入失败:', e)
-        this.backupMsg = '导入请求失败，请检查文件格式'
-        this.backupOk = false
+        toast.error('导入请求失败，请检查文件格式')
       } finally {
         this.importingVcf = false
-        e.target.value = '' // 重置以便重复导入
+        e.target.value = ''
       }
-      setTimeout(() => { this.backupMsg = '' }, 6000)
     }
   }
 }

@@ -91,18 +91,32 @@ function applyCSSVariables() {
   root.style.setProperty('--input-bg', isDark ? '#1e1e1e' : '#fafafa')
   root.style.setProperty('--header-bg', isDark ? '#252525' : '#ffffff')
 
-  // 侧边栏 —— Win10 1903+ 浅色/深色操作中心配色
-  // 深色：仿 Win10 深色操作中心，深炭灰底色 + 亮白文字
-  // 浅色：仿 Win10 浅色操作中心，浅灰白底色 + 深色文字
-  root.style.setProperty('--sidebar-acrylic-base', isDark ? '20, 20, 20' : '243, 243, 247')
-  root.style.setProperty('--sidebar-bg-solid', isDark ? '#0c0c0c' : '#e8ecf0')
-  root.style.setProperty('--sidebar-text', isDark ? '#e0e0e0' : '#1a1a1a')
-  root.style.setProperty('--sidebar-text-dim', isDark ? '#777' : '#5a5a5a')
-  root.style.setProperty('--sidebar-hover', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)')
-  root.style.setProperty('--sidebar-active', isDark ? 'rgba(255,255,255,0.14)' : hexToRgba(theme.accentColor, 0.12))
-  root.style.setProperty('--sidebar-border', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)')
-  root.style.setProperty('--sidebar-image-opacity', isDark ? '0.12' : '0.06')
-  root.style.setProperty('--sidebar-opacity', isDark ? '0.85' : theme.acrylicOpacity)
+  // 侧边栏配色
+  if (theme.colorMode === 'custom') {
+    // 自定义颜色模式：直接使用主题色，不受深色/浅色模式影响
+    // 保留亚克力透明效果：降低不透明度 + 用户可调节模糊度
+    const accentRgb = hexToRgbString(theme.accentColor)
+    root.style.setProperty('--sidebar-acrylic-base', accentRgb)
+    root.style.setProperty('--sidebar-bg-solid', adjustBrightness(theme.accentColor, -40))
+    root.style.setProperty('--sidebar-text', '#e8e8e8')
+    root.style.setProperty('--sidebar-text-dim', 'rgba(255,255,255,0.55)')
+    root.style.setProperty('--sidebar-hover', 'rgba(255,255,255,0.12)')
+    root.style.setProperty('--sidebar-active', hexToRgba(theme.accentColor, 0.3))
+    root.style.setProperty('--sidebar-border', 'rgba(255,255,255,0.12)')
+    root.style.setProperty('--sidebar-image-opacity', '0.08')
+    root.style.setProperty('--sidebar-opacity', '0.55')
+  } else {
+    // 多彩模式：Win10 1903+ 浅色/深色操作中心配色
+    root.style.setProperty('--sidebar-acrylic-base', isDark ? '20, 20, 20' : '243, 243, 247')
+    root.style.setProperty('--sidebar-bg-solid', isDark ? '#0c0c0c' : '#e8ecf0')
+    root.style.setProperty('--sidebar-text', isDark ? '#e0e0e0' : '#1a1a1a')
+    root.style.setProperty('--sidebar-text-dim', isDark ? '#777' : '#5a5a5a')
+    root.style.setProperty('--sidebar-hover', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)')
+    root.style.setProperty('--sidebar-active', isDark ? 'rgba(255,255,255,0.14)' : hexToRgba(theme.accentColor, 0.12))
+    root.style.setProperty('--sidebar-border', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)')
+    root.style.setProperty('--sidebar-image-opacity', isDark ? '0.12' : '0.06')
+    root.style.setProperty('--sidebar-opacity', isDark ? '0.85' : theme.acrylicOpacity)
+  }
 
   // 深色模式 class
   if (isDark) {
@@ -153,6 +167,26 @@ function hexToRgba(hex, alpha) {
     return hex
   }
   return `rgba(${r},${g},${b},${alpha})`
+}
+
+/** hex 颜色转 "r, g, b" 字符串（用于 CSS rgba() 的逗号分隔值） */
+function hexToRgbString(hex) {
+  let r, g, b
+  if (hex.startsWith('#')) {
+    const h = hex.slice(1)
+    if (h.length === 3) {
+      r = parseInt(h[0] + h[0], 16)
+      g = parseInt(h[1] + h[1], 16)
+      b = parseInt(h[2] + h[2], 16)
+    } else {
+      r = parseInt(h.slice(0, 2), 16)
+      g = parseInt(h.slice(2, 4), 16)
+      b = parseInt(h.slice(4, 6), 16)
+    }
+  } else {
+    return '20, 20, 20'
+  }
+  return `${r}, ${g}, ${b}`
 }
 
 // ============================================

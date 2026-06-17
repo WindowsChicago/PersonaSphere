@@ -42,8 +42,8 @@
                   黑名单为空
                 </td>
               </tr>
-              <tr v-for="ct in filteredList" :key="ct.ctId">
-                <td><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
+              <tr v-for="ct in filteredList" :key="ct.ctId" class="clickable-row" @click="viewDetail(ct.ctId)">
+                <td @click.stop><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
                 <td>
                   <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = $contactAvatar(ct.ctName)" />
                 </td>
@@ -53,10 +53,10 @@
                     {{ ct.ctMf }}
                   </span>
                 </td>
-                <td><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
-                <td>
+                <td @click.stop><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
+                <td @click.stop>
                   <div class="btn-group">
-                    <button class="btn btn-primary btn-sm" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span> 详情</button>
+                    <button class="btn btn-primary btn-sm btn-detail" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span> 详情</button>
                     <button class="btn btn-success btn-sm" @click="restoreContact(ct.ctId)"><span v-html="$icons.restore"></span> 还原</button>
                     <button class="btn btn-danger btn-sm" @click="hardDelete(ct.ctId)"><span v-html="$icons.trash"></span> 删除</button>
                   </div>
@@ -83,6 +83,7 @@
 
 <script>
 import api from '../api'
+import { toast } from '../utils/toast'
 
 export default {
   name: 'BlackCtList',
@@ -199,13 +200,13 @@ export default {
       try {
         const res = await api.restoreContact(ctId)
         if (res.code === 200) {
-          alert('已还原联系人')
+          toast.success('已还原联系人')
           this.loadBlackList()
         } else {
-          alert(res.message || '操作失败')
+          toast.error(res.message || '操作失败')
         }
       } catch (e) {
-        alert('操作失败')
+        toast.error('操作失败')
       }
     },
     toggleSelect(ctId) {
@@ -223,9 +224,13 @@ export default {
       if (!confirm('再次确认：此操作不可撤销！')) return
       try {
         const res = await api.hardDeleteContact(ctId)
-        alert(res.code === 200 ? '已永久删除' : (res.message || '失败'))
+        if (res.code === 200) {
+          toast.success('已永久删除')
+        } else {
+          toast.error(res.message || '失败')
+        }
         this.loadBlackList()
-      } catch (e) { alert('操作失败') }
+      } catch (e) { toast.error('操作失败') }
     },
     async batchHardDelete() {
       if (this.selectedIds.size === 0) return
@@ -234,11 +239,11 @@ export default {
       try {
         const res = await api.batchHardDelete([...this.selectedIds])
         if (res.code === 200) {
-          alert(res.message)
+          toast.success(res.message)
           this.selectedIds.clear()
           this.loadBlackList()
-        } else { alert(res.message || '操作失败') }
-      } catch (e) { alert('操作失败') }
+        } else { toast.error(res.message || '操作失败') }
+      } catch (e) { toast.error('操作失败') }
     },
     async batchRestore() {
       if (this.selectedIds.size === 0) return
@@ -246,11 +251,11 @@ export default {
       try {
         const res = await api.batchRestore([...this.selectedIds])
         if (res.code === 200) {
-          alert(res.message)
+          toast.success(res.message)
           this.selectedIds.clear()
           this.loadBlackList()
-        } else { alert(res.message || '操作失败') }
-      } catch (e) { alert('操作失败') }
+        } else { toast.error(res.message || '操作失败') }
+      } catch (e) { toast.error('操作失败') }
     }
   }
 }
@@ -294,6 +299,11 @@ export default {
 }
 
 @media (max-width: 768px) {
+  /* 手机端：隐藏详情按钮（整行可点击跳转） */
+  .btn-detail {
+    display: none !important;
+  }
+
   .search-bar {
     flex-direction: row !important;
     flex-wrap: nowrap;

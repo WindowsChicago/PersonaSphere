@@ -1,8 +1,5 @@
 <template>
   <div class="page-container">
-    <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
-    <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
-
     <div class="card uwp-add-card">
       <!-- 头像（桌面左侧，手机顶部居中） -->
       <div class="uwp-add-avatar">
@@ -35,6 +32,7 @@
 
 <script>
 import api from '../api'
+import { toast } from '../utils/toast'
 
 export default {
   name: 'AddNewCt',
@@ -54,8 +52,6 @@ export default {
       },
       avatarFile: null,
       avatarPreview: '',
-      errorMsg: '',
-      successMsg: '',
       loading: false
     }
   },
@@ -71,12 +67,11 @@ export default {
       if (!file) return
       // 文件类型校验
       if (!file.type.startsWith('image/')) {
-        alert('请选择图片文件')
+        toast.error('请选择图片文件')
         return
       }
-      // 文件大小校验（最大5MB）
       if (file.size > 5 * 1024 * 1024) {
-        alert('图片大小不能超过5MB')
+        toast.error('图片大小不能超过5MB')
         return
       }
       this.avatarFile = file
@@ -88,35 +83,32 @@ export default {
     },
     validate() {
       if (!this.form.ctName.trim()) {
-        this.errorMsg = '联系人姓名不能为空'
+        toast.error('联系人姓名不能为空')
         return false
       }
       if (!this.form.ctMf) {
-        this.errorMsg = '请选择性别'
+        toast.error('请选择性别')
         return false
       }
       if (!this.form.ctPhone.trim()) {
-        this.errorMsg = '电话号码不能为空'
+        toast.error('电话号码不能为空')
         return false
       }
       if (!/^\d{11}$/.test(this.form.ctPhone.trim())) {
-        this.errorMsg = '电话号码必须为11位数字'
+        toast.error('电话号码必须为11位数字')
         return false
       }
       if (this.form.ctYb.trim() && !/^\d{6}$/.test(this.form.ctYb.trim())) {
-        this.errorMsg = '邮编必须为6位数字'
+        toast.error('邮编必须为6位数字')
         return false
       }
       if (this.form.ctEm.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.ctEm.trim())) {
-        this.errorMsg = '邮箱格式不正确'
+        toast.error('邮箱格式不正确')
         return false
       }
       return true
     },
     async handleAdd() {
-      this.errorMsg = ''
-      this.successMsg = ''
-
       if (!this.validate()) return
 
       this.loading = true
@@ -143,15 +135,15 @@ export default {
               console.error('头像上传失败:', e)
             }
           }
-          this.successMsg = '添加联系人成功！'
+          toast.success('添加联系人成功！')
           setTimeout(() => {
             this.$router.push('/ContactList')
           }, 1000)
         } else {
-          this.errorMsg = res.message || '添加失败'
+          toast.error(res.message || '添加失败')
         }
       } catch (e) {
-        this.errorMsg = '添加请求失败，请检查服务器连接'
+        toast.error('添加请求失败，请检查服务器连接')
       } finally {
         this.loading = false
       }

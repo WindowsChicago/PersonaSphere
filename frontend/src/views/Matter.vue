@@ -94,6 +94,7 @@
 
 <script>
 import api from '../api'
+import { toast } from '../utils/toast'
 
 export default {
   name: 'Matter',
@@ -220,13 +221,13 @@ export default {
       try {
         const res = await api.cancelMatter(matterId)
         if (res.code === 200) {
-          alert('事项已取消')
+          toast.success('事项已取消')
           this.loadMatters()
         } else {
-          alert(res.message || '操作失败')
+          toast.error(res.message || '操作失败')
         }
       } catch (e) {
-        alert('操作失败')
+        toast.error('操作失败')
       }
     },
     /** 切换单个事项选中状态 */
@@ -246,13 +247,13 @@ export default {
         const m = this.matterList.find(x => x.matterId === id)
         return m && m.matterDelete === 0
       })
-      if (ids.length === 0) { alert('选中的事项中没有待完成的'); return }
+      if (ids.length === 0) { toast.info('选中的事项中没有待完成的'); return }
       if (!confirm(`确定批量完成 ${ids.length} 个事项吗？`)) return
       try {
         const res = await api.batchCompleteMatter(ids)
-        if (res.code === 200) { alert(res.message); this.selectedIds.clear(); this.loadMatters() }
-        else alert(res.message || '操作失败')
-      } catch (e) { alert('操作失败') }
+        if (res.code === 200) { toast.success(res.message); this.selectedIds.clear(); this.loadMatters() }
+        else toast.error(res.message || '操作失败')
+      } catch (e) { toast.error('操作失败') }
     },
     /** 批量取消：仅对待完成事项生效 */
     async batchCancel() {
@@ -260,13 +261,13 @@ export default {
         const m = this.matterList.find(x => x.matterId === id)
         return m && m.matterDelete === 0
       })
-      if (ids.length === 0) { alert('选中的事项中没有待完成的'); return }
+      if (ids.length === 0) { toast.info('选中的事项中没有待完成的'); return }
       if (!confirm(`确定批量取消 ${ids.length} 个事项吗？`)) return
       try {
         const res = await api.batchCancelMatter(ids)
-        if (res.code === 200) { alert(res.message); this.selectedIds.clear(); this.loadMatters() }
-        else alert(res.message || '操作失败')
-      } catch (e) { alert('操作失败') }
+        if (res.code === 200) { toast.success(res.message); this.selectedIds.clear(); this.loadMatters() }
+        else toast.error(res.message || '操作失败')
+      } catch (e) { toast.error('操作失败') }
     },
     /** 批量永久删除：仅对已取消/已完成事项生效 */
     async batchHardDelete() {
@@ -274,34 +275,34 @@ export default {
         const m = this.matterList.find(x => x.matterId === id)
         return m && m.matterDelete !== 0
       })
-      if (ids.length === 0) { alert('选中的事项中没有已取消或已完成的'); return }
+      if (ids.length === 0) { toast.info('选中的事项中没有已取消或已完成的'); return }
       if (!confirm(`永久删除 ${ids.length} 个事项？不可恢复！`)) return
       try {
         const res = await api.batchHardDeleteMatter(ids)
-        if (res.code === 200) { alert(res.message); this.selectedIds.clear(); this.loadMatters() }
-        else alert(res.message || '操作失败')
-      } catch (e) { alert('操作失败') }
+        if (res.code === 200) { toast.success(res.message); this.selectedIds.clear(); this.loadMatters() }
+        else toast.error(res.message || '操作失败')
+      } catch (e) { toast.error('操作失败') }
     },
     async hardDeleteMatter(matterId) {
       if (!confirm('永久删除后不可恢复，确定吗？')) return
       try {
         const res = await api.hardDeleteMatter(matterId)
-        if (res.code === 200) { alert('已永久删除'); this.loadMatters() }
-        else alert(res.message || '失败')
-      } catch (e) { alert('操作失败') }
+        if (res.code === 200) { toast.success('已永久删除'); this.loadMatters() }
+        else toast.error(res.message || '失败')
+      } catch (e) { toast.error('操作失败') }
     },
     async completeMatter(matterId) {
       if (!confirm('确定要将此事项标记为已完成吗？')) return
       try {
         const res = await api.completeMatter(matterId)
         if (res.code === 200) {
-          alert('事项已完成')
+          toast.success('事项已完成')
           this.loadMatters()
         } else {
-          alert(res.message || '操作失败')
+          toast.error(res.message || '操作失败')
         }
       } catch (e) {
-        alert('操作失败')
+        toast.error('操作失败')
       }
     }
   }

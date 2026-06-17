@@ -1,8 +1,5 @@
 <template>
   <div class="page-container">
-    <div v-if="errorMsg" class="alert alert-error">{{ errorMsg }}</div>
-    <div v-if="successMsg" class="alert alert-success">{{ successMsg }}</div>
-
     <div v-if="contact" class="card uwp-add-card">
       <!-- 头像区域（桌面左侧，手机顶部居中） -->
       <div class="uwp-add-avatar">
@@ -88,6 +85,7 @@
 
 <script>
 import api from '../api'
+import { toast } from '../utils/toast'
 
 export default {
   name: 'DetailCt',
@@ -111,8 +109,6 @@ export default {
       },
       avatarFile: null,
       avatarPreview: '',
-      errorMsg: '',
-      successMsg: '',
       loading: false
     }
   },
@@ -157,21 +153,21 @@ export default {
             ctAd: this.contact.ctAd || ''
           }
         } else {
-          this.errorMsg = res.message || '加载详情失败'
+          toast.error(res.message || '加载详情失败')
         }
       } catch (e) {
-        this.errorMsg = '加载详情失败'
+        toast.error('加载详情失败')
       }
     },
     handleFileChange(e) {
       const file = e.target.files[0]
       if (!file) return
       if (!file.type.startsWith('image/')) {
-        alert('请选择图片文件')
+        toast.error('请选择图片文件')
         return
       }
       if (file.size > 5 * 1024 * 1024) {
-        alert('图片大小不能超过5MB')
+        toast.error('图片大小不能超过5MB')
         return
       }
       this.avatarFile = file
@@ -183,31 +179,28 @@ export default {
     },
     validate() {
       if (!this.form.ctName.trim()) {
-        this.errorMsg = '联系人姓名不能为空'
+        toast.error('联系人姓名不能为空')
         return false
       }
       if (!this.form.ctPhone.trim()) {
-        this.errorMsg = '电话号码不能为空'
+        toast.error('电话号码不能为空')
         return false
       }
       if (!/^\d{11}$/.test(this.form.ctPhone.trim())) {
-        this.errorMsg = '电话号码必须为11位数字'
+        toast.error('电话号码必须为11位数字')
         return false
       }
       if (this.form.ctYb.trim() && !/^\d{6}$/.test(this.form.ctYb.trim())) {
-        this.errorMsg = '邮编必须为6位数字'
+        toast.error('邮编必须为6位数字')
         return false
       }
       if (this.form.ctEm.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.form.ctEm.trim())) {
-        this.errorMsg = '邮箱格式不正确'
+        toast.error('邮箱格式不正确')
         return false
       }
       return true
     },
     async handleUpdate() {
-      this.errorMsg = ''
-      this.successMsg = ''
-
       if (!this.validate()) return
 
       this.loading = true
@@ -233,13 +226,13 @@ export default {
               console.error('头像上传失败:', e)
             }
           }
-          this.successMsg = '更新成功！'
+          toast.success('更新成功！')
           setTimeout(() => this.loadDetail(), 500)
         } else {
-          this.errorMsg = res.message || '更新失败'
+          toast.error(res.message || '更新失败')
         }
       } catch (e) {
-        this.errorMsg = '更新请求失败'
+        toast.error('更新请求失败')
       } finally {
         this.loading = false
       }
@@ -252,11 +245,11 @@ export default {
         if (res.code === 200) {
           this.picName = ''
           this.avatarPreview = ''
-          alert('头像已重置')
+          toast.success('头像已重置')
         } else {
-          alert(res.message || '重置失败')
+          toast.error(res.message || '重置失败')
         }
-      } catch (e) { alert('重置失败') }
+      } catch (e) { toast.error('重置失败') }
     },
     goMatter() {
       this.$router.push({ path: '/Matter', query: { ctId: this.ctId } })
