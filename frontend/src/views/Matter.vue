@@ -29,15 +29,16 @@
             <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel"><span v-html="$icons.cancel"></span> 批量取消</button>
             <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
             <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+            <button v-if="isMobile" class="btn btn-secondary btn-sm" @click="exitMultiSelect">退出多选</button>
           </div>
         </Transition>
 
         <!-- 事项表格 -->
         <div class="table-container">
-          <table>
+          <table :class="{ 'multi-select-active': multiSelectMode }">
             <thead>
               <tr>
-                <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
+                <th class="col-checkbox"><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
                 <th class="sortable" @click="setSortKey('ctName')">
                   联系人<span class="sort-arrow">{{ sortArrow('ctName') }}</span>
                 </th>
@@ -59,8 +60,15 @@
                   暂无事项数据
                 </td>
               </tr>
-              <tr v-for="item in filteredList" :key="item.matterId">
-                <td><input type="checkbox" :checked="selectedIds.has(item.matterId)" @change="toggleSelect(item.matterId)" /></td>
+              <tr v-for="item in filteredList" :key="item.matterId"
+                @click="onRowClick(item.matterId)"
+                @mousedown="startLongPress(item.matterId)"
+                @mouseup="cancelLongPress"
+                @mouseleave="cancelLongPress"
+                @touchstart="startLongPress(item.matterId)"
+                @touchend="cancelLongPress"
+                @touchmove="cancelLongPress">
+                <td class="col-checkbox"><input type="checkbox" :checked="selectedIds.has(item.matterId)" @change="toggleSelect(item.matterId)" /></td>
                 <td>{{ item.ctName }}</td>
                 <td>{{ formatTime(item.matterTime) }}</td>
                 <td>{{ item.matter }}</td>
@@ -111,7 +119,9 @@ export default {
       statusFilter: 0,
       sortKey: 'matterTime',
       sortAsc: true,
-      selectedIds: new Set()
+      selectedIds: new Set(),
+      isMobile: window.innerWidth < 768,
+      multiSelectMode: false
     }
   },
   computed: {
@@ -167,6 +177,13 @@ export default {
     }
     this.ctId = this.$route.query.ctId || ''
     this.loadMatters()
+    window.addEventListener('resize', this.handleResize)
+  },
+  beforeUnmount() {
+    window.removeEventListener('resize', this.handleResize)
+    if (this._onPopState) {
+      window.removeEventListener('popstate', this._onPopState)
+    }
   },
   methods: {
     /**
@@ -308,12 +325,62 @@ export default {
       } catch (e) {
         toast.error('操作失败')
       }
+    },
+    // ========== 手机多选 ==========
+    handleResize() {
+      this.isMobile = window.innerWidth < 768
+    },
+    onRowClick(id) {
+      if (this.isMobile && this.multiSelectMode) {
+        this.toggleSelect(id)
+      }
+    },
+    startLongPress(id) {
+      this._lpTimer = setTimeout(() => {
+        this.multiSelectMode = true
+        this.toggleSelect(id)
+        this._fromPopState = false
+        history.pushState({ multiSelect: true }, '')
+        this._onPopState = () => {
+          this._fromPopState = true
+          this.exitMultiSelect()
+        }
+        window.addEventListener('popstate', this._onPopState)
+      }, 400)
+    },
+    cancelLongPress() {
+      clearTimeout(this._lpTimer)
+    },
+    exitMultiSelect() {
+      this.multiSelectMode = false
+      this.selectedIds.clear()
+      this.selectedIds = new Set(this.selectedIds)
+      if (this._onPopState) {
+        window.removeEventListener('popstate', this._onPopState)
+        this._onPopState = null
+        if (!this._fromPopState) {
+          history.back()
+        }
+      }
+    }
+  },
+  watch: {
+    selectedCount(val) {
+      if (this.isMobile && this.multiSelectMode && val === 0) {
+        this.exitMultiSelect()
+      }
     }
   }
 }
 </script>
 
 <style scoped>
+/* --- 手机模式：默认隐藏多选列，长按后显示 --- */
+@media (max-width: 767px) {
+  .col-checkbox { display: none; }
+  .multi-select-active .col-checkbox { display: table-cell; }
+}
+
 /* 可排序表头 */
 .sortable {
   cursor: pointer;

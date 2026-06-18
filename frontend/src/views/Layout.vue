@@ -1,19 +1,36 @@
 <template>
-  <div class="metro-layout" :class="{ 'is-mobile': isMobile, 'has-bottom-bar': showBottomBar }">
-    <!-- 侧边栏（液态玻璃手机模式隐藏） -->
-    <transition name="sidebar-backdrop">
-      <div v-if="isMobile && sidebarVisible && !showBottomBar" class="sidebar-backdrop" @click="closeSidebar"></div>
-    </transition>
+  <div class="metro-layout" :class="{ 'is-mobile': isMobile, 'has-bottom-bar': showBottomBar, 'is-liquid-glass': isLiquidGlass }" :style="layoutBgStyle">
     <aside v-show="!showBottomBar" class="metro-sidebar" :class="sidebarClasses">
-      <div class="metro-logo">
+      <div v-if="showSidebarLogo" class="metro-logo">
         <svg class="logo-icon" viewBox="0 0 32 32" fill="none" width="28" height="28">
           <circle cx="16" cy="10" r="6" stroke="currentColor" stroke-width="1.5"/>
           <path d="M6 28c0-5.5 4.5-10 10-10s10 4.5 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
         </svg>
-        <span v-show="!isCollapse" class="logo-text">联系人管理</span>
+        <span v-show="showLogoText" class="logo-text">联系人管理</span>
       </div>
 
-      <nav class="metro-nav">
+      <!-- 液态玻璃：分组导航 -->
+      <nav v-if="isLiquidGlass" class="metro-nav">
+        <div v-for="group in sidebarGroups" :key="group.label" class="sidebar-group">
+          <div v-show="showLogoText" class="sidebar-group-label">{{ group.label }}</div>
+          <router-link v-for="item in group.items" :key="item.path" :to="item.path"
+            class="metro-nav-item" :class="{ active: isActive(item.path) }" :title="item.title"
+            @click="handleNavClick(item.path)">
+            <span class="nav-icon">
+              <svg v-if="item.icon==='home'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <svg v-else-if="item.icon==='contacts'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
+              <svg v-else-if="item.icon==='add'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/><line x1="19" y1="2" x2="19" y2="8" /><line x1="16" y1="5" x2="22" y2="5" /></svg>
+              <svg v-else-if="item.icon==='block'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/></svg>
+              <svg v-else-if="item.icon==='bell'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
+              <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
+            </span>
+            <span v-show="showLogoText" class="nav-label">{{ item.title }}</span>
+          </router-link>
+        </div>
+      </nav>
+      <!-- Metro：平铺导航 -->
+      <nav v-else class="metro-nav">
         <router-link v-for="item in menuItems" :key="item.path" :to="item.path"
           class="metro-nav-item" :class="{ active: isActive(item.path) }" :title="item.title"
           @click="handleNavClick(item.path)">
@@ -26,7 +43,7 @@
             <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
           </span>
-          <span v-show="!isCollapse" class="nav-label">{{ item.title }}</span>
+          <span v-show="showLogoText" class="nav-label">{{ item.title }}</span>
           <span v-if="isActive(item.path)" class="nav-indicator"></span>
         </router-link>
       </nav>
@@ -48,8 +65,16 @@
               <polyline points="12 19 5 12 12 5"/>
             </svg>
           </button>
-          <button v-if="!showBottomBar" class="hamburger-btn" @click="toggleSidebar" title="菜单">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <button v-if="!showBottomBar" class="hamburger-btn" @click="toggleSidebar" :title="isCollapse ? '展开侧边栏' : '折叠侧边栏'">
+            <!-- macOS 26 sidebar.left 图标 (液态玻璃) -->
+            <svg v-if="isLiquidGlass" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="3"/>
+              <line x1="10" y1="3" x2="10" y2="21"/>
+              <line x1="4" y1="9" x2="9" y2="9"/>
+              <line x1="4" y1="15" x2="9" y2="15"/>
+            </svg>
+            <!-- Metro 汉堡菜单 -->
+            <svg v-else width="20" height="20" viewBox="0 0 20 20" fill="none">
               <line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
               <line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
               <line x1="3" y1="15" x2="17" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -138,6 +163,35 @@ export default {
         { path: '/AddMatter', title: '添加事项', icon: 'edit' },
         { path: '/Profile', title: '账户设置', icon: 'settings' }
       ],
+      sidebarGroups: [
+        {
+          label: '常用',
+          items: [
+            { path: '/Home', title: '开始', icon: 'home' },
+            { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
+            { path: '/AddNewCt', title: '添加联系人', icon: 'add' }
+          ]
+        },
+        {
+          label: '管理',
+          items: [
+            { path: '/BlackCtList', title: '黑名单', icon: 'block' }
+          ]
+        },
+        {
+          label: '事项',
+          items: [
+            { path: '/Matter', title: '事项提醒', icon: 'bell' },
+            { path: '/AddMatter', title: '添加事项', icon: 'edit' }
+          ]
+        },
+        {
+          label: '账户',
+          items: [
+            { path: '/Profile', title: '账户设置', icon: 'settings' }
+          ]
+        }
+      ],
       bottomTabItems: [
         { path: '/Home', label: '首页', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>' },
         { path: '/ContactList', label: '联系人', iconSvg: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>' },
@@ -154,8 +208,16 @@ export default {
     isLiquidGlass() {
       return this.themeStore.themeMode === 'liquidGlass'
     },
+    showLogoText() {
+      if (this.isMobile) return this.sidebarVisible
+      return !this.isCollapse
+    },
     showBottomBar() {
       return this.isMobile && this.isLiquidGlass
+    },
+    showSidebarLogo() {
+      // 液态玻璃桌面模式下隐藏 Logo（图标 + "联系人管理"文字）
+      return !(this.isLiquidGlass && !this.isMobile)
     },
     sidebarClasses() {
       if (this.isMobile) {
@@ -163,13 +225,26 @@ export default {
       }
       return { collapsed: this.isCollapse }
     },
+    flatMenuItems() {
+      return this.sidebarGroups.flatMap(g => g.items)
+    },
     currentTitle() {
-      const item = this.menuItems.find(m => m.path === this.$route.path)
+      const item = this.flatMenuItems.find(m => m.path === this.$route.path)
       return item ? item.title : ''
     },
     userAvatar() {
       if (this.userPic) return `/uploads/${this.userPic}`
       return this.defaultAvatar || ''
+    },
+    layoutBgStyle() {
+      // Metro 桌面端：壁纸铺在侧边栏背后，作为 backdrop-filter 采样源
+      if (this.isLiquidGlass || !this.themeStore.wallpaper) return {}
+      return {
+        backgroundImage: `url(${this.themeStore.wallpaper})`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed'
+      }
     }
   },
   created() {
@@ -181,9 +256,7 @@ export default {
     isActive(path) { return this.$route.path === path },
     checkScreenSize() {
       this.isMobile = window.innerWidth < 768
-      if (!this.isMobile) {
-        this.sidebarVisible = false
-      } else {
+      if (this.isMobile) {
         this.isCollapse = false
       }
     },
@@ -193,9 +266,6 @@ export default {
       } else {
         this.isCollapse = !this.isCollapse
       }
-    },
-    closeSidebar() {
-      this.sidebarVisible = false
     },
     goBack() {
       this.$router.push('/Home')
@@ -298,6 +368,11 @@ export default {
 .metro-sidebar > * { position: relative; z-index: 1; }
 .metro-sidebar.collapsed { width: 60px; }
 
+/* 液态玻璃：侧边栏改为圆角浮动卡片（移除默认右边框） */
+.metro-layout.is-liquid-glass .metro-sidebar {
+  border-right: none;
+}
+
 .metro-logo {
   display: flex; align-items: center; gap: 10px;
   padding: 20px 16px; border-bottom: 1px solid var(--sidebar-border);
@@ -324,7 +399,7 @@ export default {
 
 
 /* 主区域 */
-.metro-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-main); transition: background 0.3s; }
+.metro-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-main); transition: background 0.3s; position: relative; }
 
 /* 顶栏 */
 .metro-header {
@@ -422,23 +497,6 @@ export default {
     box-shadow: 4px 0 20px rgba(0,0,0,0.3);
   }
 
-  /* 遮罩（z-index 低于侧边栏 110、高于 header 100） */
-  .sidebar-backdrop {
-    position: fixed; inset: 0;
-    background: rgba(0,0,0,0.4);
-    z-index: 109;
-  }
-
-  /* 遮罩过渡 */
-  .sidebar-backdrop-enter-active,
-  .sidebar-backdrop-leave-active {
-    transition: opacity 0.25s;
-  }
-  .sidebar-backdrop-enter-from,
-  .sidebar-backdrop-leave-to {
-    opacity: 0;
-  }
-
   .metro-header { padding: 0 12px; }
 }
 
@@ -505,4 +563,67 @@ export default {
 .has-bottom-bar .metro-content {
   padding-bottom: 90px;
 }
+
+/* ============================================
+   液态玻璃 macOS 26 覆盖样式（仅桌面端电脑模式生效）
+   ============================================ */
+
+/* Logo 顶部留白（macOS traffic-light 空间） */
+.metro-layout.is-liquid-glass .metro-logo {
+  padding: 30px 16px 14px;
+}
+.metro-layout.is-liquid-glass .logo-text {
+  font-weight: 500; letter-spacing: 0.5px;
+}
+
+/* 导航间距 */
+.metro-layout.is-liquid-glass .metro-nav {
+  padding: 6px 0;
+}
+
+/* 分组标题 */
+.metro-layout.is-liquid-glass .sidebar-group { margin-bottom: 2px; }
+.metro-layout.is-liquid-glass .sidebar-group-label {
+  padding: 8px 16px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--sidebar-text-dim);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 导航项 — 圆角胶囊 */
+.metro-layout.is-liquid-glass .metro-nav-item {
+  padding: 8px 12px; margin: 1px 8px;
+  border-radius: 100px;
+  transition: all 0.18s cubic-bezier(0.25,0.1,0.25,1);
+}
+.metro-layout.is-liquid-glass .metro-nav-item:hover {
+  color: var(--sidebar-text);
+  background: var(--sidebar-hover);
+}
+.metro-layout.is-liquid-glass .metro-nav-item.active {
+  color: var(--sidebar-text);
+  background: var(--sidebar-active);
+  font-weight: 500;
+}
+.metro-layout.is-liquid-glass .metro-nav-item:active {
+  transform: scale(0.98);
+}
+
+/*
+ * ⚠️⚠️⚠️ 严禁在此处或下方添加 .metro-header 的 backdrop-filter ⚠️⚠️⚠️
+ *
+ * 根因：Chrome 桌面端合成器无法正确处理标题栏 blur 采样下方玻璃卡片。
+ * 症状：标题栏出现横向光效遮挡、矩形模糊透明块。
+ * 任何 blur 值（50px/24px/12px/10px）均会触发。
+ * 多次在此处通过 .metro-layout.is-liquid-glass .metro-header
+ * 注入 blur(10px) 导致问题复发。全局 CSS 已在
+ * html.theme-liquid-glass .metro-header 处永久移除 backdrop-filter。
+ *
+ * 如需标题栏玻璃效果，只能通过 background 半透明度 + body 渐变背景实现。
+ */
 </style>

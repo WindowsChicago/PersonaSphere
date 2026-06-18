@@ -30,15 +30,16 @@
             <button v-if="canBatchUnfavorite" class="btn btn-secondary btn-sm" @click="batchFavorite(false)"><span v-html="$icons.star"></span> 取消收藏</button>
             <button class="btn btn-danger btn-sm" @click="batchBlock"><span v-html="$icons.block"></span> 批量屏蔽</button>
             <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+            <button v-if="isMobile" class="btn btn-secondary btn-sm" @click="exitMultiSelect">退出多选</button>
           </div>
         </Transition>
 
         <!-- 联系人表格 -->
         <div class="table-container">
-          <table>
+          <table :class="{ 'multi-select-active': multiSelectMode }">
             <thead>
               <tr>
-                <th><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
+                <th class="col-checkbox"><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
                 <th style="text-align:center;">收藏</th>
                 <th>头像</th>
                 <th class="sortable" @click="sortBy('ctName')">姓名<span class="sort-arrow">{{ sortIndicator('ctName') }}</span></th>
@@ -53,8 +54,15 @@
                   暂无联系人数据
                 </td>
               </tr>
-              <tr v-for="ct in filteredList" :key="ct.ctId" class="clickable-row" @click="viewDetail(ct.ctId)">
-                <td @click.stop><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
+              <tr v-for="ct in filteredList" :key="ct.ctId" class="clickable-row"
+                @click="onRowClick(ct.ctId)"
+                @mousedown="startLongPress(ct.ctId)"
+                @mouseup="cancelLongPress"
+                @mouseleave="cancelLongPress"
+                @touchstart="startLongPress(ct.ctId)"
+                @touchend="cancelLongPress"
+                @touchmove="cancelLongPress">
+                <td class="col-checkbox" @click.stop><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
                 <td @click.stop style="text-align:center;">
                   <button class="btn-icon-only" :class="{ 'fav-active': ct.ctFavorite }" :style="{ color: ct.ctFavorite ? '#fbbc04' : '#aaa' }" @click="toggleFavorite(ct)" :title="ct.ctFavorite ? '取消收藏' : '收藏'"><span v-html="ct.ctFavorite ? $icons.starFilled : $icons.star"></span></button>
                 </td>
@@ -125,7 +133,9 @@ export default {
       sortField: 'ctId',
       sortAsc: true,
       selectedIds: new Set(),
-      searchTimer: null
+      searchTimer: null,
+      isMobile: window.innerWidth < 768,
+      multiSelectMode: false
     }
   },
   computed: {
@@ -197,6 +207,13 @@ export default {
       return
     }
     this.loadContacts()
+    window.addEventListener('resize', this.handleResize)
+  },
+  beforeUnmount() {
+    window.removeEventListener('resize', this.handleResize)
+    if (this._onPopState) {
+      window.removeEventListener('popstate', this._onPopState)
+    }
   },
   methods: {
     getAvatarUrl(ct) {
@@ -311,6 +328,52 @@ export default {
           this.loadContacts()
         } else { toast.error(res.message || '操作失败') }
       } catch (e) { toast.error('操作失败') }
+    },
+    // ========== 手机多选 ==========
+    handleResize() {
+      this.isMobile = window.innerWidth < 768
+    },
+    onRowClick(ctId) {
+      if (this.isMobile && this.multiSelectMode) {
+        this.toggleSelect(ctId)
+      } else {
+        this.viewDetail(ctId)
+      }
+    },
+    startLongPress(id) {
+      this._lpTimer = setTimeout(() => {
+        this.multiSelectMode = true
+        this.toggleSelect(id)
+        this._fromPopState = false
+        history.pushState({ multiSelect: true }, '')
+        this._onPopState = () => {
+          this._fromPopState = true
+          this.exitMultiSelect()
+        }
+        window.addEventListener('popstate', this._onPopState)
+      }, 400)
+    },
+    cancelLongPress() {
+      clearTimeout(this._lpTimer)
+    },
+    exitMultiSelect() {
+      this.multiSelectMode = false
+      this.selectedIds.clear()
+      this.selectedIds = new Set(this.selectedIds)
+      if (this._onPopState) {
+        window.removeEventListener('popstate', this._onPopState)
+        this._onPopState = null
+        if (!this._fromPopState) {
+          history.back()
+        }
+      }
+    }
+  },
+  watch: {
+    selectedCount(val) {
+      if (this.isMobile && this.multiSelectMode && val === 0) {
+        this.exitMultiSelect()
+      }
     }
   }
 }
@@ -320,6 +383,12 @@ export default {
 /* ============================================
    联系人列表 — 手机竖屏优化
    ============================================ */
+
+/* --- 手机模式：默认隐藏多选列，长按后显示 --- */
+@media (max-width: 767px) {
+  .col-checkbox { display: none; }
+  .multi-select-active .col-checkbox { display: table-cell; }
+}
 
 /* --- 多选列 & 收藏列紧凑间距 --- */
 th:first-child,

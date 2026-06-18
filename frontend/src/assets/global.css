@@ -597,8 +597,7 @@ tr.clickable-row:hover {
   background-size: auto, cover;
   background-position: center;
   background-repeat: repeat, no-repeat;
-  background-attachment: scroll, scroll;
-  /* ↑【修复】统一改为 scroll，避免 fixed 层与 backdrop-filter 合成冲突 */
+  background-attachment: scroll, fixed;
   background-color: transparent;
 }
 .theme-liquid-glass.has-wallpaper.dark-mode body {
@@ -609,7 +608,7 @@ tr.clickable-row:hover {
   background-size: auto, auto, cover;
   background-position: center;
   background-repeat: no-repeat, repeat, no-repeat;
-  background-attachment: scroll, scroll, scroll;
+  background-attachment: scroll, scroll, fixed;
   background-color: #0a0a0e;
 }
 /* 深色模式：深邃渐变 + 微弱噪声纹理 */
@@ -639,20 +638,20 @@ tr.clickable-row:hover {
   background: rgba(255,255,255,0.58);
   backdrop-filter: blur(44px) saturate(190%);
   -webkit-backdrop-filter: blur(44px) saturate(190%);
-  border-radius: 22px;
-  margin-bottom: 18px;
-  padding: 22px 26px;
+  border-radius: 28px;
+  margin-bottom: 24px;
+  padding: 28px 32px;
   border: 1px solid transparent;
   background-clip: padding-box;
   box-shadow:
-    0 8px 48px rgba(0,0,0,0.05),
-    0 2px 8px rgba(0,0,0,0.025),
+    0 8px 56px rgba(0,0,0,0.06),
+    0 2px 8px rgba(0,0,0,0.03),
     inset 0 1px 0 rgba(255,255,255,0.95),
     inset 1px 0 0 rgba(255,255,255,0.45),
     inset 0 -1px 0 rgba(0,0,0,0.03),
     inset -1px 0 0 rgba(0,0,0,0.015);
-  transition: transform 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
-              box-shadow 0.45s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1),
+              box-shadow 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
   overflow: hidden;
   content-visibility: auto;
   contain-intrinsic-size: auto 200px;
@@ -662,7 +661,7 @@ tr.clickable-row:hover {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 22px;
+  border-radius: 28px;
   padding: 1px;
   background: linear-gradient(
     140deg,
@@ -755,19 +754,19 @@ tr.clickable-row:hover {
 
 /* --- 页面容器 --- */
 .theme-liquid-glass .page-container {
-  padding: 24px 28px;
-  max-width: 1440px;
+  padding: 32px 36px;
+  max-width: 1480px;
 }
 
 /* --- 页面标题 --- */
 .theme-liquid-glass .page-title {
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 650;
   letter-spacing: -0.02em;
   color: var(--text-primary);
   border-bottom: none;
-  margin-bottom: 22px;
-  padding-bottom: 14px;
+  margin-bottom: 28px;
+  padding-bottom: 16px;
   position: relative;
 }
 .theme-liquid-glass .page-title::after {
@@ -1277,7 +1276,7 @@ html.theme-liquid-glass .btn-accent:hover {
    天气卡片 — 液态玻璃渐变 + 双层光斑装饰
    ============================================ */
 .theme-liquid-glass .weather-card {
-  border-radius: 26px;
+  border-radius: 30px;
   background: linear-gradient(140deg,
     var(--theme-primary) 0%,
     color-mix(in srgb, var(--theme-primary) 60%, #7c3aed) 35%,
@@ -1376,15 +1375,68 @@ html.theme-liquid-glass .btn-accent:hover {
   box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset;
 }
 
-/* --- 侧边栏：自适应浅色/深色（与 Metro 逻辑一致，叠加液态玻璃效果）--- */
+/* --- 侧边栏：圆角浮动玻璃卡片（桌面端液态玻璃）--- */
 .theme-liquid-glass .metro-sidebar {
   backdrop-filter: blur(40px) saturate(200%);
   -webkit-backdrop-filter: blur(40px) saturate(200%);
   background: rgba(var(--sidebar-acrylic-base), 0.48) !important;
-  border-right: 1px solid var(--sidebar-border);
+  border: 1px solid transparent;
+  border-right: none !important;
+  background-clip: padding-box;
+  margin: 12px 6px 12px 12px;
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow:
+    0 8px 56px rgba(0,0,0,0.06),
+    0 2px 8px rgba(0,0,0,0.03),
+    inset 0 1px 0 rgba(255,255,255,0.95),
+    inset 1px 0 0 rgba(255,255,255,0.45),
+    inset 0 -1px 0 rgba(0,0,0,0.03),
+    inset -1px 0 0 rgba(0,0,0,0.015);
+  transition: width 0.2s cubic-bezier(0.4,0,0.2,1), background 0.3s, color 0.3s,
+              margin 0.3s ease, border-radius 0.3s ease, box-shadow 0.3s ease;
+}
+/* 渐变边框（边缘高光） */
+.theme-liquid-glass .metro-sidebar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  padding: 1px;
+  background: linear-gradient(
+    140deg,
+    rgba(255,255,255,0.75) 0%,
+    rgba(255,255,255,0.35) 20%,
+    rgba(255,255,255,0.06) 45%,
+    rgba(0,0,0,0.04) 70%,
+    rgba(0,0,0,0.1) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 5;
 }
 .theme-liquid-glass.dark-mode .metro-sidebar {
   background: rgba(var(--sidebar-acrylic-base), 0.65) !important;
+  box-shadow:
+    0 8px 48px rgba(0,0,0,0.4),
+    0 2px 8px rgba(0,0,0,0.25),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 1px 0 0 rgba(255,255,255,0.02),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    inset -1px 0 0 rgba(0,0,0,0.25);
+}
+.theme-liquid-glass.dark-mode .metro-sidebar::after {
+  background: linear-gradient(
+    140deg,
+    rgba(255,255,255,0.1) 0%,
+    rgba(255,255,255,0.04) 20%,
+    rgba(255,255,255,0.01) 45%,
+    rgba(0,0,0,0.3) 70%,
+    rgba(0,0,0,0.5) 100%
+  );
 }
 
 /* --- 侧边栏 Logo 分隔线 --- */
@@ -1395,9 +1447,9 @@ html.theme-liquid-glass .btn-accent:hover {
 /* --- 侧边栏导航项：圆形玻璃按钮（配色走 CSS 变量，自适应浅色/深色）--- */
 .theme-liquid-glass .metro-nav-item {
   position: relative;
-  border-radius: 16px;
-  margin: 3px 10px;
-  padding: 10px 14px;
+  border-radius: 100px;
+  margin: 4px 12px;
+  padding: 11px 16px;
   color: var(--sidebar-text-dim);
   transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
               box-shadow 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
@@ -1417,7 +1469,7 @@ html.theme-liquid-glass .btn-accent:hover {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 16px;
+  border-radius: 100px;
   padding: 1px;
   background: linear-gradient(
     135deg,
@@ -1515,11 +1567,15 @@ html.theme-liquid-glass .metro-header {
   justify-content: space-between;
   height: 52px;
   background: rgba(255,255,255,0.55);
-  /* 标题栏无法使用 backdrop-filter — 下方紧邻多张 blur(44px) 玻璃卡片，
-     任何 blur 都会形成双重采样导致 Chrome 合成器边界错位 */
+  /* ⚠️ 严禁给标题栏添加 backdrop-filter！
+     Chrome 桌面端合成器 bug：标题栏 blur 会采样下方玻璃卡片，
+     双重模糊导致横向光效遮挡和矩形模糊块。
+     已尝试 50px/24px/12px/10px 均会触发。
+     涉事代码曾在 Layout.vue scoped 样式中通过
+     .metro-layout.is-liquid-glass .metro-header 偷偷注入 blur(10px)。 */
   border: 1px solid transparent;
   background-clip: padding-box;
-  border-radius: 24px;
+  border-radius: 28px;
   padding: 0 18px;
   box-shadow:
     0 6px 28px rgba(0,0,0,0.07),
@@ -1536,7 +1592,7 @@ html.theme-liquid-glass .metro-header {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 24px;
+  border-radius: 28px;
   padding: 1px;
   background: linear-gradient(
     150deg,

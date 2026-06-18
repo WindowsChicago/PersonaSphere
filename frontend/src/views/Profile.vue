@@ -102,15 +102,6 @@
                 min="0.2" max="0.95" step="0.05" style="width:100%;" />
             </div>
 
-            <!-- 自定义亚克力背景图 -->
-            <div style="margin-bottom:14px;">
-              <label class="form-label">亚克力背景图（桌面端生效）</label>
-              <div style="display:flex;gap:8px;">
-                <input v-model="bgImageUrl" class="form-input" placeholder="输入图片URL" style="flex:1;" />
-                <button class="btn btn-primary btn-sm" @click="applyBgImage">应用</button>
-                <button v-if="themeStore.acrylicBgImage" class="btn btn-secondary btn-sm" @click="clearBgImage">清除</button>
-              </div>
-            </div>
 
             <!-- 全局壁纸（macOS 26 风格） -->
             <div style="margin-bottom:14px;">
@@ -193,7 +184,6 @@ export default {
       deleting: false,
       errorMsg: '',
       successMsg: '',
-      bgImageUrl: '',
       themeStore: theme,
       presetColors: PRESET_COLORS,
       exportingVcf: false,
@@ -307,16 +297,8 @@ export default {
     toggleAutoDarkMode(e) {
       theme.darkModeAuto = e.target.checked
     },
-    applyBgImage() {
-      theme.acrylicBgImage = this.bgImageUrl.trim()
-    },
-    clearBgImage() {
-      theme.acrylicBgImage = ''
-      this.bgImageUrl = ''
-    },
     resetTheme() {
       resetThemeAction()
-      this.bgImageUrl = ''
       toast.success('主题已恢复默认')
     },
     // ========== 全局壁纸 ==========

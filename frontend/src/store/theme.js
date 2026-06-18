@@ -73,7 +73,8 @@ function applyCSSVariables() {
 
   // 侧边栏亚克力
   root.style.setProperty('--sidebar-blur', theme.acrylicBlur + 'px')
-  root.style.setProperty('--sidebar-bg-image', theme.acrylicBgImage ? `url(${theme.acrylicBgImage})` : 'none')
+  // 亚克力背景图：仅液态玻璃随壁纸，Metro 不显示
+  root.style.setProperty('--sidebar-bg-image', (isLiquid && theme.wallpaper) ? `url(${theme.wallpaper})` : 'none')
 
   // 多彩/自定义模式
   if (theme.colorMode === 'custom') {
@@ -103,18 +104,17 @@ function applyCSSVariables() {
 
   // 侧边栏配色
   if (theme.colorMode === 'custom') {
-    // 自定义颜色模式：直接使用主题色，不受深色/浅色模式影响
-    // 保留亚克力透明效果：降低不透明度 + 用户可调节模糊度
+    // 自定义颜色模式：基底使用主题色，文字/hover/分割线跟随深色/浅色
     const accentRgb = hexToRgbString(theme.accentColor)
     root.style.setProperty('--sidebar-acrylic-base', accentRgb)
     root.style.setProperty('--sidebar-bg-solid', adjustBrightness(theme.accentColor, -40))
-    root.style.setProperty('--sidebar-text', '#e8e8e8')
-    root.style.setProperty('--sidebar-text-dim', 'rgba(255,255,255,0.55)')
-    root.style.setProperty('--sidebar-hover', 'rgba(255,255,255,0.12)')
-    root.style.setProperty('--sidebar-active', hexToRgba(theme.accentColor, 0.3))
-    root.style.setProperty('--sidebar-border', 'rgba(255,255,255,0.12)')
-    root.style.setProperty('--sidebar-image-opacity', '0.08')
-    root.style.setProperty('--sidebar-opacity', '0.55')
+    root.style.setProperty('--sidebar-text', isDark ? '#e0e0e0' : '#1a1a1a')
+    root.style.setProperty('--sidebar-text-dim', isDark ? '#777' : '#5a5a5a')
+    root.style.setProperty('--sidebar-hover', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)')
+    root.style.setProperty('--sidebar-active', isDark ? 'rgba(255,255,255,0.14)' : hexToRgba(theme.accentColor, 0.12))
+    root.style.setProperty('--sidebar-border', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)')
+    root.style.setProperty('--sidebar-image-opacity', isDark ? '0.12' : '0.06')
+    root.style.setProperty('--sidebar-opacity', theme.acrylicOpacity)
   } else {
     // 多彩模式：Win10 1903+ 浅色/深色操作中心配色
     root.style.setProperty('--sidebar-acrylic-base', isDark ? '20, 20, 20' : '243, 243, 247')
@@ -125,7 +125,7 @@ function applyCSSVariables() {
     root.style.setProperty('--sidebar-active', isDark ? 'rgba(255,255,255,0.14)' : hexToRgba(theme.accentColor, 0.12))
     root.style.setProperty('--sidebar-border', isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)')
     root.style.setProperty('--sidebar-image-opacity', isDark ? '0.12' : '0.06')
-    root.style.setProperty('--sidebar-opacity', isDark ? '0.85' : theme.acrylicOpacity)
+    root.style.setProperty('--sidebar-opacity', theme.acrylicOpacity)
   }
 
   // 深色模式 class
