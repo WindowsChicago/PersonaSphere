@@ -112,6 +112,22 @@
               </div>
             </div>
 
+            <!-- 全局壁纸（macOS 26 风格） -->
+            <div style="margin-bottom:14px;">
+              <label class="form-label">🖼️ 全局壁纸（液态玻璃模式可透视）</label>
+              <div v-if="themeStore.wallpaper" style="position:relative;margin-bottom:8px;border-radius:12px;overflow:hidden;">
+                <img :src="themeStore.wallpaper" style="width:100%;height:80px;object-fit:cover;display:block;" alt="壁纸预览" />
+                <button @click="removeWallpaper" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.5);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1;">✕</button>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-accent btn-sm" @click="$refs.wallpaperInput.click()">
+                  <span v-html="$icons.upload" style="vertical-align:middle;margin-right:4px;"></span>{{ themeStore.wallpaper ? '更换壁纸' : '选择壁纸' }}
+                </button>
+                <button v-if="themeStore.wallpaper" class="btn btn-secondary btn-sm" @click="removeWallpaper">清除壁纸</button>
+                <input ref="wallpaperInput" type="file" accept="image/*" style="display:none;" @change="handleWallpaperUpload" />
+              </div>
+            </div>
+
             <!-- 深色模式 -->
             <div style="margin-bottom:14px;">
               <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);">
@@ -181,7 +197,8 @@ export default {
       themeStore: theme,
       presetColors: PRESET_COLORS,
       exportingVcf: false,
-      importingVcf: false
+      importingVcf: false,
+      wallpaperUploading: false
     }
   },
   created() {
@@ -301,6 +318,40 @@ export default {
       resetThemeAction()
       this.bgImageUrl = ''
       toast.success('主题已恢复默认')
+    },
+    // ========== 全局壁纸 ==========
+    async handleWallpaperUpload(e) {
+      const file = e.target.files[0]
+      if (!file) return
+      if (!file.type.startsWith('image/')) { toast.error('请选择图片文件'); return }
+      if (file.size > 10 * 1024 * 1024) { toast.error('壁纸不能超过10MB'); return }
+      this.wallpaperUploading = true
+      try {
+        const res = await api.uploadWallpaper(file, this.userId)
+        const data = res.data || res
+        if (data.code === 200) {
+          theme.wallpaper = data.data.url
+          toast.success('壁纸已应用')
+        } else {
+          toast.error(data.message || '上传失败')
+        }
+      } catch (e) {
+        toast.error('壁纸上传统失败')
+      } finally {
+        this.wallpaperUploading = false
+        e.target.value = ''
+      }
+    },
+    async removeWallpaper() {
+      try {
+        await api.deleteWallpaper(this.userId)
+        theme.wallpaper = ''
+        toast.success('壁纸已清除')
+      } catch (e) {
+        // 即使后端删除失败也清除本地
+        theme.wallpaper = ''
+        toast.success('壁纸已清除')
+      }
     },
     // ========== 数据备份与导出 ==========
     /** 导出联系人数据为 JSON 备份 */

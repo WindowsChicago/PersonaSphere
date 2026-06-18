@@ -130,4 +130,67 @@ public class FileController {
             return ApiResponse.error("文件上传失败: " + e.getMessage());
         }
     }
+
+    /**
+     * 上传全局壁纸（macOS 26 操作中心风格）
+     */
+    @PostMapping("/uploadWallpaper")
+    public ApiResponse uploadWallpaper(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("userId") String userId) {
+
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        if (file == null || file.isEmpty()) {
+            return ApiResponse.error("请选择要上传的壁纸");
+        }
+
+        try {
+            File uploadDir = new File(uploadPath);
+            if (!uploadDir.exists()) {
+                uploadDir.mkdirs();
+            }
+
+            String originalFilename = file.getOriginalFilename();
+            String suffix = ".jpg";
+            if (originalFilename != null && originalFilename.contains(".")) {
+                suffix = originalFilename.substring(originalFilename.lastIndexOf("."));
+            }
+            // 删除旧壁纸（同用户前缀）
+            File[] oldFiles = uploadDir.listFiles((dir, name) ->
+                name.startsWith("wallpaper_" + userId.trim() + "_"));
+            if (oldFiles != null) {
+                for (File f : oldFiles) f.delete();
+            }
+            String savedName = "wallpaper_" + userId.trim() + "_" + System.currentTimeMillis() + suffix;
+            Path filePath = Paths.get(uploadPath, savedName);
+            Files.write(filePath, file.getBytes());
+
+            Map<String, String> result = new HashMap<>();
+            result.put("url", "/uploads/" + savedName);
+            LOGGER.info("上传壁纸成功, userId: {}, file: {}", userId, savedName);
+            return ApiResponse.success("壁纸上传统成功", result);
+        } catch (IOException e) {
+            LOGGER.error("壁纸上传失败", e);
+            return ApiResponse.error("壁纸上传失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 删除全局壁纸
+     */
+    @DeleteMapping("/wallpaper")
+    public ApiResponse deleteWallpaper(@RequestParam("userId") String userId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        File uploadDir = new File(uploadPath);
+        File[] oldFiles = uploadDir.listFiles((dir, name) ->
+            name.startsWith("wallpaper_" + userId.trim() + "_"));
+        if (oldFiles != null) {
+            for (File f : oldFiles) f.delete();
+        }
+        return ApiResponse.success("壁纸已删除");
+    }
 }

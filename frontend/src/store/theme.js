@@ -27,7 +27,8 @@ const defaults = {
   darkMode: false,
   darkModeAuto: false,
   darkModeStart: '20:00',
-  darkModeEnd: '06:00'
+  darkModeEnd: '06:00',
+  wallpaper: ''             // 全局壁纸 URL（空 = 无壁纸）
 }
 
 function loadSettings() {
@@ -58,6 +59,8 @@ function applyCSSVariables() {
   root.style.setProperty('--theme-primary-hover', adjustBrightness(theme.accentColor, -12))
   root.style.setProperty('--theme-primary-light', adjustBrightness(theme.accentColor, 40))
   root.style.setProperty('--theme-primary-glow', hexToRgba(theme.accentColor, 0.3))
+  root.style.setProperty('--theme-primary-glass', hexToRgba(theme.accentColor, 0.18))
+  root.style.setProperty('--theme-primary-glass-heavy', hexToRgba(theme.accentColor, 0.28))
 
   // 主题模式 class
   if (isLiquid) {
@@ -79,17 +82,24 @@ function applyCSSVariables() {
     root.classList.remove('color-mode-custom')
   }
 
-  // 深色/浅色模式 —— 深色采用 Windows 11 / iOS 中性灰色调
-  root.style.setProperty('--bg-main', isDark ? '#1b1b1b' : '#f0f2f5')
+  // 深色/浅色模式 —— 液态玻璃模式下主背景和顶栏归零，由 CSS 玻璃样式接管
+  if (isLiquid) {
+    root.style.setProperty('--bg-main', 'transparent')
+    root.style.setProperty('--header-bg', 'transparent')
+    // 液态玻璃模式下使用半透明背景，避免不透明白块被顶栏 backdrop-filter 采样时产生合成边界
+    root.style.setProperty('--bg-card-alt', isDark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.35)')
+  } else {
+    root.style.setProperty('--bg-main', isDark ? '#1b1b1b' : '#f0f2f5')
+    root.style.setProperty('--header-bg', isDark ? '#252525' : '#ffffff')
+    root.style.setProperty('--bg-card-alt', isDark ? '#252525' : '#f8fafc')
+  }
   root.style.setProperty('--bg-card', isDark ? '#2d2d2d' : '#ffffff')
-  root.style.setProperty('--bg-card-alt', isDark ? '#252525' : '#f8fafc')
   root.style.setProperty('--text-primary', isDark ? '#e8e8e8' : '#1a1a1a')
   root.style.setProperty('--text-secondary', isDark ? '#a0a0a0' : '#666')
   root.style.setProperty('--text-muted', isDark ? '#6e6e6e' : '#999')
   root.style.setProperty('--border-color', isDark ? '#3a3a3a' : '#e8e8e8')
   root.style.setProperty('--border-light', isDark ? '#333333' : '#e0e0e0')
   root.style.setProperty('--input-bg', isDark ? '#1e1e1e' : '#fafafa')
-  root.style.setProperty('--header-bg', isDark ? '#252525' : '#ffffff')
 
   // 侧边栏配色
   if (theme.colorMode === 'custom') {
@@ -123,6 +133,15 @@ function applyCSSVariables() {
     root.classList.add('dark-mode')
   } else {
     root.classList.remove('dark-mode')
+  }
+
+  // 全局壁纸
+  if (theme.wallpaper) {
+    root.style.setProperty('--wallpaper-url', `url(${theme.wallpaper})`)
+    root.classList.add('has-wallpaper')
+  } else {
+    root.style.setProperty('--wallpaper-url', 'none')
+    root.classList.remove('has-wallpaper')
   }
 }
 
@@ -235,6 +254,7 @@ watch(() => theme.acrylicBgImage, applyCSSVariables)
 watch(() => theme.colorMode, applyCSSVariables)
 watch(() => theme.themeMode, applyCSSVariables)
 watch(() => theme.darkMode, applyCSSVariables)
+watch(() => theme.wallpaper, applyCSSVariables)
 watch(() => theme.darkModeAuto, (val) => {
   if (val) startAutoSwitch()
   else { stopAutoSwitch(); theme.darkMode = false }

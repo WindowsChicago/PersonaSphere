@@ -198,5 +198,18 @@ export default {
     return axios.post('/api/file/uploadUserPic', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
-  }
-}
+  },
+
+  // 全局壁纸
+  uploadWallpaper(file, userId) {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('userId', userId)
+    return axios.post('/api/file/uploadWallpaper', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+
+  deleteWallpaper(userId) {
+    return apiClient.delete('/file/wallpaper', { params: { userId } })
+  },}
