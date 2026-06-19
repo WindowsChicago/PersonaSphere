@@ -71,7 +71,8 @@
           <button class="btn btn-primary" @click="handleUpdate" :disabled="loading">
             <span v-html="$icons.save"></span> {{ loading ? '更新中...' : '更新' }}
           </button>
-          <button class="btn btn-warning" @click="goMatter"><span v-html="$icons.list"></span> 事项</button>
+          <button class="btn btn-warning" @click="goMatter"><span v-html="$icons.list"></span> 相关事项</button>
+          <button class="btn btn-success" @click="goAddMatter"><span v-html="$icons.add"></span> 添加事项</button>
           <button class="btn btn-secondary" @click="goBack"><span v-html="$icons.back"></span> 返回</button>
         </div>
       </div>
@@ -253,6 +254,9 @@ export default {
     },
     goMatter() {
       this.$router.push({ path: '/Matter', query: { ctId: this.ctId } })
+    },
+    goAddMatter() {
+      this.$router.push({ path: '/AddMatter', query: { ctId: this.ctId } })
     },
     goBack() {
       this.$router.back()

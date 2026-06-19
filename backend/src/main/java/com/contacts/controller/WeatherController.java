@@ -26,6 +26,7 @@ public class WeatherController {
 
     private static final String AMAP_IP_URL = "https://restapi.amap.com/v3/ip";
     private static final String AMAP_WEATHER_URL = "https://restapi.amap.com/v3/weather/weatherInfo";
+    private static final String AMAP_INPUT_TIPS_URL = "https://restapi.amap.com/v3/assistant/inputtips";
 
     // ──────────── 通用 HTTP GET（含错误响应体）────────────
     private String httpGet(String urlStr) throws Exception {
@@ -67,6 +68,17 @@ public class WeatherController {
         return json.substring(s, e);
     }
 
+    /** 从指定位置开始提取字段值（用于多次提取同一JSON块） */
+    private String extractStrFrom(String json, int fromIndex, String key) {
+        String k = "\"" + key + "\":\"";
+        int s = json.indexOf(k, fromIndex);
+        if (s == -1) return "";
+        s += k.length();
+        int e = json.indexOf("\"", s);
+        if (e == -1) return "";
+        return json.substring(s, e);
+    }
+
     // ──────────── IP定位 → 城市名 + adcode ────────────
     private String[] ipLocation() {
         try {
@@ -101,14 +113,63 @@ public class WeatherController {
         return "{\"name\":\"" + escapeJson(result[0]) + "\"}";
     }
 
+    // ──────────── 城市搜索（高德输入提示）────────────
+    @GetMapping("/searchCity")
+    public String searchCity(@RequestParam String keywords) {
+        try {
+            String url = AMAP_INPUT_TIPS_URL + "?key=" + amapKey
+                    + "&keywords=" + java.net.URLEncoder.encode(keywords, "UTF-8")
+                    + "&type=02";  // 02=城市
+            LOGGER.info("高德城市搜索: keywords={}", keywords);
+            String resp = httpGet(url);
+            if (resp.contains("\"status\":\"0\"")) {
+                LOGGER.error("高德城市搜索失败");
+                return "{\"tips\":[]}";
+            }
+            // 只提取 name、district、adcode 字段
+            StringBuilder json = new StringBuilder();
+            json.append("{\"tips\":[");
+            int pos = 0;
+            int count = 0;
+            while ((pos = resp.indexOf("\"name\":\"", pos)) != -1 && count < 10) {
+                String name = extractStrFrom(resp, pos, "name");
+                String district = extractStrFrom(resp, pos, "district");
+                String adcode = extractStrFrom(resp, pos, "adcode");
+                if (!name.isEmpty() && !adcode.isEmpty()) {
+                    if (count > 0) json.append(",");
+                    json.append("{\"name\":\"").append(escapeJson(name)).append("\",");
+                    json.append("\"district\":\"").append(escapeJson(district)).append("\",");
+                    json.append("\"adcode\":\"").append(escapeJson(adcode)).append("\"}");
+                    count++;
+                }
+                pos = resp.indexOf("}", pos) + 1;
+            }
+            json.append("]}");
+            return json.toString();
+        } catch (Exception e) {
+            LOGGER.error("城市搜索异常: {}", e.getMessage());
+            return "{\"tips\":[]}";
+        }
+    }
+
     // ──────────── 获取天气预报 ────────────
     @GetMapping("/forecast")
-    public String getForecast() {
+    public String getForecast(@RequestParam(required = false) String city) {
         try {
-            // 1. IP定位获取 adcode + 城市名
-            String[] geo = ipLocation();
-            String cityName = geo[0];
-            String adcode = geo[1];
+            String cityName;
+            String adcode;
+
+            if (city != null && !city.isEmpty()) {
+                // 使用用户指定的城市编码
+                adcode = city;
+                cityName = "";  // 稍后从天气API响应中获取
+                LOGGER.info("使用指定城市 adcode={}", adcode);
+            } else {
+                // IP定位获取 adcode + 城市名
+                String[] geo = ipLocation();
+                cityName = geo[0];
+                adcode = geo[1];
+            }
 
             if (adcode.isEmpty()) {
                 LOGGER.error("IP定位获取adcode失败");

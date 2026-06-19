@@ -18,8 +18,9 @@
             <option value="男">男</option>
             <option value="女">女</option>
           </select>
-          <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')"><span v-html="$icons.add"></span> 添加</button>
-          <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')"><span v-html="$icons.list"></span> 事项</button>
+          <button class="btn btn-success btn-sm" @click="$router.push('/AddNewCt')"><span v-html="$icons.add"></span> <span class="btn-text">添加</span></button>
+          <button class="btn btn-warning btn-sm" @click="$router.push('/Matter')"><span v-html="$icons.list"></span> <span class="btn-text">事项</span></button>
+          <button class="btn btn-danger btn-sm" @click="$router.push('/BlackCtList')"><span v-html="$icons.block"></span> <span class="btn-text">黑名单</span></button>
         </div>
 
         <!-- 批量操作栏 -->
@@ -30,7 +31,6 @@
             <button v-if="canBatchUnfavorite" class="btn btn-secondary btn-sm" @click="batchFavorite(false)"><span v-html="$icons.star"></span> 取消收藏</button>
             <button class="btn btn-danger btn-sm" @click="batchBlock"><span v-html="$icons.block"></span> 批量屏蔽</button>
             <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
-            <button v-if="isMobile" class="btn btn-secondary btn-sm" @click="exitMultiSelect">退出多选</button>
           </div>
         </Transition>
 
@@ -608,7 +608,7 @@ td:nth-child(2) {
   }
 
   .search-bar .btn-sm {
-    padding: 4px 10px;
+    padding: 6px 12px;
     font-size: 12px;
     white-space: nowrap;
     flex-shrink: 0;
@@ -638,6 +638,9 @@ td:nth-child(2) {
   .table-btn .btn-text {
     display: none;
   }
+
+  /* 手机端：搜索栏按钮隐藏文字，仅显示图标 */
+  .search-bar .btn-text { display: none; }
 
   .table-actions {
     gap: 1px;

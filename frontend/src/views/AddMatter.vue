@@ -106,13 +106,21 @@ export default {
       loading: false
     }
   },
-  created() {
+  async created() {
     this.userId = sessionStorage.getItem('userId')
     if (!this.userId) {
       this.$router.push('/Login')
       return
     }
-    this.loadContacts()
+    await this.loadContacts()
+    // 如果从某个联系人的事项页跳转过来，自动预选该联系人
+    const ctIdFromQuery = this.$route.query.ctId
+    if (ctIdFromQuery) {
+      const ct = this.allContacts.find(c => String(c.ctId) === String(ctIdFromQuery))
+      if (ct) {
+        this.selectContact(ct)
+      }
+    }
     const today = new Date()
     this.matterDate = today.toISOString().split('T')[0]
   },

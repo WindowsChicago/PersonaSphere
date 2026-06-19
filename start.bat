@@ -8,7 +8,7 @@ echo ============================================
 echo.
 
 echo [1/3] 启动后端服务 (Spring Boot :8080)...
-start "Backend-Server" cmd /c "cd /d "%~dp0backend" && mvn spring-boot:run"
+start "Backend-Server" cmd /c "chcp 65001 >nul && cd /d "%~dp0backend" && mvn spring-boot:run"
 
 echo [2/3] 启动前端服务 (Vite :8081)...
 start "Frontend-Server" cmd /c "cd /d "%~dp0frontend" && npm run dev"

@@ -126,7 +126,7 @@ public class MatterController {
         }
     }
 
-    /** 获取即将到期的事项（24小时内） */
+    /** 获取即将到期的事项（7天内） */
     @GetMapping("/upcoming")
     public ApiResponse getUpcoming(@RequestParam String userId) {
         if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");

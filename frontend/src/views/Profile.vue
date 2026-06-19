@@ -1,7 +1,7 @@
 <template>
   <div class="page-container uwp-profile">
       <div class="uwp-columns">
-        <!-- 左栏：头像 + 基本信息 + 注销 -->
+        <!-- 左栏：头像 + 基本信息 + 修改密码 + 注销 -->
         <div class="uwp-left">
           <div class="card" style="text-align:center;">
             <div class="upload-area">
@@ -18,16 +18,6 @@
             <div class="form-group" style="margin-bottom:0;"><label class="form-label">用户ID</label><input class="form-input" :value="userId" disabled /></div>
           </div>
           <div class="card">
-            <h3 style="margin-bottom:10px;font-size:15px;font-weight:500;color:#ea4335;"><span v-html="$icons.alert" style="vertical-align:middle;margin-right:4px;"></span>注销账户</h3>
-            <p style="font-size:12px;color:#999;margin-bottom:8px;">注销后永久删除所有数据，不可恢复。</p>
-            <div class="form-group"><input v-model="deletePwd" class="form-input" type="password" placeholder="输入密码确认" maxlength="20" /></div>
-            <button class="btn btn-danger btn-sm" @click="handleDeleteAccount" :disabled="deleting"><span v-html="$icons.trash"></span> {{ deleting ? '注销中...' : '永久注销' }}</button>
-          </div>
-        </div>
-
-        <!-- 右栏：修改密码 + 数据备份 -->
-        <div class="uwp-right">
-          <div class="card">
             <h3 style="margin-bottom:12px;font-size:15px;font-weight:500;"><span v-html="$icons.lock" style="vertical-align:middle;margin-right:4px;"></span>修改密码</h3>
             <div class="form-group"><label class="form-label">旧密码</label><input v-model="oldPassword" class="form-input" type="password" placeholder="请输入旧密码" maxlength="20" /></div>
             <div class="grid-2" style="gap:10px;">
@@ -36,6 +26,16 @@
             </div>
             <button class="btn btn-primary" @click="handleChangePassword" :disabled="changingPwd"><span v-html="$icons.lock"></span> {{ changingPwd ? '修改中...' : '修改密码' }}</button>
           </div>
+          <div class="card">
+            <h3 style="margin-bottom:10px;font-size:15px;font-weight:500;color:#ea4335;"><span v-html="$icons.alert" style="vertical-align:middle;margin-right:4px;"></span>注销账户</h3>
+            <p style="font-size:12px;color:#999;margin-bottom:8px;">注销后永久删除所有数据，不可恢复。</p>
+            <div class="form-group"><input v-model="deletePwd" class="form-input" type="password" placeholder="输入密码确认" maxlength="20" /></div>
+            <button class="btn btn-danger btn-sm" @click="handleDeleteAccount" :disabled="deleting"><span v-html="$icons.trash"></span> {{ deleting ? '注销中...' : '永久注销' }}</button>
+          </div>
+        </div>
+
+        <!-- 右栏：主题设置 + 数据备份 -->
+        <div class="uwp-right">
           <div class="card">
             <h3 style="margin-bottom:12px;font-size:15px;font-weight:500;"><span v-html="$icons.settings" style="vertical-align:middle;margin-right:4px;"></span>主题设置</h3>
 
@@ -54,7 +54,7 @@
                   :class="themeStore.themeMode === 'liquidGlass' ? 'btn-primary' : 'btn-secondary'"
                   @click="themeStore.themeMode = 'liquidGlass'"
                   style="flex:1;"
-                >✨ 液态玻璃</button>
+                >液态玻璃</button>
               </div>
             </div>
 
@@ -105,7 +105,7 @@
 
             <!-- 全局壁纸（macOS 26 风格） -->
             <div style="margin-bottom:14px;">
-              <label class="form-label">🖼️ 全局壁纸（液态玻璃模式可透视）</label>
+              <label class="form-label">全局壁纸（液态玻璃模式可透视）</label>
               <div v-if="themeStore.wallpaper" style="position:relative;margin-bottom:8px;border-radius:12px;overflow:hidden;">
                 <img :src="themeStore.wallpaper" style="width:100%;height:80px;object-fit:cover;display:block;" alt="壁纸预览" />
                 <button @click="removeWallpaper" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.5);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1;">✕</button>
@@ -121,17 +121,27 @@
 
             <!-- 深色模式 -->
             <div style="margin-bottom:14px;">
-              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);">
-                <input type="checkbox" :checked="themeStore.darkMode" @change="toggleDarkMode" style="width:16px;height:16px;" />
-                深色模式
+              <label class="toggle-switch-label" @click="toggleDarkModeDirect">
+                <span class="toggle-text">深色模式</span>
+                <span
+                  :class="['toggle-track', themeStore.themeMode === 'metro' ? 'toggle-metro' : 'toggle-ios', { active: themeStore.darkMode }]"
+                  role="switch" :aria-checked="themeStore.darkMode"
+                >
+                  <span class="toggle-thumb"></span>
+                </span>
               </label>
             </div>
 
             <!-- 自动深色模式 -->
             <div style="margin-bottom:14px;">
-              <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-secondary);margin-bottom:6px;">
-                <input type="checkbox" :checked="themeStore.darkModeAuto" @change="toggleAutoDarkMode" style="width:16px;height:16px;" />
-                自动切换深色模式
+              <label class="toggle-switch-label" @click="toggleAutoDarkModeDirect">
+                <span class="toggle-text">自动切换深色模式</span>
+                <span
+                  :class="['toggle-track', themeStore.themeMode === 'metro' ? 'toggle-metro' : 'toggle-ios', { active: themeStore.darkModeAuto }]"
+                  role="switch" :aria-checked="themeStore.darkModeAuto"
+                >
+                  <span class="toggle-thumb"></span>
+                </span>
               </label>
               <div v-if="themeStore.darkModeAuto" style="display:flex;gap:8px;align-items:center;">
                 <input type="time" :value="themeStore.darkModeStart" @change="themeStore.darkModeStart = $event.target.value"
@@ -291,11 +301,11 @@ export default {
     setAccentColor(color) {
       setColor(color)
     },
-    toggleDarkMode(e) {
-      theme.darkMode = e.target.checked
+    toggleDarkModeDirect() {
+      theme.darkMode = !theme.darkMode
     },
-    toggleAutoDarkMode(e) {
-      theme.darkModeAuto = e.target.checked
+    toggleAutoDarkModeDirect() {
+      theme.darkModeAuto = !theme.darkModeAuto
     },
     resetTheme() {
       resetThemeAction()

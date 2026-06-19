@@ -1036,7 +1036,7 @@ public class DBUtil {
             String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, c.ct_name " +
                          "FROM matter_info m INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
                          "WHERE c.user_id = ? AND m.matter_delete = 0 " +
-                         "AND m.matter_time BETWEEN GETDATE() AND DATEADD(HOUR, 24, GETDATE()) " +
+                         "AND m.matter_time BETWEEN GETDATE() AND DATEADD(DAY, 7, GETDATE()) " +
                          "ORDER BY m.matter_time";
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());

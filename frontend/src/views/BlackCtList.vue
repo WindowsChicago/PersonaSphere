@@ -25,7 +25,6 @@
             <button class="btn btn-success btn-sm" @click="batchRestore"><span v-html="$icons.restore"></span> 批量还原</button>
             <button class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
             <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
-            <button v-if="isMobile" class="btn btn-secondary btn-sm" @click="exitMultiSelect">退出多选</button>
           </div>
         </Transition>
 

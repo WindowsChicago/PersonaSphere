@@ -173,12 +173,19 @@ export default {
   },
 
   // 天气相关（高德IP定位，无需传参）
-  getWeather() {
-    return apiClient.get('/weather/forecast')
+  getWeather(city) {
+    const params = {}
+    if (city) params.city = city
+    return apiClient.get('/weather/forecast', { params })
   },
 
   getLocationName() {
     return apiClient.get('/weather/location')
+  },
+
+  // 城市搜索
+  searchCity(keywords) {
+    return apiClient.get('/weather/searchCity', { params: { keywords } })
   },
 
   // 文件上传

@@ -5,6 +5,9 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* 统一表单元素字体（防止 Windows 中文环境回退宋体） */
+input, select, textarea, button, table { font-family: inherit; font-size: inherit; }
+
 body {
   font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
   font-size: 14px;
@@ -2333,4 +2336,369 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
+}
+
+/* ============================================
+   城市选择弹窗 — 主题样式
+   ============================================ */
+
+/* --- Metro：扁平实色弹窗 --- */
+.theme-metro .modal-overlay {
+  background: rgba(0,0,0,0.35);
+}
+.theme-metro .city-picker-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 2px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.15);
+}
+.theme-metro .city-picker-header {
+  border-bottom: 1px solid var(--border-light);
+  color: var(--text-primary);
+}
+.theme-metro .city-picker-close {
+  color: var(--text-secondary);
+}
+.theme-metro .city-picker-close:hover {
+  color: var(--text-primary);
+}
+.theme-metro .city-picker-item {
+  border-radius: 2px;
+  color: var(--text-primary);
+}
+.theme-metro .city-picker-item:hover,
+.theme-metro .city-picker-item.active {
+  background: var(--bg-card-alt);
+}
+.theme-metro .city-picker-item.auto-locate {
+  border-bottom: 1px solid var(--border-light);
+}
+.theme-metro .city-picker-check {
+  color: var(--theme-primary);
+}
+.theme-metro .city-picker-empty {
+  color: var(--text-muted);
+}
+.theme-metro .city-picker-district {
+  color: var(--text-muted);
+}
+.theme-metro.dark-mode .modal-overlay {
+  background: rgba(0,0,0,0.6);
+}
+
+/* --- 液态玻璃：毛玻璃弹窗 + 渐变边框高光 --- */
+.theme-liquid-glass .modal-overlay {
+  background: rgba(0,0,0,0.25);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.theme-liquid-glass .city-picker-card {
+  position: relative;
+  background: rgba(255,255,255,0.62);
+  backdrop-filter: blur(44px) saturate(190%);
+  -webkit-backdrop-filter: blur(44px) saturate(190%);
+  border-radius: 24px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow:
+    0 8px 56px rgba(0,0,0,0.08),
+    0 2px 8px rgba(0,0,0,0.04),
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -1px 0 rgba(0,0,0,0.03);
+  overflow: hidden;
+}
+/* 渐变边框 */
+.theme-liquid-glass .city-picker-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  padding: 1px;
+  background: linear-gradient(
+    140deg,
+    rgba(255,255,255,0.7) 0%,
+    rgba(255,255,255,0.3) 25%,
+    rgba(255,255,255,0.05) 50%,
+    rgba(0,0,0,0.05) 75%,
+    rgba(0,0,0,0.1) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 内容层级高于 ::before */
+.theme-liquid-glass .city-picker-header,
+.theme-liquid-glass .city-picker-list {
+  position: relative;
+  z-index: 2;
+}
+.theme-liquid-glass .city-picker-header {
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+  color: var(--text-primary);
+}
+.theme-liquid-glass .city-picker-close {
+  color: #888;
+}
+.theme-liquid-glass .city-picker-close:hover {
+  color: #333;
+}
+.theme-liquid-glass .city-picker-item {
+  border-radius: 16px;
+  margin: 0 4px;
+  color: var(--text-primary);
+}
+.theme-liquid-glass .city-picker-item:hover,
+.theme-liquid-glass .city-picker-item.active {
+  background: rgba(255,255,255,0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.theme-liquid-glass .city-picker-item.auto-locate {
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+  margin-bottom: 2px;
+}
+.theme-liquid-glass .city-picker-check {
+  color: var(--theme-primary);
+}
+.theme-liquid-glass .city-picker-empty {
+  color: var(--text-muted);
+}
+.theme-liquid-glass .city-picker-district {
+  color: var(--text-muted);
+}
+
+/* 液态玻璃 — 深色模式 */
+.theme-liquid-glass.dark-mode .modal-overlay {
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.theme-liquid-glass.dark-mode .city-picker-card {
+  background: rgba(28,28,32,0.7);
+  box-shadow:
+    0 8px 56px rgba(0,0,0,0.45),
+    0 2px 8px rgba(0,0,0,0.25),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 0 -1px 0 rgba(0,0,0,0.3);
+}
+.theme-liquid-glass.dark-mode .city-picker-card::before {
+  background: linear-gradient(
+    140deg,
+    rgba(255,255,255,0.1) 0%,
+    rgba(255,255,255,0.04) 25%,
+    rgba(255,255,255,0.01) 50%,
+    rgba(0,0,0,0.3) 75%,
+    rgba(0,0,0,0.5) 100%
+  );
+}
+.theme-liquid-glass.dark-mode .city-picker-header {
+  border-bottom-color: rgba(255,255,255,0.06);
+}
+.theme-liquid-glass.dark-mode .city-picker-close {
+  color: #888;
+}
+.theme-liquid-glass.dark-mode .city-picker-close:hover {
+  color: #ccc;
+}
+.theme-liquid-glass.dark-mode .city-picker-item:hover,
+.theme-liquid-glass.dark-mode .city-picker-item.active {
+  background: rgba(255,255,255,0.06);
+}
+.theme-liquid-glass.dark-mode .city-picker-item.auto-locate {
+  border-bottom-color: rgba(255,255,255,0.06);
+}
+
+/* ============================================
+   主题开关 (Toggle Switch)
+   Metro → Windows 11 胶囊开关
+   液态玻璃 → iOS 26 胶囊开关
+   ============================================ */
+
+/* --- 通用标签布局 --- */
+.toggle-switch-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-secondary);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.toggle-text {
+  flex: 1;
+  min-width: 0;
+}
+
+/* --- 通用轨道 --- */
+.toggle-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.3s cubic-bezier(0.22, 0.61, 0.36, 1),
+              border-color 0.3s ease,
+              box-shadow 0.3s ease;
+}
+.toggle-thumb {
+  position: absolute;
+  border-radius: 50%;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.3s ease,
+              box-shadow 0.3s ease;
+}
+
+/* ============================================
+   Metro 风格 — Windows 11 胶囊开关
+   扁平几何 + 主题色填充 + 微妙阴影
+   ============================================ */
+.toggle-metro {
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--border-light);
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.12);
+}
+.toggle-metro.active {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.08), 0 0 0 2px var(--theme-primary-glow);
+}
+.toggle-metro .toggle-thumb {
+  width: 14px;
+  height: 14px;
+  left: 3px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.18), 0 0 0 0.5px rgba(0,0,0,0.06);
+}
+.toggle-metro.active .toggle-thumb {
+  transform: translateX(16px);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.22), 0 0 0 0.5px rgba(0,0,0,0.08);
+}
+
+/* Metro 深色模式 */
+.dark-mode .toggle-metro {
+  background: #3a3a3a;
+  border-color: #444;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+}
+.dark-mode .toggle-metro.active {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.3), 0 0 0 2px var(--theme-primary-glow);
+}
+.dark-mode .toggle-metro .toggle-thumb {
+  background: #e0e0e0;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+}
+.dark-mode .toggle-metro.active .toggle-thumb {
+  background: #fff;
+}
+
+/* Metro 禁用态（自动模式下深色模式开关不可手动操作） */
+.toggle-metro.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* ============================================
+   iOS 26 风格 — 液态玻璃胶囊开关
+   磨砂轨道 + 镜面高光 + 悬浮阴影
+   ============================================ */
+.toggle-ios {
+  width: 42px;
+  height: 26px;
+  border-radius: 13px;
+  background: rgba(120,120,128,0.18);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  box-shadow:
+    inset 0 1px 3px rgba(0,0,0,0.10),
+    inset 0 -1px 2px rgba(0,0,0,0.04),
+    0 1px 0 rgba(255,255,255,0.5);
+  border: 1px solid rgba(0,0,0,0.06);
+}
+.toggle-ios.active {
+  background: var(--theme-primary);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 3px rgba(0,0,0,0.15),
+    inset 0 -1px 2px rgba(0,0,0,0.06),
+    0 0 12px var(--theme-primary-glow);
+  border-color: var(--theme-primary);
+}
+.toggle-ios .toggle-thumb {
+  width: 20px;
+  height: 20px;
+  left: 2px;
+  background: #fff;
+  box-shadow:
+    0 3px 8px rgba(0,0,0,0.15),
+    0 1px 3px rgba(0,0,0,0.08),
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    0 0 0 0.5px rgba(0,0,0,0.04);
+  /* 浅浮雕镜面反射 */
+  background-image:
+    radial-gradient(ellipse 50% 35% at 50% 25%, rgba(255,255,255,0.7) 0%, transparent 60%);
+}
+.toggle-ios.active .toggle-thumb {
+  transform: translateX(16px);
+  box-shadow:
+    0 3px 10px rgba(0,0,0,0.18),
+    0 1px 4px rgba(0,0,0,0.1),
+    inset 0 1px 0 rgba(255,255,255,0.95);
+  background-image:
+    radial-gradient(ellipse 50% 35% at 50% 25%, rgba(255,255,255,0.8) 0%, transparent 60%);
+}
+
+/* iOS 深色模式 */
+.theme-liquid-glass.dark-mode .toggle-ios {
+  background: rgba(120,120,128,0.24);
+  box-shadow:
+    inset 0 1px 2px rgba(0,0,0,0.4),
+    inset 0 -1px 1px rgba(0,0,0,0.2),
+    0 1px 0 rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.06);
+}
+.theme-liquid-glass.dark-mode .toggle-ios.active {
+  background: var(--theme-primary);
+  box-shadow:
+    inset 0 1px 3px rgba(0,0,0,0.35),
+    inset 0 -1px 2px rgba(0,0,0,0.15),
+    0 0 16px var(--theme-primary-glow);
+  border-color: var(--theme-primary);
+}
+.theme-liquid-glass.dark-mode .toggle-ios .toggle-thumb {
+  background: #f0f0f0;
+  box-shadow:
+    0 3px 8px rgba(0,0,0,0.3),
+    0 1px 3px rgba(0,0,0,0.2),
+    inset 0 1px 0 rgba(255,255,255,0.2);
+  background-image:
+    radial-gradient(ellipse 50% 35% at 50% 25%, rgba(255,255,255,0.15) 0%, transparent 60%);
+}
+.theme-liquid-glass.dark-mode .toggle-ios.active .toggle-thumb {
+  background: #fff;
+  box-shadow:
+    0 4px 12px rgba(0,0,0,0.35),
+    0 1px 4px rgba(0,0,0,0.25),
+    inset 0 1px 0 rgba(255,255,255,0.35);
+  background-image:
+    radial-gradient(ellipse 50% 35% at 50% 25%, rgba(255,255,255,0.3) 0%, transparent 60%);
+}
+
+/* iOS 禁用态 */
+.toggle-ios.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+  backdrop-filter: blur(8px) saturate(100%);
+  -webkit-backdrop-filter: blur(8px) saturate(100%);
 }

@@ -230,7 +230,12 @@ export default {
     },
     currentTitle() {
       const item = this.flatMenuItems.find(m => m.path === this.$route.path)
-      return item ? item.title : ''
+      if (item) return item.title
+      // 不在侧边栏中的页面标题映射（如详情页）
+      const pageTitles = {
+        '/DetailCt': '联系人详情'
+      }
+      return pageTitles[this.$route.path] || ''
     },
     userAvatar() {
       if (this.userPic) return `/uploads/${this.userPic}`
@@ -377,7 +382,7 @@ export default {
   display: flex; align-items: center; gap: 10px;
   padding: 20px 16px; border-bottom: 1px solid var(--sidebar-border);
 }
-.logo-icon { color: var(--theme-primary); flex-shrink: 0; }
+.logo-icon { color: var(--sidebar-text); flex-shrink: 0; }
 .logo-text { font-size: 16px; font-weight: 300; white-space: nowrap; letter-spacing: 1px; }
 
 /* 导航 */

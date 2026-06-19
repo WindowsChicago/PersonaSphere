@@ -19,7 +19,7 @@
             <option :value="2">已完成</option>
             <option :value="-1">全部</option>
           </select>
-          <button class="btn btn-success btn-sm" @click="$router.push('/AddMatter')"><span v-html="$icons.add"></span> 添加</button>
+          <button class="btn btn-success btn-sm" @click="goAddMatter"><span v-html="$icons.add"></span> 添加</button>
         </div>
 
         <Transition name="batch-slide">
@@ -29,7 +29,6 @@
             <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel"><span v-html="$icons.cancel"></span> 批量取消</button>
             <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
             <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
-            <button v-if="isMobile" class="btn btn-secondary btn-sm" @click="exitMultiSelect">退出多选</button>
           </div>
         </Transition>
 
@@ -350,6 +349,11 @@ export default {
     },
     cancelLongPress() {
       clearTimeout(this._lpTimer)
+    },
+    goAddMatter() {
+      const query = {}
+      if (this.ctId) query.ctId = this.ctId
+      this.$router.push({ path: '/AddMatter', query })
     },
     exitMultiSelect() {
       this.multiSelectMode = false
