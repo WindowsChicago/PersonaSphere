@@ -1,19 +1,33 @@
 <template>
   <div class="page-container">
     <div v-if="contact" class="card uwp-add-card">
-      <!-- 头像区域（桌面左侧，手机顶部居中） -->
+      <!-- 头像区域（桌面纵向，手机横向：头像左 + 按钮右） -->
       <div class="uwp-add-avatar">
-        <img
-          :src="avatarPreview || getAvatarUrl(contact.ctId)"
-          @error="e => e.target.src = $contactAvatar(contact?.ctName || '?')"
-          class="avatar"
-          alt="头像"
-          @click="$refs.fileInput.click()"
-        />
-        <span style="font-size:12px;color:var(--text-muted);margin-top:4px;">点击更换头像</span>
-        <button v-if="picName" class="btn btn-outline btn-sm" style="margin-top:6px;" @click="resetContactAvatar"><span v-html="$icons.refresh"></span> 重置</button>
-        <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleFileChange" />
-        <div style="margin-top:8px;text-align:center;">
+        <div class="avatar-left">
+          <img
+            :src="avatarPreview || getAvatarUrl(contact.ctId)"
+            @error="e => e.target.src = $contactAvatar(contact?.ctName || '?')"
+            class="avatar"
+            alt="头像"
+            @click="$refs.fileInput.click()"
+          />
+          <span class="avatar-hint-text" style="font-size:12px;color:var(--text-muted);margin-top:4px;">点击更换头像</span>
+        </div>
+        <div class="avatar-right">
+          <button v-if="picName" class="btn btn-outline btn-sm" @click="resetContactAvatar"><span v-html="$icons.refresh"></span> 重置</button>
+          <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleFileChange" />
+          <!-- 收藏按钮（仅点击更新后才生效） -->
+          <button
+            class="btn btn-sm btn-fav"
+            :class="{ 'is-fav': form.ctFavorite === 1 }"
+            :title="form.ctFavorite === 1 ? '取消收藏（需点更新）' : '设为收藏（需点更新）'"
+            @click="form.ctFavorite = form.ctFavorite === 1 ? 0 : 1"
+          >
+            <span v-html="form.ctFavorite === 1 ? $icons.starFilled : $icons.star"></span>
+            {{ form.ctFavorite === 1 ? '收藏' : '收藏' }}
+          </button>
+        </div>
+        <div class="avatar-bottom">
           <span class="badge" style="font-size:11px;opacity:0.7;">{{ contact.ctId }}</span>
         </div>
       </div>
@@ -21,22 +35,25 @@
       <!-- 表单区域（桌面双列，手机单列） -->
       <div class="uwp-add-form">
         <div class="grid-2">
-          <div class="form-group">
-            <label class="form-label">姓名 *</label>
-            <input v-model="form.ctName" class="form-input" maxlength="10" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">性别 *</label>
-            <select v-model="form.ctMf" class="form-select">
-              <option value="男">男</option>
-              <option value="女">女</option>
-            </select>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">姓名 *</label>
+              <input v-model="form.ctName" class="form-input" maxlength="10" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">性别 *</label>
+              <select v-model="form.ctMf" class="form-select">
+                <option value="男">男</option>
+                <option value="女">女</option>
+              </select>
+            </div>
           </div>
           <div class="form-group">
             <label class="form-label">电话 *</label>
             <div style="display:flex;gap:6px;align-items:center;">
               <input v-model="form.ctPhone" class="form-input" maxlength="11" style="flex:1;" />
               <a :href="'tel:' + form.ctPhone" class="btn btn-sm btn-outline icon-only-btn" title="拨号"><span v-html="$icons.phone"></span></a>
+              <a :href="'sms:' + form.ctPhone" class="btn btn-sm btn-outline icon-only-btn" title="发短信"><span v-html="$icons.sms"></span></a>
             </div>
           </div>
           <div class="form-group">
@@ -67,7 +84,7 @@
           <label class="form-label">地址</label>
           <textarea v-model="form.ctAd" class="form-textarea" maxlength="100"></textarea>
         </div>
-        <div class="btn-group" style="margin-top:8px;">
+        <div class="btn-group-grid" style="margin-top:8px;">
           <button class="btn btn-primary" @click="handleUpdate" :disabled="loading">
             <span v-html="$icons.save"></span> {{ loading ? '更新中...' : '更新' }}
           </button>
@@ -106,7 +123,8 @@ export default {
         ctWx: '',
         ctYb: '',
         ctBirth: '',
-        ctAd: ''
+        ctAd: '',
+        ctFavorite: 0
       },
       avatarFile: null,
       avatarPreview: '',
@@ -151,7 +169,8 @@ export default {
             ctWx: this.contact.ctWx || '',
             ctYb: this.contact.ctYb || '',
             ctBirth: this.contact.ctBirth || '',
-            ctAd: this.contact.ctAd || ''
+            ctAd: this.contact.ctAd || '',
+            ctFavorite: this.contact.ctFavorite != null ? this.contact.ctFavorite : 0
           }
         } else {
           toast.error(res.message || '加载详情失败')
@@ -216,7 +235,8 @@ export default {
           ctWx: this.form.ctWx.trim(),
           ctYb: this.form.ctYb.trim(),
           ctBirth: this.form.ctBirth.trim(),
-          ctAd: this.form.ctAd.trim()
+          ctAd: this.form.ctAd.trim(),
+          ctFavorite: this.form.ctFavorite
         })
         if (res.code === 200) {
           // 如果有上传头像，则上传

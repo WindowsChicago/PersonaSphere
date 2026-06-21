@@ -1,5 +1,7 @@
 <template>
-  <div class="metro-login" :class="{ 'login-success': loginSuccess, 'nav-out': navigatingOut }">
+  <div class="login-root">
+  <!-- Metro 主题登录页 -->
+  <div v-if="!isLiquidGlass" class="metro-login" :class="{ 'login-success': loginSuccess, 'nav-out': navigatingOut }">
     <!-- 登录成功全屏遮罩 -->
     <transition name="success-overlay">
       <div v-if="loginSuccess" class="success-overlay">
@@ -98,10 +100,91 @@
       </div>
     </div>
   </div>
+
+  <!-- 液态玻璃主题登录页 -->
+  <div v-else class="lg-login" :class="{ 'login-success': loginSuccess, 'nav-out': navigatingOut }">
+    <!-- 登录成功全屏遮罩 -->
+    <transition name="lg-success-overlay">
+      <div v-if="loginSuccess" class="lg-success-overlay">
+        <div class="lg-success-box">
+          <svg class="lg-success-check" viewBox="0 0 72 72" fill="none">
+            <circle cx="36" cy="36" r="34" stroke="#fff" stroke-width="2.5" stroke-dasharray="220" stroke-dashoffset="0" class="check-circle"/>
+            <path d="M20 38l10 10 22-22" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="56" stroke-dashoffset="0" class="check-path"/>
+          </svg>
+          <p class="lg-success-text">登录成功</p>
+          <p class="lg-success-welcome">欢迎回来</p>
+        </div>
+      </div>
+    </transition>
+
+    <div class="lg-login-bg">
+      <div class="lg-login-card">
+        <!-- 应用图标 -->
+        <div class="lg-card-icon">
+          <svg viewBox="0 0 48 48" fill="none">
+            <circle cx="24" cy="15" r="8" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M10 40c0-8 6.3-14 14-14s14 6 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <h1 class="lg-card-title">登录</h1>
+        <p class="lg-card-desc">欢迎回来</p>
+
+        <div v-if="errorMsg" class="lg-error">{{ errorMsg }}</div>
+
+        <!-- 用户ID -->
+        <div class="lg-field">
+          <label class="lg-label">用户ID</label>
+          <div class="lg-input-wrap">
+            <svg class="lg-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input v-model="userId" class="lg-input" type="text" placeholder="请输入用户ID" maxlength="10" @keyup.enter="handleLogin" />
+          </div>
+        </div>
+
+        <!-- 密码 -->
+        <div class="lg-field">
+          <label class="lg-label">密码</label>
+          <div class="lg-input-wrap">
+            <svg class="lg-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <input v-model="password" class="lg-input" :type="showPassword ? 'text' : 'password'" placeholder="请输入密码" maxlength="20" @keyup.enter="handleLogin" />
+            <span class="lg-eye" @click="showPassword = !showPassword" :title="showPassword ? '隐藏密码' : '显示密码'">
+              <svg v-if="!showPassword" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </span>
+          </div>
+        </div>
+
+        <!-- 记住登录 -->
+        <div class="lg-remember">
+          <label class="lg-checkbox">
+            <input type="checkbox" v-model="rememberMe" />
+            <span class="lg-checkmark"></span>
+            记住登录
+          </label>
+        </div>
+
+        <!-- 登录按钮 -->
+        <button class="lg-btn" @click="handleLogin" :disabled="loading">
+          <span v-if="!loading">登 录</span>
+          <span v-else class="lg-btn-loading">
+            <svg class="lg-spinner" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity="0.25"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+            登录中...
+          </span>
+        </button>
+
+        <!-- 注册链接 -->
+        <p class="lg-register">
+          <a href="javascript:;" @click.prevent="goRegister">没有账号？立即注册 →</a>
+        </p>
+      </div>
+    </div>
+  </div>
+  </div>
 </template>
 
 <script>
 import api from '../api'
+import { theme } from '../store/theme'
 
 export default {
   name: 'Login',
@@ -115,6 +198,11 @@ export default {
       loading: false,
       loginSuccess: false,
       navigatingOut: false
+    }
+  },
+  computed: {
+    isLiquidGlass() {
+      return theme.themeMode === 'liquidGlass'
     }
   },
   created() {
@@ -190,11 +278,16 @@ export default {
    Metro 分屏登录页 — 动画与 UI
    ============================================ */
 
+/* --- 根容器（确保单一根元素以支持路由过渡动画） --- */
+.login-root {
+  min-height: 100vh;
+}
+
 /* --- 容器 --- */
 .metro-login {
   display: flex;
   height: 100vh;
-  background: #f0f2f5;
+  background: var(--bg-main);
   overflow: hidden;
 }
 
@@ -284,14 +377,14 @@ export default {
 .metro-form-title {
   font-size: 28px;
   font-weight: 300;
-  color: #1a1a1a;
+  color: var(--text-primary);
   margin: 0 0 8px;
   letter-spacing: 2px;
 }
 
 .metro-form-desc {
   font-size: 14px;
-  color: #888;
+  color: var(--text-muted);
   margin: 0 0 28px;
 }
 
@@ -314,7 +407,7 @@ export default {
 .metro-label {
   display: block;
   font-size: 13px;
-  color: #555;
+  color: var(--text-secondary);
   margin-bottom: 6px;
   font-weight: 500;
 }
@@ -323,27 +416,27 @@ export default {
   position: relative;
   display: flex;
   align-items: center;
-  background: #fff;
-  border: 1px solid #d0d0d0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .metro-input-box:focus-within {
-  border-color: #1a73e8;
-  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 0 3px var(--theme-primary-glow);
 }
 
 .metro-input-icon {
   width: 18px;
   height: 18px;
   margin-left: 12px;
-  color: #999;
+  color: var(--text-muted);
   flex-shrink: 0;
   transition: color 0.25s ease;
 }
 
 .metro-input-box:focus-within .metro-input-icon {
-  color: #1a73e8;
+  color: var(--theme-primary);
 }
 
 .metro-field {
@@ -352,14 +445,15 @@ export default {
   outline: none;
   padding: 12px 12px 12px 10px;
   font-size: 15px;
-  color: #333;
+  color: var(--text-primary);
   background: transparent;
   font-family: inherit;
   min-width: 0;
 }
 
 .metro-field::placeholder {
-  color: #bbb;
+  color: var(--text-muted);
+  opacity: 0.55;
 }
 
 /* 密码可见/隐藏按钮 */
@@ -371,14 +465,14 @@ export default {
   cursor: pointer;
   line-height: 1;
   opacity: 0.45;
-  color: #666;
+  color: var(--text-secondary);
   transition: opacity 0.2s, color 0.2s;
   padding: 4px;
 }
 
 .metro-eye:hover {
   opacity: 0.8;
-  color: #1a73e8;
+  color: var(--theme-primary);
 }
 
 /* --- 记住登录 --- */
@@ -391,7 +485,7 @@ export default {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #666;
+  color: var(--text-secondary);
   cursor: pointer;
   user-select: none;
 }
@@ -403,15 +497,15 @@ export default {
 .metro-checkbox .checkmark {
   width: 18px;
   height: 18px;
-  border: 2px solid #ccc;
+  border: 2px solid var(--border-light);
   position: relative;
   transition: all 0.2s ease;
   flex-shrink: 0;
 }
 
 .metro-checkbox input:checked + .checkmark {
-  background: #1a73e8;
-  border-color: #1a73e8;
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
 }
 
 .metro-checkbox input:checked + .checkmark::after {
@@ -433,7 +527,7 @@ export default {
   font-size: 16px;
   letter-spacing: 4px;
   border: none;
-  background: #1a73e8;
+  background: var(--theme-primary);
   color: #fff;
   cursor: pointer;
   font-family: inherit;
@@ -444,18 +538,19 @@ export default {
 }
 
 .metro-btn:hover {
-  background: #1557b0;
-  box-shadow: 0 4px 16px rgba(26, 115, 232, 0.35);
+  background: var(--theme-primary-hover);
+  box-shadow: 0 4px 16px var(--theme-primary-glow);
   transform: translateY(-1px);
 }
 
 .metro-btn:active {
   transform: translateY(0);
-  box-shadow: 0 2px 8px rgba(26, 115, 232, 0.25);
+  box-shadow: 0 2px 8px var(--theme-primary-glow);
 }
 
 .metro-btn:disabled {
-  background: #a3c5f0;
+  background: var(--border-color);
+  opacity: 0.5;
   cursor: not-allowed;
   box-shadow: none;
   transform: none;
@@ -495,7 +590,7 @@ export default {
 }
 
 .metro-register-link {
-  color: #1a73e8;
+  color: var(--theme-primary);
   font-size: 13px;
   text-decoration: none;
   transition: color 0.2s, letter-spacing 0.3s;
@@ -503,7 +598,7 @@ export default {
 }
 
 .metro-register-link:hover {
-  color: #0d47a1;
+  color: var(--theme-primary-hover);
   letter-spacing: 0.5px;
 }
 
@@ -732,7 +827,7 @@ export default {
   .metro-login {
     flex-direction: column;
     height: 100vh;
-    background: #fff;
+    background: var(--bg-main);
   }
 
   /* --- 顶部品牌横幅 --- */
@@ -805,7 +900,7 @@ export default {
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    background: #fff;
+    background: var(--bg-main);
     padding: 0 20px;
     animation: formSlideUp 0.7s 0.35s cubic-bezier(0.22, 0.61, 0.36, 1) both;
   }
@@ -889,5 +984,533 @@ export default {
     height: 44px;
     font-size: 16px;
   }
+}
+
+/* ============================================
+   液态玻璃登录页 — macOS 26 风格
+   ============================================ */
+
+/* --- 全屏容器：继承 body 的液态玻璃渐变背景 --- */
+.lg-login {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  overflow: hidden;
+  position: relative;
+}
+
+.lg-login-bg {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+/* --- 玻璃卡片 --- */
+.lg-login-card {
+  width: 100%;
+  max-width: 400px;
+  background: rgba(255,255,255,0.48);
+  backdrop-filter: blur(54px) saturate(200%);
+  -webkit-backdrop-filter: blur(54px) saturate(200%);
+  border-radius: 32px;
+  padding: 40px 32px 36px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow:
+    0 8px 64px rgba(0,0,0,0.07),
+    0 2px 8px rgba(0,0,0,0.04),
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -1px 0 rgba(0,0,0,0.03);
+  position: relative;
+  overflow: hidden;
+  animation: lgCardIn 0.7s 0.15s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+/* 渐变边框（边缘高光） */
+.lg-login-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 32px;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(255,255,255,0.7) 0%,
+    rgba(255,255,255,0.3) 25%,
+    rgba(255,255,255,0.05) 50%,
+    rgba(0,0,0,0.04) 75%,
+    rgba(0,0,0,0.1) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* --- 应用图标 --- */
+.lg-card-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  color: var(--theme-primary);
+  animation: lgIconFloat 4s ease-in-out infinite;
+}
+
+.lg-card-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* --- 标题 --- */
+.lg-card-title {
+  text-align: center;
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin: 0 0 6px;
+  letter-spacing: 2px;
+}
+
+.lg-card-desc {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0 0 28px;
+}
+
+/* --- 错误提示（玻璃风格） --- */
+.lg-error {
+  background: rgba(234,67,53,0.1);
+  border: 1px solid rgba(234,67,53,0.2);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 16px;
+  color: #cf1322;
+  padding: 10px 16px;
+  margin-bottom: 18px;
+  font-size: 13px;
+  text-align: center;
+  animation: shake 0.5s ease;
+}
+
+/* --- 输入字段 --- */
+.lg-field {
+  margin-bottom: 18px;
+}
+
+.lg-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  margin-left: 4px;
+  letter-spacing: 0.3px;
+}
+
+.lg-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: rgba(255,255,255,0.5);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 18px;
+  transition: all 0.25s ease;
+  overflow: hidden;
+}
+
+.lg-input-wrap:focus-within {
+  background: rgba(255,255,255,0.7);
+  border-color: var(--theme-primary);
+  box-shadow:
+    0 0 0 3px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.8);
+}
+
+.lg-input-icon {
+  width: 18px;
+  height: 18px;
+  margin-left: 14px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  transition: color 0.25s;
+}
+
+.lg-input-wrap:focus-within .lg-input-icon {
+  color: var(--theme-primary);
+}
+
+.lg-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 13px 14px 13px 10px;
+  font-size: 15px;
+  color: var(--text-primary);
+  font-family: inherit;
+  min-width: 0;
+}
+
+.lg-input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+/* 密码可见切换 */
+.lg-eye {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  opacity: 0.4;
+  color: var(--text-secondary);
+  transition: opacity 0.2s, color 0.2s;
+  padding: 4px;
+  display: flex;
+}
+
+.lg-eye:hover {
+  opacity: 0.75;
+  color: var(--theme-primary);
+}
+
+/* --- 记住登录 --- */
+.lg-remember {
+  margin-bottom: 20px;
+}
+
+.lg-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.lg-checkbox input {
+  display: none;
+}
+
+.lg-checkmark {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(0,0,0,0.15);
+  border-radius: 6px;
+  position: relative;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+  background: rgba(255,255,255,0.4);
+}
+
+.lg-checkbox input:checked + .lg-checkmark {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+}
+
+.lg-checkbox input:checked + .lg-checkmark::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* --- 登录按钮（玻璃胶囊） --- */
+.lg-btn {
+  width: 100%;
+  height: 48px;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 4px;
+  border: none;
+  border-radius: 24px;
+  background: var(--theme-primary);
+  color: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 4px 20px var(--theme-primary-glow);
+}
+
+.lg-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px var(--theme-primary-glow);
+}
+
+.lg-btn:active {
+  transform: translateY(0) scale(0.98);
+  box-shadow: 0 2px 12px var(--theme-primary-glow);
+}
+
+.lg-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.lg-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 24px;
+  background: linear-gradient(
+    180deg,
+    rgba(255,255,255,0.2) 0%,
+    transparent 50%
+  );
+  pointer-events: none;
+}
+
+/* 按钮加载 */
+.lg-btn-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lg-spinner {
+  width: 18px;
+  height: 18px;
+  color: #fff;
+  animation: spin 0.8s linear infinite;
+}
+
+/* --- 注册链接 --- */
+.lg-register {
+  text-align: center;
+  margin-top: 22px;
+}
+
+.lg-register a {
+  color: var(--theme-primary);
+  font-size: 13px;
+  text-decoration: none;
+  transition: opacity 0.2s;
+  font-weight: 500;
+}
+
+.lg-register a:hover {
+  opacity: 0.75;
+}
+
+/* --- 成功遮罩 --- */
+.lg-success-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  background: rgba(0,0,0,0.5);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lg-success-overlay-enter-active {
+  transition: opacity 0.4s ease;
+}
+
+.lg-success-overlay-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.lg-success-overlay-enter-from,
+.lg-success-overlay-leave-to {
+  opacity: 0;
+}
+
+.lg-success-box {
+  text-align: center;
+  color: #fff;
+  animation: successPopIn 0.55s 0.15s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+.lg-success-check {
+  width: 80px;
+  height: 80px;
+  margin-bottom: 16px;
+}
+
+.lg-success-check .check-circle {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 220;
+  animation: checkDraw 0.6s 0.35s ease forwards;
+}
+
+.lg-success-check .check-path {
+  stroke-dasharray: 56;
+  stroke-dashoffset: 56;
+  animation: checkDraw 0.35s 0.65s ease forwards;
+}
+
+.lg-success-text {
+  font-size: 24px;
+  font-weight: 300;
+  letter-spacing: 3px;
+  margin: 0 0 6px;
+}
+
+.lg-success-welcome {
+  font-size: 14px;
+  opacity: 0.75;
+  margin: 0;
+  letter-spacing: 1px;
+}
+
+/* --- 卡片入场动画 --- */
+@keyframes lgCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* --- 图标悬浮动画 --- */
+@keyframes lgIconFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+/* --- 导航离开 --- */
+.lg-login.nav-out .lg-login-card {
+  animation: lgCardOut 0.35s cubic-bezier(0.55, 0, 1, 0.45) both;
+}
+
+@keyframes lgCardOut {
+  to {
+    opacity: 0;
+    transform: translateY(20px) scale(0.94);
+  }
+}
+
+/* --- 登录成功：卡片淡出 --- */
+.lg-login.login-success .lg-login-card {
+  animation: lgCardSuccess 0.5s 0.1s ease both;
+}
+
+@keyframes lgCardSuccess {
+  to {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+/* ============================================
+   液态玻璃登录页 — 响应式
+   ============================================ */
+@media (max-width: 480px) {
+  .lg-login-bg {
+    padding: 16px;
+    align-items: flex-start;
+    padding-top: 60px;
+  }
+
+  .lg-login-card {
+    padding: 32px 22px 28px;
+    border-radius: 28px;
+  }
+
+  .lg-login-card::before {
+    border-radius: 28px;
+  }
+
+  .lg-card-title {
+    font-size: 23px;
+  }
+
+  .lg-card-desc {
+    margin-bottom: 22px;
+  }
+
+  .lg-input {
+    font-size: 16px;
+    padding: 12px 12px 12px 8px;
+  }
+
+  .lg-btn {
+    height: 46px;
+    font-size: 16px;
+    border-radius: 23px;
+  }
+
+  .lg-input-wrap {
+    border-radius: 16px;
+  }
+}
+</style>
+
+<!-- ============================================
+  液态玻璃深色模式覆盖（非 scoped，确保可靠）
+  ============================================ -->
+<style>
+.dark-mode .lg-login-card {
+  background: rgba(30,30,35,0.55);
+  box-shadow:
+    0 8px 64px rgba(0,0,0,0.3),
+    0 2px 8px rgba(0,0,0,0.15),
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    inset 0 -1px 0 rgba(0,0,0,0.2);
+}
+
+.dark-mode .lg-login-card::before {
+  background: linear-gradient(
+    145deg,
+    rgba(255,255,255,0.1) 0%,
+    rgba(255,255,255,0.04) 25%,
+    rgba(255,255,255,0.01) 50%,
+    rgba(0,0,0,0.15) 75%,
+    rgba(0,0,0,0.3) 100%
+  );
+}
+
+.dark-mode .lg-input-wrap {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.08);
+}
+
+.dark-mode .lg-input-wrap:focus-within {
+  background: rgba(255,255,255,0.1);
+  border-color: var(--theme-primary);
+  box-shadow:
+    0 0 0 3px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.06);
+}
+
+.dark-mode .lg-error {
+  background: rgba(234,67,53,0.15);
+  border-color: rgba(234,67,53,0.25);
+  color: #f28b82;
+}
+
+.dark-mode .lg-checkmark {
+  border-color: rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+}
+
+.dark-mode .lg-success-overlay {
+  background: rgba(0,0,0,0.65);
 }
 </style>

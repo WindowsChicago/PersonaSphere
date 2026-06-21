@@ -101,7 +101,8 @@ public class ContactController {
         boolean success = dbUtil.addContact(contact.getUserId().trim(), newCtId,
                 nvl(contact.getCtName()), nvl(contact.getCtMf()), nvl(contact.getCtEm()),
                 nvl(contact.getCtYb()), nvl(contact.getCtWx()), nvl(contact.getCtQq()),
-                nvl(contact.getCtAd()), nvl(contact.getCtBirth()), nvl(contact.getCtPhone()));
+                nvl(contact.getCtAd()), nvl(contact.getCtBirth()), nvl(contact.getCtPhone()),
+                contact.getCtFavorite() != null ? contact.getCtFavorite() : 0);
         if (success) {
             Map<String, String> res = new HashMap<>();
             res.put("ctId", newCtId);
@@ -117,7 +118,8 @@ public class ContactController {
         boolean success = dbUtil.updateContact(contact.getCtId().trim(),
                 nvl(contact.getCtName()), nvl(contact.getCtMf()), nvl(contact.getCtEm()),
                 nvl(contact.getCtYb()), nvl(contact.getCtWx()), nvl(contact.getCtQq()),
-                nvl(contact.getCtAd()), nvl(contact.getCtBirth()), nvl(contact.getCtPhone()));
+                nvl(contact.getCtAd()), nvl(contact.getCtBirth()), nvl(contact.getCtPhone()),
+                contact.getCtFavorite() != null ? contact.getCtFavorite() : 0);
         return success ? ApiResponse.success("更新联系人成功", null) : ApiResponse.error("更新联系人失败");
     }
 
@@ -388,7 +390,7 @@ public class ContactController {
             maxId++;
             String newCtId = "CT" + String.format("%03d", maxId);
             boolean ok = dbUtil.addContact(userId.trim(), newCtId,
-                    ctName, ctMf, ctEm, ctYb, ctWx, ctQq, ctAd, ctBirth, ctPhone);
+                    ctName, ctMf, ctEm, ctYb, ctWx, ctQq, ctAd, ctBirth, ctPhone, 0);
             if (ok) {
                 successCount++;
             } else {

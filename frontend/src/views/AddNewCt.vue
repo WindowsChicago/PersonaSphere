@@ -1,18 +1,35 @@
 <template>
   <div class="page-container">
     <div class="card uwp-add-card">
-      <!-- 头像（桌面左侧，手机顶部居中） -->
+      <!-- 头像（桌面纵向，手机横向：头像左 + 按钮右） -->
       <div class="uwp-add-avatar">
-        <img :src="avatarPreview || defaultAvatar" @error="e => e.target.src = defaultAvatar" class="avatar" alt="头像" @click="$refs.fileInput.click()" />
-        <span style="font-size:12px;color:#999;margin-top:4px;">点击头像上传</span>
-        <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleFileChange" />
+        <div class="avatar-left">
+          <img :src="avatarPreview || defaultAvatar" @error="e => e.target.src = defaultAvatar" class="avatar" alt="头像" @click="$refs.fileInput.click()" />
+          <span class="avatar-hint-text" style="font-size:12px;color:#999;margin-top:4px;">点击头像上传</span>
+        </div>
+        <div class="avatar-right">
+          <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleFileChange" />
+          <button v-if="avatarPreview" class="btn btn-outline btn-sm" @click="resetAvatar"><span v-html="$icons.refresh"></span> 重置</button>
+          <!-- 收藏按钮 -->
+          <button
+            class="btn btn-sm btn-fav"
+            :class="{ 'is-fav': form.ctFavorite === 1 }"
+            :title="form.ctFavorite === 1 ? '取消收藏' : '设为收藏'"
+            @click="form.ctFavorite = form.ctFavorite === 1 ? 0 : 1"
+          >
+            <span v-html="form.ctFavorite === 1 ? $icons.starFilled : $icons.star"></span>
+            {{ form.ctFavorite === 1 ? '收藏' : '收藏' }}
+          </button>
+        </div>
       </div>
 
       <!-- 表单（桌面双列，手机单列） -->
       <div class="uwp-add-form">
         <div class="grid-2">
-          <div class="form-group"><label class="form-label">姓名 *</label><input v-model="form.ctName" class="form-input" placeholder="姓名" maxlength="10" /></div>
-          <div class="form-group"><label class="form-label">性别 *</label><select v-model="form.ctMf" class="form-select"><option value="">请选择</option><option value="男">男</option><option value="女">女</option></select></div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">姓名 *</label><input v-model="form.ctName" class="form-input" placeholder="姓名" maxlength="10" /></div>
+            <div class="form-group"><label class="form-label">性别 *</label><select v-model="form.ctMf" class="form-select"><option value="">请选择</option><option value="男">男</option><option value="女">女</option></select></div>
+          </div>
           <div class="form-group"><label class="form-label">电话 *</label><input v-model="form.ctPhone" class="form-input" placeholder="11位手机号" maxlength="11" /></div>
           <div class="form-group"><label class="form-label">邮箱</label><input v-model="form.ctEm" class="form-input" placeholder="邮箱地址" maxlength="20" /></div>
           <div class="form-group"><label class="form-label">QQ</label><input v-model="form.ctQq" class="form-input" placeholder="QQ号" maxlength="11" /></div>
@@ -21,7 +38,7 @@
           <div class="form-group"><label class="form-label">出生日期</label><input v-model="form.ctBirth" class="form-input" type="date" /></div>
         </div>
         <div class="form-group"><label class="form-label">地址</label><textarea v-model="form.ctAd" class="form-textarea" placeholder="请输入地址" maxlength="100"></textarea></div>
-        <div class="btn-group" style="margin-top:8px;">
+        <div class="btn-group-grid" style="margin-top:8px;">
           <button class="btn btn-primary" @click="handleAdd" :disabled="loading">{{ loading ? '添加中...' : '' }}<span v-html="$icons.save"></span> {{ loading ? '添加中...' : '添加' }}</button>
           <button class="btn btn-secondary" @click="$router.push('/ContactList')"><span v-html="$icons.back"></span> 返回</button>
         </div>
@@ -48,7 +65,8 @@ export default {
         ctWx: '',
         ctYb: '',
         ctBirth: '',
-        ctAd: ''
+        ctAd: '',
+        ctFavorite: 0
       },
       avatarFile: null,
       avatarPreview: '',
@@ -80,6 +98,14 @@ export default {
         this.avatarPreview = event.target.result
       }
       reader.readAsDataURL(file)
+    },
+    resetAvatar() {
+      this.avatarFile = null
+      this.avatarPreview = ''
+      // 清空 file input，允许再次选择同一文件
+      if (this.$refs.fileInput) {
+        this.$refs.fileInput.value = ''
+      }
     },
     validate() {
       if (!this.form.ctName.trim()) {
@@ -123,7 +149,8 @@ export default {
           ctWx: this.form.ctWx.trim(),
           ctYb: this.form.ctYb.trim(),
           ctBirth: this.form.ctBirth.trim(),
-          ctAd: this.form.ctAd.trim()
+          ctAd: this.form.ctAd.trim(),
+          ctFavorite: this.form.ctFavorite
         })
         if (res.code === 200) {
           const newCtId = res.data.ctId

@@ -17,7 +17,7 @@ export default {
 <style>
 #app {
   min-height: 100vh;
-  background: #f0f2f5;
+  background: var(--bg-main, #f0f2f5);
 }
 
 /* ============================================

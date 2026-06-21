@@ -270,7 +270,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT ct_name, ct_mf, ct_em, ct_yb, ct_wx, ct_qq, ct_ad, ct_birth, ct_phone " +
+            String sql = "SELECT ct_name, ct_mf, ct_em, ct_yb, ct_wx, ct_qq, ct_ad, ct_birth, ct_phone, ct_favorite " +
                          "FROM contact_info WHERE ct_id = ? AND ct_delete = ?";
             ps = conn.prepareStatement(sql);
             ps.setString(1, ctId.trim());
@@ -288,6 +288,7 @@ public class DBUtil {
                 contact.setCtAd(rs.getString("ct_ad"));
                 contact.setCtBirth(rs.getString("ct_birth"));
                 contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtFavorite(rs.getInt("ct_favorite"));
                 return contact;
             }
         } catch (SQLException e) {
@@ -406,7 +407,7 @@ public class DBUtil {
      */
     public boolean updateContact(String ctId, String ctName, String ctMf, String ctEm,
                                   String ctYb, String ctWx, String ctQq, String ctAd,
-                                  String ctBirth, String ctPhone) {
+                                  String ctBirth, String ctPhone, int ctFavorite) {
         if (ctId == null || ctId.trim().isEmpty()) {
             LOGGER.warn("updateContact: ctId参数为空");
             return false;
@@ -416,7 +417,7 @@ public class DBUtil {
         try {
             conn = getConnection();
             String sql = "UPDATE contact_info SET ct_name = ?, ct_mf = ?, ct_em = ?, ct_yb = ?, " +
-                         "ct_wx = ?, ct_qq = ?, ct_ad = ?, ct_birth = ?, ct_phone = ? WHERE ct_id = ?";
+                         "ct_wx = ?, ct_qq = ?, ct_ad = ?, ct_birth = ?, ct_phone = ?, ct_favorite = ? WHERE ct_id = ?";
             ps = conn.prepareStatement(sql);
             ps.setString(1, ctName);
             ps.setString(2, ctMf);
@@ -427,7 +428,8 @@ public class DBUtil {
             ps.setString(7, ctAd);
             ps.setString(8, ctBirth);
             ps.setString(9, ctPhone);
-            ps.setString(10, ctId.trim());
+            ps.setInt(10, ctFavorite);
+            ps.setString(11, ctId.trim());
             int rows = ps.executeUpdate();
             LOGGER.info("updateContact: ctId={}, 影响行数={}", ctId, rows);
             return rows > 0;
@@ -515,7 +517,7 @@ public class DBUtil {
      */
     public boolean addContact(String userId, String ctId, String ctName, String ctMf, String ctEm,
                                String ctYb, String ctWx, String ctQq, String ctAd,
-                               String ctBirth, String ctPhone) {
+                               String ctBirth, String ctPhone, int ctFavorite) {
         if (userId == null || userId.trim().isEmpty() || ctId == null || ctId.trim().isEmpty()) {
             LOGGER.warn("addContact: userId或ctId参数为空");
             return false;
@@ -524,8 +526,8 @@ public class DBUtil {
         PreparedStatement ps = null;
         try {
             conn = getConnection();
-            String sql = "INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, ct_em, ct_mf, ct_birth, ct_phone, ct_delete) " +
-                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+            String sql = "INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, ct_em, ct_mf, ct_birth, ct_phone, ct_delete, ct_favorite) " +
+                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)";
             ps = conn.prepareStatement(sql);
             ps.setString(1, ctId.trim());
             ps.setString(2, userId.trim());
@@ -538,6 +540,7 @@ public class DBUtil {
             ps.setString(9, ctMf);
             ps.setString(10, ctBirth);
             ps.setString(11, ctPhone);
+            ps.setInt(12, ctFavorite);
             int rows = ps.executeUpdate();
             LOGGER.info("addContact: ctId={}, ctName={}, 影响行数={}", ctId, ctName, rows);
             return rows > 0;

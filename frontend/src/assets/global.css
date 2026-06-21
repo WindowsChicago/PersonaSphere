@@ -57,6 +57,14 @@ body {
 /* --- 表单 --- */
 .form-group { margin-bottom: 12px; }
 
+/* 姓名+性别：桌面端由 grid-2 分列，移动端 flex 并排 */
+.form-row-2 {
+  display: contents;
+}
+.form-row-2 > .form-group {
+  min-width: 0;
+}
+
 .form-label {
   display: block;
   font-weight: 500;
@@ -132,8 +140,80 @@ body {
 .btn-sm { padding: 6px 14px; font-size: 12px; min-height: 32px; }
 .btn-block { width: 100%; }
 
+/* --- 收藏按钮（基础样式，跟随 btn-outline 风格） --- */
+.btn-fav {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  background: transparent;
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+  padding: 6px 14px; font-size: 12px; min-height: 32px;
+  cursor: pointer; transition: all 0.15s ease;
+}
+.btn-fav:hover { border-color: var(--theme-primary); color: var(--theme-primary); background: var(--bg-card-alt); }
+/* 已收藏：琥珀色填充 */
+.btn-fav.is-fav { border-color: #f59e0b; color: #fff; background: #f59e0b; }
+.btn-fav.is-fav:hover { background: #d97706; border-color: #d97706; color: #fff; }
+
+/* Metro 主题：正方形扁平 */
+.theme-metro .btn-fav { border-radius: 0; }
+.theme-metro .btn-fav.is-fav { background: #f59e0b; color: #fff; }
+.theme-metro.dark-mode .btn-fav { border-color: rgba(255,255,255,0.12); color: var(--text-muted); }
+.theme-metro.dark-mode .btn-fav:hover { border-color: var(--theme-primary); color: var(--theme-primary); background: rgba(255,255,255,0.04); }
+.theme-metro.dark-mode .btn-fav.is-fav { border-color: #f59e0b; background: #f59e0b; color: #fff; }
+
+/* 自定义配色模式：统一主题色 */
+.theme-metro.color-mode-custom .btn-fav { border-color: var(--theme-primary); color: var(--theme-primary); }
+.theme-metro.color-mode-custom .btn-fav:hover { background: var(--theme-primary-glass); }
+.theme-metro.color-mode-custom .btn-fav.is-fav { background: var(--theme-primary); border-color: var(--theme-primary); color: #fff; }
+
+/* 液态玻璃：圆角胶囊 + 毛玻璃 */
+.theme-liquid-glass .btn-fav {
+  border-radius: 100px;
+  border: 1px solid rgba(255,255,255,0.25);
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--text-secondary);
+}
+.theme-liquid-glass .btn-fav:hover {
+  background: var(--theme-primary-glass);
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+  box-shadow: 0 4px 16px var(--theme-primary-glow);
+  transform: translateY(-1px);
+}
+.theme-liquid-glass .btn-fav.is-fav {
+  background: rgba(245,158,11,0.25);
+  border-color: rgba(245,158,11,0.4);
+  color: #f59e0b;
+  box-shadow: 0 4px 16px rgba(245,158,11,0.25);
+}
+.theme-liquid-glass .btn-fav.is-fav:hover {
+  background: rgba(245,158,11,0.4);
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(245,158,11,0.4);
+}
+/* 液态玻璃深色 */
+.theme-liquid-glass.dark-mode .btn-fav {
+  background: rgba(255,255,255,0.04);
+  border-color: rgba(255,255,255,0.08);
+  color: #aaa;
+}
+.theme-liquid-glass.dark-mode .btn-fav:hover {
+  background: rgba(255,255,255,0.08);
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+}
+.theme-liquid-glass.dark-mode .btn-fav.is-fav {
+  background: rgba(245,158,11,0.2);
+  border-color: rgba(245,158,11,0.35);
+  color: #fbbf24;
+}
+
 /* --- 按钮组 --- */
 .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+/* 按钮组 —— 移动端自动切换为2列网格，节省垂直空间 */
+.btn-group-grid { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* --- 表格 --- */
 .table-container { overflow-x: auto; }
@@ -242,6 +322,12 @@ tr.clickable-row:hover {
   color: #fff; padding: 16px 20px; margin-bottom: 20px;
   display: flex; align-items: center; gap: 16px; overflow-x: auto;
   min-height: 96px; box-sizing: border-box;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.weather-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.18);
 }
 .weather-card .weather-day { text-align: center; min-width: 80px; }
 .weather-card .weather-icon { font-size: 28px; }
@@ -308,18 +394,52 @@ tr.clickable-row:hover {
 }
 .uwp-add-form { flex: 1; min-width: 0; }
 
+/* 头像区内部布局：左侧头像+文字，右侧按钮组 */
+.avatar-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.avatar-right {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.avatar-bottom {
+  width: 100%;
+  text-align: center;
+}
+
 @media (max-width: 768px) {
   .uwp-columns { grid-template-columns: 1fr; }
   .uwp-add-card { flex-direction: column; align-items: center; }
-  .uwp-add-avatar { padding-top: 0; margin-bottom: 12px; }
+  .uwp-add-avatar {
+    padding-top: 0;
+    margin-bottom: 12px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+  }
   .uwp-add-form { width: 100%; }
+  .avatar-right {
+    flex-direction: row;
+    gap: 8px;
+    align-items: center;
+  }
+  .avatar-bottom {
+    flex-basis: 100%;
+  }
 }
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
 /* --- 响应式 --- */
 @media (max-width: 768px) {
-  .page-container { padding: 12px; }
+  .page-container { padding: 12px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5px); }
   .page-title { font-size: 22px; }
   .search-bar { flex-direction: column; }
   .search-bar .form-input,
@@ -327,6 +447,8 @@ tr.clickable-row:hover {
   .btn { min-height: 36px; }
   .btn-group { flex-direction: column; }
   .btn-group .btn { width: 100%; }
+  .btn-group-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn-group-grid .btn { width: auto; }
   .card { padding: 16px; }
 
   .nav-bar .nav-links { display: none; }
@@ -358,7 +480,7 @@ tr.clickable-row:hover {
 /* --- 移动端紧凑布局 --- */
 @media (max-width: 480px) {
   body { font-size: 13px; }
-  .page-container { padding: 8px; }
+  .page-container { padding: 8px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5px); }
   .page-title { font-size: 18px; margin-bottom: 10px; padding-bottom: 6px; }
   .card { padding: 10px 12px; margin-bottom: 8px; }
   .form-group { margin-bottom: 8px; }
@@ -367,6 +489,8 @@ tr.clickable-row:hover {
   .btn { padding: 8px 14px; font-size: 13px; }
   .btn-sm { padding: 4px 10px; font-size: 11px; min-height: 28px; }
   .grid-2 { grid-template-columns: 1fr; gap: 8px; }
+  .form-row-2 { display: flex; gap: 8px; }
+  .form-row-2 > .form-group { flex: 1; }
   .search-bar { gap: 6px; margin-bottom: 8px; }
   .search-bar .form-input, .search-bar .form-select { width: 100%; }
   table th, table td { padding: 6px 4px; font-size: 11px; }
@@ -379,6 +503,12 @@ tr.clickable-row:hover {
   .weather-card .weather-day { min-width: 60px; }
   .weather-card .weather-icon { font-size: 22px; }
   .weather-card .weather-temp { font-size: 11px; }
+  /* 头像辅助文字：触屏设备直觉可点，隐藏提示 */
+  .avatar-hint-text { display: none; }
+  /* 头像区更紧凑 */
+  .uwp-add-card { gap: 8px; }
+  .uwp-add-avatar { gap: 8px; margin-bottom: 8px; }
+  .avatar-right { gap: 6px; }
 }
 
 /* ============================================
@@ -1447,6 +1577,21 @@ html.theme-liquid-glass .btn-accent:hover {
   border-bottom-color: var(--sidebar-border);
 }
 
+/* --- 侧边栏导航项：Metro 扁平风格 --- */
+.theme-metro .metro-nav-item {
+  transition: color 0.2s ease, background 0.2s ease;
+  font-weight: 400;
+}
+.theme-metro .metro-nav-item .nav-icon {
+  transition: transform 0.2s ease;
+}
+.theme-metro .metro-nav-item:hover .nav-icon {
+  transform: scale(1.08);
+}
+.theme-metro .metro-nav-item.active {
+  font-weight: 500;
+}
+
 /* --- 侧边栏导航项：圆形玻璃按钮（配色走 CSS 变量，自适应浅色/深色）--- */
 .theme-liquid-glass .metro-nav-item {
   position: relative;
@@ -2140,7 +2285,24 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
   .theme-liquid-glass .card:hover { transform: none; }
 
   .theme-liquid-glass .btn { padding: 10px 22px; font-size: 13px; }
-  .theme-liquid-glass .page-title { font-size: 24px; }
+  .theme-liquid-glass .page-title { font-size: 22px; margin-bottom: 16px; padding-bottom: 10px; }
+
+  /* ---- 页面容器 & 卡片：收紧左右留白 ---- */
+  .theme-liquid-glass .page-container { padding: 16px 14px; }
+  .theme-liquid-glass .card { padding: 15px 15px; }
+
+  /* ---- 表单：紧凑标签 & 输入框 ---- */
+  .theme-liquid-glass .form-label { margin-bottom: 5px; font-size: 12px; }
+  .theme-liquid-glass .form-input,
+  .theme-liquid-glass .form-select,
+  .theme-liquid-glass .form-textarea { padding: 10px 13px; font-size: 13px; }
+  .theme-liquid-glass .form-group { margin-bottom: 10px; }
+  .theme-liquid-glass .grid-2 { gap: 10px; }
+  .theme-liquid-glass .uwp-add-card { gap: 12px; }
+
+  /* ---- 搜索栏 & 天气卡片 ---- */
+  .theme-liquid-glass .search-bar { margin-bottom: 12px; gap: 8px; }
+  .theme-liquid-glass .weather-card { margin-bottom: 12px; padding: 12px 14px; }
 
   /* ---- 输入框：降模糊 ---- */
   .theme-liquid-glass .form-input,
@@ -2318,9 +2480,25 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
     padding-top: 54px;
   }
 
-  .theme-liquid-glass .btn { padding: 8px 16px; font-size: 12px; }
-  .theme-liquid-glass .btn-sm { padding: 6px 14px; font-size: 11px; }
-  .theme-liquid-glass .page-container { padding: 12px; }
+  .theme-liquid-glass .btn { padding: 8px 15px; font-size: 12px; }
+  .theme-liquid-glass .btn-sm { padding: 5px 12px; font-size: 11px; min-height: 30px; }
+  .theme-liquid-glass .page-container { padding: 10px 10px; }
+
+  /* ---- 卡片：极小屏极致紧凑 ---- */
+  .theme-liquid-glass .card { padding: 12px 12px; }
+
+  /* ---- 表单：超紧凑 ---- */
+  .theme-liquid-glass .form-label { margin-bottom: 4px; font-size: 11px; }
+  .theme-liquid-glass .form-input,
+  .theme-liquid-glass .form-select,
+  .theme-liquid-glass .form-textarea { padding: 8px 11px; font-size: 12px; border-radius: 12px; }
+  .theme-liquid-glass .form-group { margin-bottom: 7px; }
+  .theme-liquid-glass .grid-2 { gap: 7px; }
+  .theme-liquid-glass .uwp-add-card { gap: 8px; }
+
+  /* ---- 搜索栏 & 天气 ---- */
+  .theme-liquid-glass .search-bar { margin-bottom: 8px; gap: 6px; }
+  .theme-liquid-glass .weather-card { margin-bottom: 8px; padding: 10px 12px; border-radius: 22px; }
 
   .theme-liquid-glass .bottom-tab-item {
     backdrop-filter: blur(6px);

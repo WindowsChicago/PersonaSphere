@@ -59,7 +59,7 @@
               <polyline points="16 20 8 12 16 4"/>
             </svg>
           </button>
-          <button v-else-if="!isHomePage" class="hamburger-btn" @click="goBack" title="返回开始屏幕">
+          <button v-else-if="!isHomePage" class="hamburger-btn" @click="goBack" title="返回">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <line x1="19" y1="12" x2="5" y2="12"/>
               <polyline points="12 19 5 12 12 5"/>
@@ -112,8 +112,11 @@
       </header>
       <main class="metro-content">
         <router-view v-slot="{ Component }">
-          <transition name="metro-slide" mode="out-in">
-            <component :is="Component" />
+          <transition
+            :name="isLiquidGlass ? 'lg-page' : 'metro-slide'"
+            mode="out-in"
+          >
+            <component :is="Component" :key="$route.fullPath" />
           </transition>
         </router-view>
       </main>
@@ -126,6 +129,7 @@
           :to="item.path"
           class="bottom-tab-item"
           :class="{ active: isActive(item.path) }"
+          @click="handleNavClick(item.path)"
         >
           <span class="bottom-tab-icon" v-html="item.iconSvg"></span>
           <span class="bottom-tab-label">{{ item.label }}</span>
@@ -153,6 +157,8 @@ export default {
       showUserMenu: false,
       isMobile: false,
       sidebarVisible: false,
+      lastClickX: 0,
+      lastClickY: 0,
       themeStore: theme,
       menuItems: [
         { path: '/Home', title: '开始', icon: 'home' },
@@ -233,7 +239,8 @@ export default {
       if (item) return item.title
       // 不在侧边栏中的页面标题映射（如详情页）
       const pageTitles = {
-        '/DetailCt': '联系人详情'
+        '/DetailCt': '联系人详情',
+        '/Weather': '天气'
       }
       return pageTitles[this.$route.path] || ''
     },
@@ -273,7 +280,7 @@ export default {
       }
     },
     goBack() {
-      this.$router.push('/Home')
+      this.$router.back()
     },
     handleNavClick(path) {
       if (this.isMobile) {
@@ -281,10 +288,25 @@ export default {
       }
       if (path === '/Home' && this.isActive('/Home')) {
         this.$router.go(0)
+        return
       }
       if (path === '/ContactList' && this.isActive('/ContactList')) {
         this.refreshContactList()
       }
+    },
+    onGlobalMouseDown(e) {
+      this.lastClickX = e.clientX
+      this.lastClickY = e.clientY
+    },
+    applyOriginFromLastClick() {
+      const content = this.$el && this.$el.querySelector('.metro-content')
+      if (!content) return
+      const cr = content.getBoundingClientRect()
+      if (cr.width === 0 || cr.height === 0) return
+      const ox = (this.lastClickX - cr.left) / cr.width * 100
+      const oy = (this.lastClickY - cr.top) / cr.height * 100
+      content.style.setProperty('--lg-origin-x', ox + '%')
+      content.style.setProperty('--lg-origin-y', oy + '%')
     },
     toggleUserMenu() {
       this.showUserMenu = !this.showUserMenu
@@ -330,20 +352,29 @@ export default {
       } catch (e) { toast.error('上传失败') }
     }
   },
+  watch: {
+    '$route'(to, from) {
+      if (this.isLiquidGlass && from) {
+        this.$nextTick(() => this.applyOriginFromLastClick())
+      }
+    }
+  },
   mounted() {
     document.addEventListener('click', this.onDocumentClick)
+    document.addEventListener('mousedown', this.onGlobalMouseDown)
     this.checkScreenSize()
     window.addEventListener('resize', this.checkScreenSize)
   },
   beforeDestroy() {
     document.removeEventListener('click', this.onDocumentClick)
+    document.removeEventListener('mousedown', this.onGlobalMouseDown)
     window.removeEventListener('resize', this.checkScreenSize)
   }
 }
 </script>
 
 <style scoped>
-.metro-layout { display: flex; height: 100vh; overflow: hidden; }
+.metro-layout { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 
 /* 侧边栏 —— UWP Acrylic 亚克力透明（Win10 1903+ 浅色/深色自适应） */
 .metro-sidebar {
@@ -488,8 +519,41 @@ export default {
 .metro-slide-enter-from { opacity: 0; transform: translateX(12px); }
 .metro-slide-leave-to { opacity: 0; transform: translateX(-12px); }
 
+/* ============================================
+   液态玻璃页面动画 — macOS 26 Dock 风格
+   前段加速展开，后段柔和归位
+   ============================================ */
+
+.lg-page-enter-active {
+  animation: lg-dock-expand 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
+  transform-origin: var(--lg-origin-x, 50%) var(--lg-origin-y, 50%);
+}
+.lg-page-leave-active {
+  animation: lg-dock-shrink 0.22s cubic-bezier(0.55, 0.06, 0.68, 0.19) both;
+  transform-origin: var(--lg-origin-x, 50%) var(--lg-origin-y, 50%);
+}
+
+/* ---- 展开：前半段冲到 90%，后半段柔和到位 ---- */
+@keyframes lg-dock-expand {
+  0% { opacity: 0; transform: scale(0.18); }
+  45% { opacity: 0.85; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* ---- 收起：缩回 Dock 按钮 ---- */
+@keyframes lg-dock-shrink {
+  0% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.2); }
+}
+
 /* 移动端 —— UWP 覆盖模式 */
 @media (max-width: 768px) {
+  .lg-page-enter-active {
+    animation-duration: 0.3s;
+  }
+  .lg-page-leave-active {
+    animation-duration: 0.18s;
+  }
   /* 侧边栏浮动覆盖（z-index 需高于 header 的 100） */
   .metro-sidebar {
     position: fixed; top: 0; left: 0; bottom: 0;
@@ -503,6 +567,11 @@ export default {
   }
 
   .metro-header { padding: 0 12px; }
+
+  /* 移动端内容区底部留白：防止浏览器底部工具栏遮挡内容 */
+  .metro-content {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5px);
+  }
 }
 
 /* ============================================
@@ -566,7 +635,7 @@ export default {
 }
 /* 有底部栏时内容区底部留白（避免内容被按钮遮挡） */
 .has-bottom-bar .metro-content {
-  padding-bottom: 90px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
 }
 
 /* ============================================

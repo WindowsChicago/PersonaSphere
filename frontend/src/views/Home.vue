@@ -3,15 +3,15 @@
     <!-- 仪表盘：天气 + 统计 -->
     <div class="dashboard-row">
       <!-- 天气信息 -->
-      <div class="weather-card">
+      <div class="weather-card" @click="$router.push('/Weather')" title="点击查看详细天气">
         <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;flex:1;text-align:center;">获取天气中...</div>
         <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;flex:1;text-align:center;">{{ weatherError }}</div>
         <template v-else>
           <div style="text-align:center;margin-bottom:6px;">
             <div style="font-size:13px;font-weight:600;opacity:0.9;margin-bottom:4px;">{{ weatherCityName || '当前位置' }}</div>
             <div style="display:flex;align-items:center;justify-content:center;gap:2px;">
-              <button @click="refreshWeather" :disabled="weatherLoading" v-html="$icons.refresh" style="background:none;border:none;cursor:pointer;opacity:0.6;padding:2px 4px;display:inline-flex;align-items:center;" title="刷新天气"></button>
-              <button @click="openCityPicker" style="background:none;border:none;cursor:pointer;opacity:0.6;padding:2px 4px;display:inline-flex;align-items:center;" title="更换城市">
+              <button @click.stop="refreshWeather" :disabled="weatherLoading" v-html="$icons.refresh" style="background:none;border:none;cursor:pointer;opacity:0.6;padding:2px 4px;display:inline-flex;align-items:center;" title="刷新天气"></button>
+              <button @click.stop="openCityPicker" style="background:none;border:none;cursor:pointer;opacity:0.6;padding:2px 4px;display:inline-flex;align-items:center;" title="更换城市">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
               </button>
             </div>
