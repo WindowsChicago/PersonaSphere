@@ -59,7 +59,7 @@
                   暂无事项数据
                 </td>
               </tr>
-              <tr v-for="item in filteredList" :key="item.matterId"
+              <tr v-for="item in filteredList" :key="item.matterId" class="clickable-row"
                 @click="onRowClick(item.matterId)"
                 @mousedown="startLongPress(item.matterId)"
                 @mouseup="cancelLongPress"
@@ -67,7 +67,7 @@
                 @touchstart="startLongPress(item.matterId)"
                 @touchend="cancelLongPress"
                 @touchmove="cancelLongPress">
-                <td class="col-checkbox"><input type="checkbox" :checked="selectedIds.has(item.matterId)" @change="toggleSelect(item.matterId)" /></td>
+                <td class="col-checkbox" @click.stop><input type="checkbox" :checked="selectedIds.has(item.matterId)" @change="toggleSelect(item.matterId)" /></td>
                 <td>{{ item.ctName }}</td>
                 <td>{{ formatTime(item.matterTime) }}</td>
                 <td>{{ item.matter }}</td>
@@ -76,23 +76,27 @@
                   <span v-else-if="item.matterDelete === 1" class="badge badge-cancelled">已取消</span>
                   <span v-else-if="item.matterDelete === 2" class="badge badge-done">已完成</span>
                 </td>
-                <td>
-                  <div class="btn-group">
+                <td @click.stop>
+                  <div class="table-actions">
+                    <button
+                      class="btn btn-primary btn-sm table-btn btn-detail"
+                      @click="viewDetail(item.matterId)"
+                    ><span v-html="$icons.detail"></span><span class="btn-text">详情</span></button>
                     <button
                       v-if="item.matterDelete === 0"
-                      class="btn btn-success btn-sm"
+                      class="btn btn-success btn-sm table-btn"
                       @click="completeMatter(item.matterId)"
-                    ><span v-html="$icons.complete"></span> 完成</button>
+                    ><span v-html="$icons.complete"></span><span class="btn-text">完成</span></button>
                     <button
                       v-if="item.matterDelete === 0"
-                      class="btn btn-danger btn-sm"
+                      class="btn btn-danger btn-sm table-btn"
                       @click="cancelMatter(item.matterId)"
-                    ><span v-html="$icons.cancel"></span> 取消</button>
+                    ><span v-html="$icons.cancel"></span><span class="btn-text">取消</span></button>
                     <button
                       v-if="item.matterDelete !== 0"
-                      class="btn btn-danger btn-sm"
+                      class="btn btn-danger btn-sm table-btn"
                       @click="hardDeleteMatter(item.matterId)"
-                    ><span v-html="$icons.trash"></span> 删除</button>
+                    ><span v-html="$icons.trash"></span><span class="btn-text">删除</span></button>
                   </div>
                 </td>
               </tr>
@@ -332,6 +336,8 @@ export default {
     onRowClick(id) {
       if (this.isMobile && this.multiSelectMode) {
         this.toggleSelect(id)
+      } else {
+        this.viewDetail(id)
       }
     },
     startLongPress(id) {
@@ -354,6 +360,9 @@ export default {
       const query = {}
       if (this.ctId) query.ctId = this.ctId
       this.$router.push({ path: '/AddMatter', query })
+    },
+    viewDetail(matterId) {
+      this.$router.push({ path: '/DetailMatter', query: { matterId } })
     },
     exitMultiSelect() {
       this.multiSelectMode = false
@@ -450,6 +459,27 @@ export default {
   box-sizing: border-box;
 }
 
+/* ===== 可点击行 ===== */
+.clickable-row {
+  cursor: pointer;
+}
+
+/* ===== 表格操作按钮 ===== */
+.table-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.table-btn {
+  gap: 3px;
+}
+
+.table-btn .btn-text {
+  font-size: 12px;
+}
+
 /* 手机模式搜索栏单行布局 */
 @media (max-width: 768px) {
   .search-bar {
@@ -469,10 +499,46 @@ export default {
     font-size: 13px;
   }
   .search-bar .btn-sm {
-    padding: 4px 10px;
+    padding: 6px 12px;
     font-size: 12px;
     white-space: nowrap;
     flex-shrink: 0;
+  }
+
+  /* 搜索栏按钮隐藏文字，仅显示图标 */
+  .search-bar .btn-text { display: none; }
+
+  /* 手机端：隐藏详情按钮（整行可点击跳转） */
+  .btn-detail {
+    display: none !important;
+  }
+
+  /* 手机端：操作按钮隐藏文字，变为纯图标 */
+  .table-btn {
+    width: 30px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0;
+    justify-content: center;
+    color: #666;
+    background: transparent;
+  }
+
+  .table-btn .btn-text {
+    display: none;
+  }
+
+  .table-actions {
+    gap: 1px;
+  }
+}
+
+/* 超小屏：更紧凑 */
+@media (max-width: 480px) {
+  .table-btn {
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
   }
 }
 </style>

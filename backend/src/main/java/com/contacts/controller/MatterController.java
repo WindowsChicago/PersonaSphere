@@ -177,4 +177,51 @@ public class MatterController {
         result.put("newId", "M" + String.format("%03d", maxId + 1));
         return ApiResponse.success(result);
     }
+
+    /**
+     * 获取单个事项详情
+     */
+    @GetMapping("/detail")
+    public ApiResponse getMatterDetail(@RequestParam String matterId) {
+        if (matterId == null || matterId.trim().isEmpty()) {
+            return ApiResponse.error("事项ID不能为空");
+        }
+        Matter matter = dbUtil.getMatterById(matterId.trim());
+        if (matter == null) {
+            return ApiResponse.error("事项不存在");
+        }
+        return ApiResponse.success(matter);
+    }
+
+    /**
+     * 更新事项内容（联系人、时间、内容）
+     */
+    @PutMapping("/update")
+    public ApiResponse updateMatter(@RequestBody Map<String, String> data) {
+        String matterId = data.get("matterId");
+        String ctId = data.get("ctId");
+        String matterTime = data.get("matterTime");
+        String matter = data.get("matter");
+
+        if (matterId == null || matterId.trim().isEmpty()) {
+            return ApiResponse.error("事项ID不能为空");
+        }
+        if (ctId == null || ctId.trim().isEmpty()) {
+            return ApiResponse.error("联系人ID不能为空");
+        }
+        if (matterTime == null || matterTime.trim().isEmpty()) {
+            return ApiResponse.error("事项时间不能为空");
+        }
+        if (matter == null || matter.trim().isEmpty()) {
+            return ApiResponse.error("事项内容不能为空");
+        }
+
+        boolean success = dbUtil.updateMatter(matterId.trim(), ctId.trim(), matterTime.trim(), matter.trim());
+        if (success) {
+            LOGGER.info("更新事项成功, matterId: {}", matterId);
+            return ApiResponse.success("更新事项成功", null);
+        } else {
+            return ApiResponse.error("更新事项失败");
+        }
+    }
 }

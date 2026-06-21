@@ -15,6 +15,7 @@ const routes = [
       { path: 'DetailCt', name: 'DetailCt', component: () => import('../views/DetailCt.vue') },
       { path: 'Matter', name: 'Matter', component: () => import('../views/Matter.vue') },
       { path: 'AddMatter', name: 'AddMatter', component: () => import('../views/AddMatter.vue') },
+      { path: 'DetailMatter', name: 'DetailMatter', component: () => import('../views/DetailMatter.vue') },
       { path: 'Profile', name: 'Profile', component: () => import('../views/Profile.vue') },
       { path: 'Weather', name: 'Weather', component: () => import('../views/Weather.vue') }
     ]

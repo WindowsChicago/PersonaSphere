@@ -14,7 +14,7 @@
           <span class="avatar-hint-text" style="font-size:12px;color:var(--text-muted);margin-top:4px;">点击更换头像</span>
         </div>
         <div class="avatar-right">
-          <button v-if="picName" class="btn btn-outline btn-sm" @click="resetContactAvatar"><span v-html="$icons.refresh"></span> 重置</button>
+          <button v-if="picName" class="btn btn-outline btn-sm" @click="resetContactAvatar"><span v-html="$icons.refresh"></span> <span class="btn-text">重置</span></button>
           <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleFileChange" />
           <!-- 收藏按钮（仅点击更新后才生效） -->
           <button
@@ -24,7 +24,7 @@
             @click="form.ctFavorite = form.ctFavorite === 1 ? 0 : 1"
           >
             <span v-html="form.ctFavorite === 1 ? $icons.starFilled : $icons.star"></span>
-            {{ form.ctFavorite === 1 ? '收藏' : '收藏' }}
+            <span class="btn-text">{{ form.ctFavorite === 1 ? '收藏' : '收藏' }}</span>
           </button>
         </div>
         <div class="avatar-bottom">
@@ -86,7 +86,7 @@
         </div>
         <div class="btn-group-grid" style="margin-top:8px;">
           <button class="btn btn-primary" @click="handleUpdate" :disabled="loading">
-            <span v-html="$icons.save"></span> {{ loading ? '更新中...' : '更新' }}
+            <span v-html="$icons.save"></span> {{ loading ? '更新' : '更新' }}
           </button>
           <button class="btn btn-warning" @click="goMatter"><span v-html="$icons.list"></span> 相关事项</button>
           <button class="btn btn-success" @click="goAddMatter"><span v-html="$icons.add"></span> 添加事项</button>

@@ -172,6 +172,14 @@ export default {
     return apiClient.put('/matter/complete', { matterId })
   },
 
+  getMatterDetail(matterId) {
+    return apiClient.get('/matter/detail', { params: { matterId } })
+  },
+
+  updateMatter(matterId, ctId, matterTime, matter) {
+    return apiClient.put('/matter/update', { matterId, ctId, matterTime, matter })
+  },
+
   // 天气相关（高德IP定位，无需传参）
   getWeather(city) {
     const params = {}

@@ -145,8 +145,8 @@
         </div>
         <div v-if="upcomingMatters.length === 0" class="empty-hint">暂无待办事项~</div>
         <div v-else class="upcoming-list">
-          <div v-for="m in upcomingMatters" :key="m.matterId" class="upcoming-item" :class="{ urgent: isUrgent(m.matterTime), 'lg-rounded': themeStore.themeMode === 'liquidGlass' }" @click="goToMatterContact(m.ctId)" style="cursor:pointer" title="查看联系人详情">
-            <div class="upcoming-dot" :class="{ urgent: isUrgent(m.matterTime) }"></div>
+          <div v-for="m in upcomingMatters" :key="m.matterId" class="upcoming-item" :class="{ urgent: isUrgent(m.matterTime), tomorrow: m._days === 1, 'lg-rounded': themeStore.themeMode === 'liquidGlass' }" @click="goToMatterContact(m.ctId)" style="cursor:pointer" title="查看联系人详情">
+            <div class="upcoming-dot" :class="{ urgent: isUrgent(m.matterTime), tomorrow: m._days === 1 }"></div>
             <div class="upcoming-info">
               <div class="upcoming-text">{{ m.matter }}</div>
               <div class="upcoming-meta">
@@ -154,7 +154,7 @@
                 <span v-if="m.ctName" class="upcoming-ct">· {{ m.ctName }}</span>
               </div>
             </div>
-            <span class="upcoming-days-badge" :class="{ urgent: m._days === 0 }">{{ m._days === 0 ? '今天' : (m._days === 1 ? '明天' : m._days + '天后') }}</span>
+            <span class="upcoming-days-badge" :class="{ urgent: m._days === 0, tomorrow: m._days === 1 }">{{ m._days === 0 ? '今天' : (m._days === 1 ? '明天' : m._days + '天后') }}</span>
           </div>
         </div>
       </div>
@@ -170,7 +170,7 @@
           v-for="b in birthdayContacts"
           :key="b.ctId"
           class="birthday-item"
-          :class="{ 'lg-rounded': themeStore.themeMode === 'liquidGlass', 'today-birthday': b._days === 0 }"
+          :class="{ 'lg-rounded': themeStore.themeMode === 'liquidGlass', 'today-birthday': b._days === 0, 'tomorrow-birthday': b._days === 1 }"
           @click="$router.push({ path: '/DetailCt', query: { ctId: b.ctId } })"
         >
           <img
@@ -186,7 +186,7 @@
             </div>
             <div class="birthday-date">{{ formatBirthday(b.ctBirth) }}</div>
           </div>
-          <span class="birthday-badge" :class="{ today: b._days === 0 }">
+          <span class="birthday-badge" :class="{ today: b._days === 0, tomorrow: b._days === 1 }">
             {{ b._days === 0 ? '今天' : (b._days === 1 ? '明天' : b._days + '天后') }}
           </span>
         </div>
@@ -733,6 +733,26 @@ export default {
 .upcoming-item.urgent:hover {
   background: #ffecb3;
 }
+/* 明天 —— 浅蓝遮罩 */
+.upcoming-item.tomorrow {
+  background: #e3f2fd;
+}
+.upcoming-item.tomorrow:hover {
+  background: #bbdefb;
+}
+/* 深色模式：今天 & 明天遮罩 */
+.dark-mode .upcoming-item.urgent {
+  background: rgba(255,152,0,0.12);
+}
+.dark-mode .upcoming-item.urgent:hover {
+  background: rgba(255,152,0,0.2);
+}
+.dark-mode .upcoming-item.tomorrow {
+  background: rgba(66,133,244,0.1);
+}
+.dark-mode .upcoming-item.tomorrow:hover {
+  background: rgba(66,133,244,0.18);
+}
 .upcoming-dot {
   width: 8px;
   height: 8px;
@@ -744,6 +764,12 @@ export default {
 .upcoming-dot.urgent {
   background: #fbbc04;
   animation: pulse-dot 1.5s ease-in-out infinite;
+}
+.upcoming-dot.tomorrow {
+  background: #4285f4;
+}
+.dark-mode .upcoming-dot.tomorrow {
+  background: #669df6;
 }
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
@@ -782,6 +808,16 @@ export default {
 .upcoming-days-badge.urgent {
   background: #ff9800;
   color: #fff;
+}
+.upcoming-days-badge.tomorrow {
+  background: #4285f4;
+  color: #fff;
+}
+.dark-mode .upcoming-days-badge.urgent {
+  background: #e68900;
+}
+.dark-mode .upcoming-days-badge.tomorrow {
+  background: #5b9cf5;
 }
 
 /* ===== 响应式 ===== */
@@ -846,6 +882,15 @@ export default {
   background: linear-gradient(135deg, rgba(255,152,0,0.15), rgba(255,152,0,0.08));
   border-color: rgba(255,152,0,0.4);
 }
+/* 明天生日 */
+.birthday-item.tomorrow-birthday {
+  background: linear-gradient(135deg, #e8f0fe, #d2e3fc);
+  border: 1px solid #4285f4;
+}
+.dark-mode .birthday-item.tomorrow-birthday {
+  background: linear-gradient(135deg, rgba(66,133,244,0.12), rgba(66,133,244,0.06));
+  border-color: rgba(66,133,244,0.35);
+}
 .birthday-info {
   flex: 1;
   min-width: 0;
@@ -875,6 +920,16 @@ export default {
 .birthday-badge.today {
   background: #ff9800;
   color: #fff;
+}
+.birthday-badge.tomorrow {
+  background: #4285f4;
+  color: #fff;
+}
+.dark-mode .birthday-badge.today {
+  background: #e68900;
+}
+.dark-mode .birthday-badge.tomorrow {
+  background: #5b9cf5;
 }
 
 /* ===== 城市选择弹窗（仅布局，主题样式见 global.css）===== */

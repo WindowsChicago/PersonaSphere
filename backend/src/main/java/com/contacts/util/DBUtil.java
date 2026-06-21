@@ -957,6 +957,86 @@ public class DBUtil {
     }
 
     // =============================================
+    // 扩展方法：根据ID获取单个事项详情
+    // =============================================
+    /**
+     * 根据事项ID获取事项详情（含联系人姓名）
+     * @param matterId 事项ID
+     * @return 事项对象，不存在则返回null
+     */
+    public Matter getMatterById(String matterId) {
+        if (matterId == null || matterId.trim().isEmpty()) {
+            LOGGER.warn("getMatterById: matterId参数为空");
+            return null;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name " +
+                         "FROM matter_info m " +
+                         "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                         "WHERE m.matter_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, matterId.trim());
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                Matter matter = new Matter();
+                matter.setMatterId(rs.getString("matter_id"));
+                matter.setCtId(rs.getString("ct_id"));
+                matter.setMatterTime(rs.getString("matter_time"));
+                matter.setMatter(rs.getString("matter"));
+                matter.setMatterDelete(rs.getInt("matter_delete"));
+                matter.setCtName(rs.getString("ct_name"));
+                return matter;
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getMatterById查询异常, matterId: {}", matterId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return null;
+    }
+
+    // =============================================
+    // 扩展方法：更新事项内容、时间和关联联系人
+    // =============================================
+    /**
+     * 更新事项的内容、时间和关联联系人
+     * @param matterId 事项ID
+     * @param ctId 联系人ID
+     * @param matterTime 事项时间
+     * @param matter 事项内容
+     * @return 操作是否成功
+     */
+    public boolean updateMatter(String matterId, String ctId, String matterTime, String matter) {
+        if (matterId == null || matterId.trim().isEmpty()) {
+            LOGGER.warn("updateMatter: matterId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE matter_info SET ct_id = ?, matter_time = ?, matter = ? WHERE matter_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId != null ? ctId.trim() : null);
+            ps.setString(2, matterTime != null ? matterTime.trim() : null);
+            ps.setString(3, matter != null ? matter.trim() : null);
+            ps.setString(4, matterId.trim());
+            int rows = ps.executeUpdate();
+            LOGGER.info("updateMatter: matterId={}, 影响行数={}", matterId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updateMatter更新异常, matterId: {}", matterId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
     // 扩展：注册新用户
     // =============================================
     /** 注册新用户 */

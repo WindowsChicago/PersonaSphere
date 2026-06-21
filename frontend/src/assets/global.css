@@ -412,6 +412,7 @@ tr.clickable-row:hover {
 }
 
 @media (max-width: 768px) {
+  .btn-text { display: none; }
   .uwp-columns { grid-template-columns: 1fr; }
   .uwp-add-card { flex-direction: column; align-items: center; }
   .uwp-add-avatar {
@@ -541,6 +542,9 @@ tr.clickable-row:hover {
 /* ============================================
    深色模式覆盖
    ============================================ */
+html.dark-mode {
+  color-scheme: dark;
+}
 .dark-mode .alert-error { background: rgba(234,67,53,0.15); color: #f28b82; }
 .dark-mode .alert-success { background: rgba(52,168,83,0.15); color: #81c995; }
 

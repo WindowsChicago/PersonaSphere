@@ -105,7 +105,7 @@
 
             <!-- 全局壁纸（macOS 26 风格） -->
             <div style="margin-bottom:14px;">
-              <label class="form-label">全局壁纸（液态玻璃模式可透视）</label>
+              <label class="form-label">全局壁纸</label>
               <div v-if="themeStore.wallpaper" style="position:relative;margin-bottom:8px;border-radius:12px;overflow:hidden;">
                 <img :src="themeStore.wallpaper" style="width:100%;height:80px;object-fit:cover;display:block;" alt="壁纸预览" />
                 <button @click="removeWallpaper" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.5);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1;">✕</button>

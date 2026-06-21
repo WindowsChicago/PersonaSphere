@@ -9,7 +9,7 @@
         </div>
         <div class="avatar-right">
           <input ref="fileInput" type="file" accept="image/*" style="display:none;" @change="handleFileChange" />
-          <button v-if="avatarPreview" class="btn btn-outline btn-sm" @click="resetAvatar"><span v-html="$icons.refresh"></span> 重置</button>
+          <button v-if="avatarPreview" class="btn btn-outline btn-sm" @click="resetAvatar"><span v-html="$icons.refresh"></span> <span class="btn-text">重置</span></button>
           <!-- 收藏按钮 -->
           <button
             class="btn btn-sm btn-fav"
@@ -18,7 +18,7 @@
             @click="form.ctFavorite = form.ctFavorite === 1 ? 0 : 1"
           >
             <span v-html="form.ctFavorite === 1 ? $icons.starFilled : $icons.star"></span>
-            {{ form.ctFavorite === 1 ? '收藏' : '收藏' }}
+            <span class="btn-text">{{ form.ctFavorite === 1 ? '收藏' : '收藏' }}</span>
           </button>
         </div>
       </div>

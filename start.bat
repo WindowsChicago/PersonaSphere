@@ -14,8 +14,8 @@ echo [2/3] 启动前端服务 (Vite :8081)...
 start "Frontend-Server" cmd /c "cd /d "%~dp0frontend" && npm run dev"
 
 echo [3/3] 等待服务启动后自动打开浏览器...
-REM 等待 8 秒让服务先启动起来
-timeout /t 8 /nobreak >nul
+REM 等待 4 秒让服务先启动起来
+timeout /t 4 /nobreak >nul
 start http://localhost:8081
 
 echo.

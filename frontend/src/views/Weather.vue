@@ -460,12 +460,15 @@ export default {
 
 <style scoped>
 /* ============================================
-   天气页面 - 全局基础
+   天气页面 - 移动优先响应式设计
+   断点: ≥480px 大屏手机 | ≥768px 平板 | ≥1024px 桌面
    ============================================ */
+
+/* ──────── 基础 ──────── */
 .weather-page {
-  max-width: 800px;
+  max-width: 100%;
   margin: 0 auto;
-  padding: 8px 16px 24px;
+  padding: 8px 12px 80px;  /* 底部留出足够空间避免被底部导航遮挡 */
   color: var(--text-primary);
   position: relative;
 }
@@ -476,14 +479,13 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 300px;
-  gap: 16px;
+  min-height: 260px;
+  gap: 14px;
   color: var(--text-muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 .loading-spinner {
-  width: 36px;
-  height: 36px;
+  width: 32px; height: 32px;
   border: 3px solid var(--border-light);
   border-top-color: var(--theme-primary);
   border-radius: 50%;
@@ -496,46 +498,51 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 300px;
-  gap: 16px;
+  min-height: 260px;
+  gap: 14px;
   color: var(--text-muted);
   text-align: center;
+  padding: 0 16px;
 }
+.weather-error svg { opacity: 0.5; }
 .retry-btn {
-  padding: 8px 20px;
+  padding: 10px 24px;
   border: 1px solid var(--theme-primary);
   background: transparent;
   color: var(--theme-primary);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
   transition: background 0.15s;
+  border-radius: 4px;
+  min-height: 40px;  /* 移动端友好的触控区域 */
 }
 .retry-btn:hover { background: var(--theme-primary-glass); }
+.retry-btn:active { transform: scale(0.96); }
 
-/* ── 顶部 ── */
-.weather-header {
-  margin-bottom: 12px;
-}
+/* ── 顶部：城市名 + 操作按钮 ── */
+.weather-header { margin-bottom: 10px; }
 .header-city-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.city-name {
-  font-size: 20px;
-  font-weight: 600;
-  color: var(--text-primary);
-  letter-spacing: 1px;
-}
-.header-actions {
-  display: flex;
   gap: 8px;
 }
+.city-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: 0.5px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
-/* ===== Metro 主题：扁平矩形，硬朗风格 ===== */
+/* 操作按钮（Metro 默认） */
 .action-btn {
-  width: 42px;
-  height: 42px;
+  width: 38px; height: 38px;
   border-radius: 4px;
   border: 1px solid var(--border-light);
   background: var(--bg-card);
@@ -545,6 +552,7 @@ export default {
   align-items: center;
   justify-content: center;
   transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+  -webkit-tap-highlight-color: transparent;
 }
 .action-btn:hover {
   background: var(--theme-primary);
@@ -552,10 +560,7 @@ export default {
   color: #fff;
   box-shadow: 0 2px 8px rgba(0,0,0,0.12);
 }
-.action-btn:active {
-  transform: scale(0.95);
-}
-/* Metro 深色模式 */
+.action-btn:active { transform: scale(0.93); }
 .is-dark .action-btn {
   background: var(--bg-card);
   border-color: var(--border-color);
@@ -567,17 +572,61 @@ export default {
   color: #fff;
 }
 
+/* ── 城市切换标签（水平滚动） ── */
+.city-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.city-tabs::-webkit-scrollbar { display: none; }
+.city-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 14px;
+  border: 1px solid var(--border-light);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  border-radius: 4px;
+  flex-shrink: 0;
+  min-height: 34px;
+  -webkit-tap-highlight-color: transparent;
+}
+.city-tab:hover {
+  background: var(--bg-card-alt);
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+}
+.city-tab.active {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: #fff;
+}
+.city-tab-add { border-style: dashed; opacity: 0.7; }
+.city-tab-add:hover { opacity: 1; }
+
 /* ============================================
-   Metro 主题 - 英雄区
+   英雄区（今日天气）
+   移动端：紧凑垂直布局
    ============================================ */
 .hero-section {
   position: relative;
   text-align: center;
-  padding: 32px 20px 28px;
-  margin-bottom: 16px;
+  padding: 24px 16px 20px;
+  margin-bottom: 14px;
   background: linear-gradient(135deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary) 60%, #000) 100%);
   color: #fff;
   overflow: hidden;
+  border-radius: 8px;
 }
 .hero-ring {
   position: absolute;
@@ -586,78 +635,72 @@ export default {
   pointer-events: none;
 }
 .hero-ring-1 {
-  width: 260px;
-  height: 260px;
-  top: -80px;
-  right: -60px;
+  width: 180px; height: 180px;
+  top: -60px; right: -40px;
 }
 .hero-ring-2 {
-  width: 180px;
-  height: 180px;
-  bottom: -60px;
-  left: -40px;
+  width: 120px; height: 120px;
+  bottom: -40px; left: -30px;
   border-color: rgba(255,255,255,0.08);
 }
-.hero-main {
-  position: relative;
-  z-index: 1;
-}
+.hero-main { position: relative; z-index: 1; }
 .hero-icon {
-  font-size: 72px;
+  font-size: 56px;
   line-height: 1;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   filter: drop-shadow(0 2px 8px rgba(0,0,0,0.15));
 }
 .hero-temp-row {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   margin-bottom: 4px;
 }
 .hero-temp {
-  font-size: 64px;
+  font-size: 48px;
   font-weight: 200;
   line-height: 1;
-  letter-spacing: -2px;
+  letter-spacing: -1px;
 }
 .hero-temp-divider {
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 300;
   opacity: 0.6;
 }
 .hero-temp-low {
-  font-size: 32px;
+  font-size: 26px;
   font-weight: 300;
   opacity: 0.75;
 }
 .hero-desc {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 500;
   opacity: 0.9;
-  letter-spacing: 1px;
+  letter-spacing: 0.5px;
 }
 .hero-date {
-  font-size: 13px;
+  font-size: 12px;
   opacity: 0.7;
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 /* ============================================
-   详细信息网格
+   详细信息网格 — 移动端 2 列
    ============================================ */
 .detail-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
 }
 .detail-item {
   background: var(--bg-card);
   border: 1px solid var(--border-light);
-  padding: 12px 10px;
+  padding: 14px 8px;
   text-align: center;
   transition: background 0.3s, border-color 0.3s;
+  border-radius: 4px;
 }
 .detail-icon-wrap {
   color: var(--theme-primary);
@@ -679,39 +722,37 @@ export default {
 }
 
 /* ============================================
-   预报卡片区
+   预报卡片区 — 移动端 2 列
    ============================================ */
-.forecast-section {
-  margin-top: 4px;
-}
+.forecast-section { margin-top: 4px; }
 .section-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-secondary);
-  margin-bottom: 12px;
-  padding-left: 4px;
+  margin-bottom: 10px;
+  padding-left: 2px;
 }
 .forecast-list {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
 }
 .forecast-card {
   background: var(--bg-card);
   border: 1px solid var(--border-light);
-  padding: 14px 8px;
+  padding: 12px 8px;
   text-align: center;
   transition: background 0.3s, border-color 0.3s, transform 0.15s;
+  border-radius: 4px;
+  -webkit-tap-highlight-color: transparent;
 }
-.forecast-card:hover {
-  transform: translateY(-2px);
-}
+.forecast-card:active { transform: scale(0.97); }
 .forecast-card.today-forecast {
   border-color: var(--theme-primary);
   background: var(--theme-primary-glass);
 }
 .fc-day {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 2px;
@@ -719,51 +760,196 @@ export default {
 .fc-date {
   font-size: 10px;
   color: var(--text-muted);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 .fc-icon {
-  font-size: 36px;
-  margin-bottom: 6px;
+  font-size: 32px;
+  margin-bottom: 4px;
 }
 .fc-temps {
   display: flex;
   justify-content: center;
-  gap: 6px;
-  margin-bottom: 4px;
+  gap: 5px;
+  margin-bottom: 3px;
 }
 .fc-high {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
 }
 .fc-low {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
 }
 .fc-desc {
   font-size: 11px;
   color: var(--text-secondary);
-  margin-bottom: 6px;
+  margin-bottom: 5px;
   line-height: 1.3;
-  min-height: 30px;
+  min-height: 28px;
 }
 .fc-wind {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: 10px;
   color: var(--text-muted);
 }
 
 /* ============================================
-   液态玻璃 覆盖
+   城市管理面板 — 移动端全屏
    ============================================ */
-/* ===== 液态玻璃主题：圆形毛玻璃，柔光风格 ===== */
-.is-liquid .action-btn {
-  width: 44px;
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;  /* 移动端从底部弹出 */
+  justify-content: center;
+  background: rgba(0,0,0,0.35);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.city-manager-card {
+  width: 100%;
+  max-width: 100%;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px 20px 0 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  box-shadow: 0 -4px 24px rgba(0,0,0,0.12);
+}
+.city-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px 12px;
+  font-size: 15px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--border-light);
+}
+.city-picker-close {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 6px 10px;
+  line-height: 1;
+  color: var(--text-secondary);
+  border-radius: 50%;
+  min-width: 40px; min-height: 40px;
+  display: flex; align-items: center; justify-content: center;
+}
+.city-picker-close:hover { background: var(--bg-card-alt); }
+.city-picker-search {
+  margin: 10px 14px;
+  flex-shrink: 0;
+}
+.city-picker-search.metro-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.city-picker-search .search-icon {
+  position: absolute;
+  left: 12px;
+  width: 18px; height: 18px;
+  color: #aaa;
+  pointer-events: none;
+  z-index: 1;
+}
+.city-picker-search .metro-search-input {
+  padding-left: 38px !important;
+  padding-right: 36px !important;
   height: 44px;
+  font-size: 15px;
+  border-radius: 8px;
+}
+.city-picker-search .search-clear {
+  position: absolute;
+  right: 6px;
+  border: none;
+  background: none;
+  color: #999;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 8px;
+  line-height: 1;
+  z-index: 1;
+  min-width: 36px; min-height: 36px;
+  display: flex; align-items: center; justify-content: center;
+}
+.city-picker-search .search-clear:hover { color: #555; }
+.city-picker-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 6px 16px;
+  -webkit-overflow-scrolling: touch;
+}
+.city-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  border-radius: 8px;
+  min-height: 44px;
+  -webkit-tap-highlight-color: transparent;
+}
+.city-picker-item:active { background: var(--bg-card-alt); }
+.city-picker-info { flex: 1; min-width: 0; }
+.city-picker-name { font-size: 14px; font-weight: 500; }
+.city-picker-district { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+.city-picker-check { font-weight: 700; font-size: 16px; flex-shrink: 0; }
+.city-picker-empty {
+  text-align: center;
+  padding: 30px 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.city-manager-divider {
+  padding: 8px 16px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.city-picker-item.saved-item { justify-content: space-between; }
+.city-picker-item.saved-item.active {
+  background: var(--theme-primary-glass);
+}
+.city-remove-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  border-radius: 50%;
+  transition: color 0.15s, background 0.15s;
+  min-width: 36px; min-height: 36px;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.city-remove-btn:hover { color: #ea4335; background: rgba(234,67,53,0.08); }
+.city-picker-check.saved {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--theme-primary);
+}
+
+/* ============================================
+   液态玻璃 主题覆盖（移动端）
+   ============================================ */
+.is-liquid .action-btn {
+  width: 40px; height: 40px;
   border-radius: 50%;
   background: rgba(255,255,255,0.35);
   backdrop-filter: blur(20px) saturate(180%);
@@ -785,10 +971,7 @@ export default {
     0 4px 20px var(--theme-primary-glow);
   transform: translateY(-1px);
 }
-.is-liquid .action-btn:active {
-  transform: scale(0.95);
-}
-/* 液态玻璃深色模式 */
+.is-liquid .action-btn:active { transform: scale(0.93); }
 .is-dark.is-liquid .action-btn {
   background: rgba(255,255,255,0.06);
   border-color: rgba(255,255,255,0.08);
@@ -805,12 +988,11 @@ export default {
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.05),
     0 4px 20px rgba(0,0,0,0.35);
-  transform: translateY(-1px);
 }
 
-/* 英雄区 */
+/* 液态-英雄区 */
 .hero-section.lg-hero {
-  border-radius: 28px;
+  border-radius: 24px;
   background: rgba(255,255,255,0.25);
   backdrop-filter: blur(40px) saturate(180%);
   -webkit-backdrop-filter: blur(40px) saturate(180%);
@@ -828,13 +1010,11 @@ export default {
     0 8px 32px rgba(0,0,0,0.3);
   color: #e0e0e0;
 }
-.hero-section.lg-hero .hero-ring {
-  display: none;
-}
+.hero-section.lg-hero .hero-ring { display: none; }
 
-/* 液态玻璃 - 详情卡片 */
+/* 液态-详情卡片 */
 .detail-item.lg-glass {
-  border-radius: 18px;
+  border-radius: 16px;
   background: rgba(255,255,255,0.35);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
@@ -851,9 +1031,9 @@ export default {
     0 2px 12px rgba(0,0,0,0.25);
 }
 
-/* 液态玻璃 - 预报卡片 */
+/* 液态-预报卡片 */
 .forecast-card.lg-glass {
-  border-radius: 20px;
+  border-radius: 16px;
   background: rgba(255,255,255,0.28);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
@@ -880,186 +1060,28 @@ export default {
   box-shadow: 0 4px 20px rgba(0,0,0,0.3);
 }
 
-/* 液态玻璃 - 城市选择弹窗（保留兼容） */
-.city-picker-card.lg-glass,
+/* 液态-城市管理面板（移动端） */
 .city-manager-card.lg-glass {
-  border-radius: 24px;
-  background: rgba(255,255,255,0.65);
+  border-radius: 24px 24px 0 0;
+  background: rgba(255,255,255,0.72);
   backdrop-filter: blur(44px) saturate(200%);
   -webkit-backdrop-filter: blur(44px) saturate(200%);
   border: 1px solid rgba(255,255,255,0.5);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.8),
-    0 16px 48px rgba(0,0,0,0.1);
+    0 -8px 40px rgba(0,0,0,0.1);
 }
-.is-dark .city-picker-card.lg-glass,
 .is-dark .city-manager-card.lg-glass {
-  background: rgba(28,28,32,0.75);
+  background: rgba(28,28,32,0.82);
   border-color: rgba(255,255,255,0.08);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.04),
-    0 16px 48px rgba(0,0,0,0.5);
+    0 -8px 40px rgba(0,0,0,0.5);
 }
 
-/* ============================================
-   城市选择弹窗（基础布局，主题样式见 global.css）
-   ============================================ */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.city-picker-card {
-  width: 380px;
-  max-width: 90vw;
-  max-height: 70vh;
-  display: flex;
-  flex-direction: column;
-}
-.city-picker-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 18px;
-  font-size: 15px;
-  font-weight: 600;
-}
-.city-picker-close {
-  background: none;
-  border: none;
-  font-size: 18px;
-  cursor: pointer;
-  padding: 0 4px;
-  line-height: 1;
-}
-.city-picker-search {
-  margin: 12px 16px;
-  flex-shrink: 0;
-}
-.city-picker-search.metro-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.city-picker-search .search-icon {
-  position: absolute;
-  left: 10px;
-  width: 16px;
-  height: 16px;
-  color: #aaa;
-  pointer-events: none;
-  z-index: 1;
-}
-.city-picker-search .metro-search-input {
-  padding-left: 32px !important;
-  padding-right: 32px !important;
-}
-.city-picker-search .search-clear {
-  position: absolute;
-  right: 4px;
-  border: none;
-  background: none;
-  color: #999;
-  cursor: pointer;
-  font-size: 14px;
-  padding: 4px 6px;
-  line-height: 1;
-  z-index: 1;
-}
-.city-picker-search .search-clear:hover {
-  color: #555;
-}
-.city-picker-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 0 8px 8px;
-}
-.city-picker-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.city-picker-item.auto-locate {
-  padding-bottom: 14px;
-}
-.city-picker-info {
-  flex: 1;
-  min-width: 0;
-}
-.city-picker-name {
-  font-size: 14px;
-  font-weight: 500;
-}
-.city-picker-district {
-  font-size: 12px;
-  margin-top: 1px;
-}
-.city-picker-check {
-  font-weight: 700;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-.city-picker-empty {
-  text-align: center;
-  padding: 30px 0;
-  font-size: 13px;
-}
-
-/* ============================================
-   城市切换标签
-   ============================================ */
-.city-tabs {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: none;
-}
-.city-tabs::-webkit-scrollbar { display: none; }
-
-.city-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 14px;
-  border: 1px solid var(--border-light);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
-  border-radius: 4px;
-}
-.city-tab:hover {
-  background: var(--bg-card-alt);
-  border-color: var(--theme-primary);
-  color: var(--theme-primary);
-}
-.city-tab.active {
-  background: var(--theme-primary);
-  border-color: var(--theme-primary);
-  color: #fff;
-}
-.city-tab-add {
-  border-style: dashed;
-  opacity: 0.7;
-}
-.city-tab-add:hover {
-  opacity: 1;
-}
-
-/* 液态玻璃标签 */
+/* 液态-城市标签 */
 .city-tab.lg-tab {
-  border-radius: 20px;
+  border-radius: 18px;
   background: rgba(255,255,255,0.25);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -1094,95 +1116,130 @@ export default {
 }
 
 /* ============================================
-   城市管理面板 额外样式
+   ≥480px 大屏手机 / 小 tablet
    ============================================ */
-.city-manager-card {
-  width: 400px;
-  max-width: 92vw;
-  max-height: 72vh;
-  display: flex;
-  flex-direction: column;
-}
-.city-manager-divider {
-  padding: 8px 16px 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-.city-picker-item.saved-item {
-  justify-content: space-between;
-}
-.city-picker-item.saved-item.active {
-  background: var(--theme-primary-glass);
-  border-radius: 4px;
-}
-.city-remove-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  border-radius: 4px;
-  transition: color 0.15s, background 0.15s;
-}
-.city-remove-btn:hover {
-  color: #ea4335;
-  background: rgba(234,67,53,0.08);
-}
-.city-picker-check.saved {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--theme-primary);
-}
+@media (min-width: 480px) {
+  .weather-page { padding: 8px 16px 24px; }
 
-/* 液态玻璃 - 城市管理面板 */
-.city-manager-card.lg-glass {
-  border-radius: 24px;
-  background: rgba(255,255,255,0.65);
-  backdrop-filter: blur(44px) saturate(200%);
-  -webkit-backdrop-filter: blur(44px) saturate(200%);
-  border: 1px solid rgba(255,255,255,0.5);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.8),
-    0 16px 48px rgba(0,0,0,0.1);
-}
-.is-dark .city-manager-card.lg-glass {
-  background: rgba(28,28,32,0.75);
-  border-color: rgba(255,255,255,0.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.04),
-    0 16px 48px rgba(0,0,0,0.5);
+  .city-name { font-size: 20px; }
+  .action-btn { width: 42px; height: 42px; }
+  .is-liquid .action-btn { width: 44px; height: 44px; }
+  .city-tab { font-size: 13px; padding: 7px 16px; }
+
+  .hero-section { padding: 28px 20px 24px; border-radius: 10px; }
+  .hero-icon { font-size: 64px; }
+  .hero-temp { font-size: 56px; }
+  .hero-temp-low { font-size: 28px; }
+  .hero-ring-1 { width: 220px; height: 220px; top: -70px; right: -50px; }
+  .hero-ring-2 { width: 150px; height: 150px; bottom: -50px; left: -35px; }
+
+  .detail-grid { gap: 10px; }
+  .forecast-list { gap: 10px; }
+  .fc-icon { font-size: 36px; }
+
+  .city-manager-card {
+    max-width: 420px;
+    border-radius: 16px 16px 0 0;
+  }
+  .city-manager-card.lg-glass { border-radius: 24px 24px 0 0; }
+
+  .modal-overlay { align-items: flex-end; }
 }
 
 /* ============================================
-   响应式
+   ≥768px 平板横屏
    ============================================ */
-@media (max-width: 768px) {
-  .weather-page { padding: 8px 12px 16px; }
-  .hero-section { padding: 24px 16px 22px; }
-  .hero-icon { font-size: 56px; }
-  .hero-temp { font-size: 48px; }
-  .hero-temp-low { font-size: 26px; }
-  .detail-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .forecast-list { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 768px) {
+  .weather-page {
+    max-width: 780px;
+    padding: 12px 20px 32px;
+  }
+
+  .weather-loading, .weather-error { min-height: 320px; }
+  .loading-spinner { width: 36px; height: 36px; }
+
+  .city-name { font-size: 22px; letter-spacing: 1px; }
+  .city-tab { font-size: 13px; padding: 8px 18px; min-height: 36px; }
+
+  .hero-section { padding: 32px 24px 28px; border-radius: 12px; }
+  .hero-icon { font-size: 72px; margin-bottom: 8px; }
+  .hero-temp { font-size: 64px; letter-spacing: -2px; }
+  .hero-temp-divider { font-size: 28px; }
+  .hero-temp-low { font-size: 32px; }
+  .hero-desc { font-size: 16px; letter-spacing: 1px; }
+  .hero-date { font-size: 13px; }
+  .hero-ring-1 { width: 260px; height: 260px; top: -80px; right: -60px; }
+  .hero-ring-2 { width: 180px; height: 180px; bottom: -60px; left: -40px; }
+  .hero-section.lg-hero { border-radius: 28px; }
+
+  /* 平板及以上：4列详情网格 */
+  .detail-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .detail-item { padding: 14px 10px; border-radius: 6px; }
+  .detail-item.lg-glass { border-radius: 18px; }
+
+  /* 平板及以上：4列预报 */
+  .forecast-list {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+  .forecast-card { padding: 16px 10px; border-radius: 6px; }
+  .forecast-card:hover { transform: translateY(-2px); }
+  .forecast-card.lg-glass { border-radius: 20px; }
+  .fc-icon { font-size: 38px; }
+  .fc-high { font-size: 18px; }
+  .fc-desc { min-height: 30px; }
+  .section-title { font-size: 15px; margin-bottom: 12px; }
+
+  /* 平板及以上：弹窗居中 */
+  .modal-overlay { align-items: center; }
+  .city-manager-card {
+    width: 400px;
+    max-width: 90vw;
+    max-height: 70vh;
+    border-radius: 12px;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.18);
+  }
+  .city-manager-card.lg-glass { border-radius: 24px; }
+  .city-picker-search { margin: 12px 16px; }
+  .city-picker-search .metro-search-input { height: auto; font-size: 14px; border-radius: 4px; }
 }
-@media (max-width: 480px) {
-  .weather-page { padding: 4px 8px 12px; }
-  .hero-section { padding: 20px 12px 18px; border-radius: 14px; }
-  .hero-icon { font-size: 44px; }
-  .hero-temp { font-size: 38px; }
-  .hero-temp-low { font-size: 20px; }
-  .hero-temp-divider { font-size: 20px; }
-  .hero-desc { font-size: 14px; }
-  .detail-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .detail-item { padding: 10px 6px; }
-  .forecast-list { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-  .fc-icon { font-size: 28px; }
-  .fc-high { font-size: 16px; }
-  .fc-low { font-size: 12px; }
+
+/* ============================================
+   ≥1024px 桌面大屏
+   ============================================ */
+@media (min-width: 1024px) {
+  .weather-page {
+    max-width: 900px;
+    padding: 16px 24px 36px;
+  }
+
+  .city-name { font-size: 24px; }
+
+  .hero-section { padding: 40px 28px 32px; border-radius: 14px; }
+  .hero-icon { font-size: 80px; }
+  .hero-temp { font-size: 72px; }
+  .hero-temp-low { font-size: 34px; }
+  .hero-desc { font-size: 17px; }
+  .hero-ring-1 { width: 300px; height: 300px; top: -90px; right: -70px; }
+  .hero-ring-2 { width: 200px; height: 200px; bottom: -70px; left: -50px; }
+
+  .detail-grid { gap: 14px; }
+  .detail-item { padding: 16px 12px; }
+  .detail-label { font-size: 12px; }
+  .detail-value { font-size: 14px; }
+
+  .forecast-list { gap: 14px; }
+  .forecast-card { padding: 18px 12px; }
+  .fc-icon { font-size: 42px; }
+  .fc-high { font-size: 20px; }
+  .fc-low { font-size: 15px; }
+  .fc-desc { font-size: 12px; min-height: 32px; }
+  .fc-wind { font-size: 11px; }
+
+  .city-manager-card { width: 420px; }
 }
 </style>

@@ -404,6 +404,20 @@ export default {
 .metro-sidebar > * { position: relative; z-index: 1; }
 .metro-sidebar.collapsed { width: 60px; }
 
+/* 收窄模式（仅 Metro）：Logo 图标居中 */
+.metro-layout:not(.is-liquid-glass) .metro-sidebar.collapsed .metro-logo {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* 收窄模式（仅 Metro）：导航项图标居中，去掉左右内边距 */
+.metro-layout:not(.is-liquid-glass) .metro-sidebar.collapsed .metro-nav-item {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
 /* 液态玻璃：侧边栏改为圆角浮动卡片（移除默认右边框） */
 .metro-layout.is-liquid-glass .metro-sidebar {
   border-right: none;
