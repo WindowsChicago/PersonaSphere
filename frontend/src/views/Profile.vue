@@ -73,8 +73,8 @@
               </div>
             </div>
 
-            <!-- 主题色（自定义模式下生效） -->
-            <div v-if="themeStore.colorMode === 'custom'" style="margin-bottom:14px;">
+            <!-- 主题色 -->
+            <div style="margin-bottom:14px;">
               <label class="form-label">主题色</label>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
                 <button v-for="c in presetColors" :key="c.value"
@@ -88,34 +88,74 @@
               </div>
             </div>
 
-            <!-- 亚克力模糊 -->
+            <!-- 模糊 -->
             <div style="margin-bottom:14px;">
-              <label class="form-label">亚克力模糊：{{ themeStore.acrylicBlur }}px</label>
+              <label class="form-label">{{ themeStore.themeMode === 'liquidGlass' ? '玻璃' : '亚克力' }}模糊：{{ themeStore.acrylicBlur }}px</label>
               <input type="range" :value="themeStore.acrylicBlur" @input="themeStore.acrylicBlur = +$event.target.value"
                 min="0" max="50" step="2" style="width:100%;" />
             </div>
 
-            <!-- 亚克力透明度 -->
+            <!-- 透明度 -->
             <div style="margin-bottom:14px;">
-              <label class="form-label">亚克力透明度</label>
+              <label class="form-label">{{ themeStore.themeMode === 'liquidGlass' ? '玻璃' : '亚克力' }}透明度：{{ Math.round(themeStore.acrylicOpacity * 100) }}%</label>
               <input type="range" :value="themeStore.acrylicOpacity" @input="themeStore.acrylicOpacity = +$event.target.value"
                 min="0.2" max="0.95" step="0.05" style="width:100%;" />
             </div>
 
+            <!-- 液态玻璃模糊等级 -->
+            <div v-if="themeStore.themeMode === 'liquidGlass'" style="margin-bottom:14px;">
+              <label class="form-label">玻璃模糊等级</label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button
+                  v-for="opt in blurLevelOptions"
+                  :key="opt.value"
+                  class="btn btn-sm"
+                  :class="themeStore.liquidGlassBlurLevel === opt.value ? 'btn-primary' : 'btn-secondary'"
+                  @click="themeStore.liquidGlassBlurLevel = opt.value"
+                  :title="opt.desc"
+                >{{ opt.label }}</button>
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">
+                {{ currentBlurLevelDesc }}
+              </div>
+            </div>
 
-            <!-- 全局壁纸（macOS 26 风格） -->
+            <!-- 全局壁纸 -->
             <div style="margin-bottom:14px;">
               <label class="form-label">全局壁纸</label>
-              <div v-if="themeStore.wallpaper" style="position:relative;margin-bottom:8px;border-radius:12px;overflow:hidden;">
-                <img :src="themeStore.wallpaper" style="width:100%;height:80px;object-fit:cover;display:block;" alt="壁纸预览" />
-                <button @click="removeWallpaper" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.5);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1;">✕</button>
+              <!-- 壁纸模式切换 -->
+              <div style="display:flex;gap:8px;margin-bottom:8px;">
+                <button
+                  class="btn btn-sm"
+                  :class="themeStore.wallpaperMode === 'default' ? 'btn-primary' : 'btn-secondary'"
+                  @click="setWallpaperMode('default')"
+                  style="flex:1;"
+                >默认壁纸</button>
+                <button
+                  class="btn btn-sm"
+                  :class="themeStore.wallpaperMode === 'custom' ? 'btn-primary' : 'btn-secondary'"
+                  @click="setWallpaperMode('custom')"
+                  style="flex:1;"
+                >自定义壁纸</button>
               </div>
-              <div style="display:flex;gap:8px;">
-                <button class="btn btn-accent btn-sm" @click="$refs.wallpaperInput.click()">
-                  <span v-html="$icons.upload" style="vertical-align:middle;margin-right:4px;"></span>{{ themeStore.wallpaper ? '更换壁纸' : '选择壁纸' }}
-                </button>
-                <button v-if="themeStore.wallpaper" class="btn btn-secondary btn-sm" @click="removeWallpaper">清除壁纸</button>
-                <input ref="wallpaperInput" type="file" accept="image/*" style="display:none;" @change="handleWallpaperUpload" />
+              <!-- 自定义壁纸模式下显示上传/预览 -->
+              <template v-if="themeStore.wallpaperMode === 'custom'">
+                <div v-if="themeStore.wallpaper" style="position:relative;margin-bottom:8px;border-radius:12px;overflow:hidden;">
+                  <img :src="themeStore.wallpaper" style="width:100%;height:80px;object-fit:cover;display:block;" alt="壁纸预览" />
+                  <button @click="removeWallpaper" style="position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.5);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1;">✕</button>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button class="btn btn-accent btn-sm" @click="$refs.wallpaperInput.click()">
+                    <span v-html="$icons.upload" style="vertical-align:middle;margin-right:4px;"></span>{{ themeStore.wallpaper ? '更换壁纸' : '选择壁纸' }}
+                  </button>
+                  <button v-if="themeStore.wallpaper" class="btn btn-secondary btn-sm" @click="removeWallpaper">清除壁纸</button>
+                  <input ref="wallpaperInput" type="file" accept="image/*" style="display:none;" @change="handleWallpaperUpload" />
+                </div>
+              </template>
+              <!-- 默认壁纸模式下显示当前默认壁纸预览 -->
+              <div v-else style="position:relative;margin-bottom:8px;border-radius:12px;overflow:hidden;">
+                <img :src="currentDefaultWallpaper" style="width:100%;height:80px;object-fit:cover;display:block;" alt="默认壁纸预览" />
+                <span style="position:absolute;bottom:4px;left:8px;background:rgba(0,0,0,0.55);color:#fff;font-size:11px;padding:2px 8px;border-radius:10px;">跟随主题自动切换</span>
               </div>
             </div>
 
@@ -173,7 +213,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
-import { theme, PRESET_COLORS, resetTheme as resetThemeAction, setAccentColor as setColor } from '../store/theme'
+import { theme, PRESET_COLORS, resetTheme as resetThemeAction, setAccentColor as setColor, getEffectiveWallpaper } from '../store/theme'
 
 export default {
   name: 'Profile',
@@ -198,7 +238,22 @@ export default {
       presetColors: PRESET_COLORS,
       exportingVcf: false,
       importingVcf: false,
-      wallpaperUploading: false
+      wallpaperUploading: false,
+      blurLevelOptions: [
+        { value: 'auto', label: '自动', desc: '根据屏幕大小自动选择模糊等级' },
+        { value: 'high', label: '高', desc: '强模糊 (卡片 blur 44px)，磨砂质感最佳' },
+        { value: 'medium', label: '中', desc: '中等模糊 (卡片 blur 14px)，平衡质感与性能' },
+        { value: 'low', label: '低', desc: '轻度模糊 (卡片 blur 6px)，侧重性能' }
+      ]
+    }
+  },
+  computed: {
+    currentDefaultWallpaper() {
+      return getEffectiveWallpaper()
+    },
+    currentBlurLevelDesc() {
+      const opt = this.blurLevelOptions.find(o => o.value === this.themeStore.liquidGlassBlurLevel)
+      return opt ? opt.desc : ''
     }
   },
   created() {
@@ -312,6 +367,9 @@ export default {
       toast.success('主题已恢复默认')
     },
     // ========== 全局壁纸 ==========
+    setWallpaperMode(mode) {
+      theme.wallpaperMode = mode
+    },
     async handleWallpaperUpload(e) {
       const file = e.target.files[0]
       if (!file) return
@@ -323,6 +381,7 @@ export default {
         const data = res.data || res
         if (data.code === 200) {
           theme.wallpaper = data.data.url
+          theme.wallpaperMode = 'custom'
           toast.success('壁纸已应用')
         } else {
           toast.error(data.message || '上传失败')
@@ -337,13 +396,12 @@ export default {
     async removeWallpaper() {
       try {
         await api.deleteWallpaper(this.userId)
-        theme.wallpaper = ''
-        toast.success('壁纸已清除')
       } catch (e) {
         // 即使后端删除失败也清除本地
-        theme.wallpaper = ''
-        toast.success('壁纸已清除')
       }
+      theme.wallpaper = ''
+      theme.wallpaperMode = 'default'
+      toast.success('已恢复默认壁纸')
     },
     // ========== 数据备份与导出 ==========
     /** 导出联系人数据为 JSON 备份 */

@@ -16,6 +16,26 @@ export const PRESET_COLORS = [
   { name: '石墨', value: '#4b5563' }
 ]
 
+// ============================================
+// 默认壁纸映射表
+// ============================================
+const DEFAULT_WALLPAPERS = {
+  metro: {
+    light: '/wallpaper/metro.jpg',
+    dark: '/wallpaper/metro-dark.jpg'
+  },
+  liquidGlass: {
+    light: {
+      mobile: '/wallpaper/liquid-glass-mobile.jpg',
+      desktop: '/wallpaper/liquid-glass-desktop.jpg'
+    },
+    dark: {
+      mobile: '/wallpaper/liquid-glass-mobile-dark.jpg',
+      desktop: '/wallpaper/liquid-glass-desktop-dark.jpg'
+    }
+  }
+}
+
 // 默认配置
 const defaults = {
   accentColor: '#1a73e8',
@@ -28,23 +48,59 @@ const defaults = {
   darkModeAuto: false,
   darkModeStart: '20:00',
   darkModeEnd: '06:00',
-  wallpaper: ''             // 全局壁纸 URL（空 = 无壁纸）
+  wallpaper: '',            // 自定义壁纸 URL（用户上传的）
+  wallpaperMode: 'default', // 'default' | 'custom'
+  liquidGlassBlurLevel: 'auto'  // 'auto' | 'high' | 'medium' | 'low'
 }
 
 function loadSettings() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved) return { ...defaults, ...JSON.parse(saved) }
+    if (saved) {
+      const parsed = JSON.parse(saved)
+      // 向后兼容：旧版有 wallpaper 但无 wallpaperMode 时，自动设为 custom
+      if (parsed.wallpaper && !parsed.wallpaperMode) {
+        parsed.wallpaperMode = 'custom'
+      }
+      return { ...defaults, ...parsed }
+    }
   } catch (e) { /* ignore */ }
   return { ...defaults }
 }
 
 export const theme = reactive(loadSettings())
 
-// 持久化
+// 设备类型（非持久化，运行时动态检测）
+theme.isMobile = window.innerWidth < 768
+theme.isUltraSmall = window.innerWidth <= 480
+
+// 持久化（排除运行时字段）
 watch(theme, (val) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(val))
+  const { isMobile, isUltraSmall, ...toSave } = val
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave))
 }, { deep: true })
+
+// ============================================
+// 获取当前有效壁纸 URL
+// ============================================
+export function getEffectiveWallpaper() {
+  // 用户自定义壁纸优先
+  if (theme.wallpaperMode === 'custom' && theme.wallpaper) {
+    return theme.wallpaper
+  }
+  // 默认壁纸：根据主题、深色模式、设备类型选择
+  const isMobile = theme.isMobile
+  const isDark = theme.darkMode
+  const isLiquid = theme.themeMode === 'liquidGlass'
+
+  if (isLiquid) {
+    const device = isMobile ? 'mobile' : 'desktop'
+    const mode = isDark ? 'dark' : 'light'
+    return DEFAULT_WALLPAPERS.liquidGlass[mode][device]
+  } else {
+    return isDark ? DEFAULT_WALLPAPERS.metro.dark : DEFAULT_WALLPAPERS.metro.light
+  }
+}
 
 // ============================================
 // 应用 CSS 变量到 :root
@@ -73,8 +129,13 @@ function applyCSSVariables() {
 
   // 侧边栏亚克力
   root.style.setProperty('--sidebar-blur', theme.acrylicBlur + 'px')
-  // 亚克力背景图：仅液态玻璃随壁纸，Metro 不显示
-  root.style.setProperty('--sidebar-bg-image', (isLiquid && theme.wallpaper) ? `url(${theme.wallpaper})` : 'none')
+  // 全局玻璃模糊缩放系数：acrylicBlur / 24（24=中性点，scale=1.0）
+  root.style.setProperty('--glass-blur-scale', (theme.acrylicBlur / 24).toFixed(3))
+  // 全局玻璃透明度缩放系数：acrylicOpacity / 0.65（0.65=中性点，scale=1.0）
+  root.style.setProperty('--glass-opacity-scale', (theme.acrylicOpacity / 0.65).toFixed(3))
+  // 亚克力背景图：使用有效壁纸
+  const effWallpaper = getEffectiveWallpaper()
+  root.style.setProperty('--sidebar-bg-image', isLiquid ? `url(${effWallpaper})` : 'none')
 
   // 多彩/自定义模式
   if (theme.colorMode === 'custom') {
@@ -135,13 +196,22 @@ function applyCSSVariables() {
     root.classList.remove('dark-mode')
   }
 
-  // 全局壁纸
-  if (theme.wallpaper) {
-    root.style.setProperty('--wallpaper-url', `url(${theme.wallpaper})`)
-    root.classList.add('has-wallpaper')
-  } else {
-    root.style.setProperty('--wallpaper-url', 'none')
-    root.classList.remove('has-wallpaper')
+  // 全局壁纸：默认壁纸始终生效，若用户设置了自定义壁纸则优先使用
+  root.style.setProperty('--wallpaper-url', `url(${effWallpaper})`)
+  root.classList.add('has-wallpaper')
+
+  // 液态玻璃模糊等级 class（仅在液态玻璃主题下生效）
+  const blurClasses = ['lg-blur-high', 'lg-blur-medium', 'lg-blur-low']
+  blurClasses.forEach(c => root.classList.remove(c))
+  if (isLiquid) {
+    let effectiveBlur = theme.liquidGlassBlurLevel
+    if (effectiveBlur === 'auto') {
+      // 自动模式：根据屏幕尺寸选择
+      if (theme.isUltraSmall) effectiveBlur = 'low'
+      else if (theme.isMobile) effectiveBlur = 'medium'
+      else effectiveBlur = 'high'
+    }
+    root.classList.add('lg-blur-' + effectiveBlur)
   }
 }
 
@@ -255,6 +325,10 @@ watch(() => theme.colorMode, applyCSSVariables)
 watch(() => theme.themeMode, applyCSSVariables)
 watch(() => theme.darkMode, applyCSSVariables)
 watch(() => theme.wallpaper, applyCSSVariables)
+watch(() => theme.wallpaperMode, applyCSSVariables)
+watch(() => theme.liquidGlassBlurLevel, applyCSSVariables)
+watch(() => theme.isMobile, applyCSSVariables)
+watch(() => theme.isUltraSmall, applyCSSVariables)
 watch(() => theme.darkModeAuto, (val) => {
   if (val) startAutoSwitch()
   else { stopAutoSwitch(); theme.darkMode = false }

@@ -24,6 +24,7 @@
               <svg v-else-if="item.icon==='bell'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
               <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
+              <svg v-else-if="item.icon==='weather'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
             </span>
             <span v-show="showLogoText" class="nav-label">{{ item.title }}</span>
           </router-link>
@@ -42,6 +43,7 @@
             <svg v-else-if="item.icon==='bell'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
             <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
+              <svg v-else-if="item.icon==='weather'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
           </span>
           <span v-show="showLogoText" class="nav-label">{{ item.title }}</span>
           <span v-if="isActive(item.path)" class="nav-indicator"></span>
@@ -142,7 +144,7 @@
 
 <script>
 import api from '../api'
-import { theme } from '../store/theme'
+import { theme, getEffectiveWallpaper } from '../store/theme'
 import { toast } from '../utils/toast'
 import ToastContainer from '../components/ToastContainer.vue'
 
@@ -162,6 +164,7 @@ export default {
       themeStore: theme,
       menuItems: [
         { path: '/Home', title: '开始', icon: 'home' },
+        { path: '/Weather', title: '天气', icon: 'weather' },
         { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
         { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
         { path: '/BlackCtList', title: '黑名单', icon: 'block' },
@@ -176,6 +179,12 @@ export default {
             { path: '/Home', title: '开始', icon: 'home' },
             { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
             { path: '/AddNewCt', title: '添加联系人', icon: 'add' }
+          ]
+        },
+        {
+          label: '天气',
+          items: [
+            { path: '/Weather', title: '天气', icon: 'weather' }
           ]
         },
         {
@@ -240,6 +249,7 @@ export default {
       // 不在侧边栏中的页面标题映射（如详情页）
       const pageTitles = {
         '/DetailCt': '联系人详情',
+        '/DetailMatter': '事项详情',
         '/Weather': '天气'
       }
       return pageTitles[this.$route.path] || ''
@@ -250,9 +260,10 @@ export default {
     },
     layoutBgStyle() {
       // Metro 桌面端：壁纸铺在侧边栏背后，作为 backdrop-filter 采样源
-      if (this.isLiquidGlass || !this.themeStore.wallpaper) return {}
+      const effWallpaper = getEffectiveWallpaper()
+      if (this.isLiquidGlass) return {}
       return {
-        backgroundImage: `url(${this.themeStore.wallpaper})`,
+        backgroundImage: `url(${effWallpaper})`,
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundAttachment: 'fixed'
@@ -268,6 +279,9 @@ export default {
     isActive(path) { return this.$route.path === path },
     checkScreenSize() {
       this.isMobile = window.innerWidth < 768
+      // 同步到全局主题，触发壁纸/模糊等级自动切换
+      theme.isMobile = this.isMobile
+      theme.isUltraSmall = window.innerWidth <= 480
       if (this.isMobile) {
         this.isCollapse = false
       }
@@ -416,6 +430,15 @@ export default {
   justify-content: center;
   padding-left: 0;
   padding-right: 0;
+}
+
+/* 收窄模式（液态玻璃）：导航胶囊按钮居中，去掉左右内边距 */
+.metro-layout.is-liquid-glass .metro-sidebar.collapsed .metro-nav-item {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+  margin-left: 8px;
+  margin-right: 8px;
 }
 
 /* 液态玻璃：侧边栏改为圆角浮动卡片（移除默认右边框） */

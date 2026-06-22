@@ -1015,8 +1015,8 @@ export default {
   width: 100%;
   max-width: 400px;
   background: rgba(255,255,255,0.48);
-  backdrop-filter: blur(54px) saturate(200%);
-  -webkit-backdrop-filter: blur(54px) saturate(200%);
+  backdrop-filter: blur(calc(54px * var(--glass-blur-scale))) saturate(200%);
+  -webkit-backdrop-filter: blur(calc(54px * var(--glass-blur-scale))) saturate(200%);
   border-radius: 32px;
   padding: 40px 32px 36px;
   border: 1px solid transparent;
@@ -1088,8 +1088,8 @@ export default {
 .lg-error {
   background: rgba(234,67,53,0.1);
   border: 1px solid rgba(234,67,53,0.2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(calc(12px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(12px * var(--glass-blur-scale)));
   border-radius: 16px;
   color: #cf1322;
   padding: 10px 16px;
@@ -1119,8 +1119,8 @@ export default {
   display: flex;
   align-items: center;
   background: rgba(255,255,255,0.5);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(calc(10px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(10px * var(--glass-blur-scale)));
   border: 1px solid rgba(0,0,0,0.08);
   border-radius: 18px;
   transition: all 0.25s ease;
@@ -1318,8 +1318,8 @@ export default {
   inset: 0;
   z-index: 999;
   background: rgba(0,0,0,0.5);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(calc(30px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(30px * var(--glass-blur-scale)));
   display: flex;
   align-items: center;
   justify-content: center;

@@ -3,7 +3,7 @@
     <!-- 仪表盘：天气 + 统计 -->
     <div class="dashboard-row">
       <!-- 天气信息 -->
-      <div class="weather-card" @click="$router.push('/Weather')" title="点击查看详细天气">
+      <div class="weather-card" @click="$router.push('/Weather')" title="点击查看详细天气 · 长按管理城市" @touchstart="onCardTouchStart" @touchmove="onCardTouchMove" @touchend="onCardTouchEnd">
         <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;flex:1;text-align:center;">获取天气中...</div>
         <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;flex:1;text-align:center;">{{ weatherError }}</div>
         <template v-else>
@@ -16,20 +16,29 @@
               </button>
             </div>
           </div>
-          <div v-for="(day, idx) in weatherDays" :key="idx" class="weather-day">
+          <div v-for="(day, idx) in weatherDays.slice(0, 3)" :key="idx" class="weather-day">
             <div style="font-size:13px;">{{ day.label }}</div>
             <div class="weather-icon">{{ day.icon }}</div>
             <div class="weather-temp">{{ day.temp }}</div>
             <div style="font-size:10px;opacity:0.8;">{{ day.desc }}</div>
+          </div>
+          <!-- 上下箭头（预报卡片右边） -->
+          <div class="weather-card-arrows" v-if="weatherCityCount > 0" @click.stop>
+            <button class="weather-arrow-btn" @click="prevWeatherCity" title="上一个城市">
+              <span class="arrow-icon arrow-up">▲</span>
+            </button>
+            <button class="weather-arrow-btn" @click="nextWeatherCity" title="下一个城市">
+              <span class="arrow-icon arrow-down">▼</span>
+            </button>
           </div>
         </template>
       </div>
 
       <!-- 城市选择弹窗 -->
       <div v-if="showCityPicker" class="modal-overlay" @click.self="showCityPicker = false">
-        <div class="city-picker-card">
+        <div class="city-picker-card" :class="{ 'lg-glass': themeStore.themeMode === 'liquidGlass' }">
           <div class="city-picker-header">
-            <span>选择城市</span>
+            <span>管理城市</span>
             <button class="city-picker-close" @click="showCityPicker = false">✕</button>
           </div>
           <div class="metro-search city-picker-search">
@@ -44,29 +53,46 @@
             <button v-if="citySearchKeyword" class="search-clear" @click="citySearchKeyword='';citySearchResults=[]">✕</button>
           </div>
           <div class="city-picker-list">
-            <!-- 自动定位选项 -->
-            <div class="city-picker-item auto-locate" @click="selectAutoLocation">
+            <!-- 自动定位（非搜索模式） -->
+            <div v-if="!citySearchKeyword" class="city-picker-item auto-locate" :class="{ active: weatherActiveIndex === -1 }" @click="selectAutoLocation">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>
               <div class="city-picker-info">
                 <div class="city-picker-name">自动定位</div>
                 <div class="city-picker-district">根据IP自动获取当前位置</div>
               </div>
-              <span v-if="!weatherAdcode" class="city-picker-check">✓</span>
+              <span v-if="weatherActiveIndex === -1" class="city-picker-check">✓</span>
             </div>
+            <!-- 已保存城市（非搜索模式） -->
+            <template v-if="!citySearchKeyword">
+              <div
+                v-for="(city, idx) in weatherSavedCities"
+                :key="city.adcode"
+                class="city-picker-item saved-item"
+                :class="{ active: weatherActiveIndex === idx }"
+                @click="switchToCity(idx)"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                <div class="city-picker-info">
+                  <div class="city-picker-name">{{ city.name }}</div>
+                </div>
+                <button class="city-remove-btn" @click.stop="removeWeatherCity(idx)" title="移除">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </template>
             <!-- 搜索结果 -->
             <div
               v-for="item in citySearchResults"
               :key="item.adcode"
               class="city-picker-item"
-              :class="{ active: weatherAdcode === item.adcode }"
-              @click="selectCity(item)"
+              @click="addWeatherCity(item)"
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <div class="city-picker-info">
                 <div class="city-picker-name">{{ item.name }}</div>
                 <div class="city-picker-district">{{ item.district || '' }}</div>
               </div>
-              <span v-if="weatherAdcode === item.adcode" class="city-picker-check">✓</span>
+              <span v-if="isCityInList(item.adcode)" class="city-picker-check saved">已添加</span>
             </div>
             <div v-if="citySearchKeyword && citySearchResults.length === 0 && !citySearchLoading" class="city-picker-empty">
               未找到匹配的城市
@@ -210,11 +236,18 @@ export default {
       weatherDays: [],
       weatherLoading: true,
       weatherError: '',
+      weatherActiveIndex: -1,
+      weatherAutoName: '',
+      weatherSavedCities: [],
       showCityPicker: false,
       citySearchKeyword: '',
       citySearchResults: [],
       citySearchLoading: false,
       citySearchTimer: null,
+      touchStartX: 0,
+      touchStartY: 0,
+      longPressTimer: null,
+      longPressTriggered: false,
       statsCards: [],
       recentContacts: [],
       upcomingMatters: [],
@@ -229,6 +262,9 @@ export default {
         return this.statsCards.filter(s => s.key !== 'blocked' && s.key !== 'completed')
       }
       return this.statsCards
+    },
+    weatherCityCount() {
+      return this.weatherSavedCities.length
     }
   },
   created() {
@@ -371,39 +407,126 @@ export default {
       return dateStr
     },
     async initWeather() {
-      this.weatherCityName = localStorage.getItem('weatherCityName') || ''
-      this.weatherAdcode = localStorage.getItem('weatherAdcode') || ''
-      // 优先使用缓存（30分钟内有效），避免每次进入首页都重新请求
-      const cached = this._getWeatherCache()
-      if (cached) {
-        this.weatherDays = cached.days
-        this.weatherCityName = cached.cityName || this.weatherCityName
-        this.weatherLoading = false
-        return
-      }
+      // 从共享 localStorage 读取城市列表和当前索引
+      this._loadSharedCities()
       this.loadWeather()
+    },
+    _loadSharedCities() {
+      try {
+        const raw = localStorage.getItem('weatherSavedCities')
+        this.weatherSavedCities = raw ? JSON.parse(raw) : []
+      } catch (e) {
+        this.weatherSavedCities = []
+      }
+      try {
+        const idx = localStorage.getItem('weatherActiveCityIndex')
+        this.weatherActiveIndex = idx !== null ? parseInt(idx) : -1
+      } catch (e) {
+        this.weatherActiveIndex = -1
+      }
+      // 同步当前城市信息
+      this._syncCurrentCity()
+    },
+    _syncCurrentCity() {
+      if (this.weatherActiveIndex >= 0 && this.weatherActiveIndex < this.weatherSavedCities.length) {
+        const city = this.weatherSavedCities[this.weatherActiveIndex]
+        this.weatherCityName = city.name
+        this.weatherAdcode = city.adcode
+      } else {
+        this.weatherAdcode = ''
+        this.weatherCityName = this.weatherAutoName || ''
+        this.weatherActiveIndex = -1
+      }
+    },
+    prevWeatherCity() {
+      if (this.weatherSavedCities.length === 0) return
+      if (this.weatherActiveIndex <= -1) {
+        this.weatherActiveIndex = this.weatherSavedCities.length - 1
+      } else {
+        this.weatherActiveIndex = this.weatherActiveIndex - 1
+      }
+      this._applyCityChange()
+    },
+    nextWeatherCity() {
+      if (this.weatherSavedCities.length === 0) return
+      if (this.weatherActiveIndex >= this.weatherSavedCities.length - 1) {
+        this.weatherActiveIndex = -1
+      } else {
+        this.weatherActiveIndex = this.weatherActiveIndex + 1
+      }
+      this._applyCityChange()
+    },
+    _applyCityChange() {
+      localStorage.setItem('weatherActiveCityIndex', String(this.weatherActiveIndex))
+      this._syncCurrentCity()
+      this.loadWeather(true)
+    },
+    onCardTouchStart(e) {
+      this.touchStartX = e.changedTouches[0].clientX
+      this.touchStartY = e.changedTouches[0].clientY
+      this.longPressTriggered = false
+      this.longPressTimer = setTimeout(() => {
+        this.longPressTriggered = true
+        this.openCityPicker()
+      }, 500)
+    },
+    onCardTouchMove() {
+      if (this.longPressTimer) { clearTimeout(this.longPressTimer); this.longPressTimer = null }
+    },
+    onCardTouchEnd(e) {
+      if (this.longPressTimer) { clearTimeout(this.longPressTimer); this.longPressTimer = null }
+      if (this.longPressTriggered) return
+      if (this.weatherSavedCities.length === 0) return
+      const dx = e.changedTouches[0].clientX - this.touchStartX
+      const dy = e.changedTouches[0].clientY - this.touchStartY
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return
+      if (dx > 0) { this.prevWeatherCity() } else { this.nextWeatherCity() }
     },
     _getWeatherCache() {
       try {
-        const data = localStorage.getItem('weatherCacheData')
-        const time = localStorage.getItem('weatherCacheTime')
-        const adcode = localStorage.getItem('weatherCacheAdcode') || ''
-        if (!data || !time) return null
-        // 缓存1小时有效
-        if (Date.now() - parseInt(time) > 60 * 60 * 1000) return null
-        // 城市编码变了则缓存失效
-        if (adcode !== (this.weatherAdcode || '__auto__')) return null
-        return JSON.parse(data)
-      } catch (e) {
-        return null
-      }
+        const key = 'weatherCache_' + (this.weatherAdcode || '__auto__')
+        const raw = localStorage.getItem(key)
+        if (!raw) return null
+        const data = JSON.parse(raw)
+        if (Date.now() - data.time > 60 * 60 * 1000) return null
+        return data
+      } catch (e) { return null }
     },
-    _setWeatherCache(days, cityName) {
+    _setWeatherCache(rawForecast, cityName) {
       try {
-        localStorage.setItem('weatherCacheData', JSON.stringify({ days, cityName }))
-        localStorage.setItem('weatherCacheTime', Date.now().toString())
-        localStorage.setItem('weatherCacheAdcode', this.weatherAdcode || '__auto__')
+        const key = 'weatherCache_' + (this.weatherAdcode || '__auto__')
+        localStorage.setItem(key, JSON.stringify({
+          raw: rawForecast, time: Date.now(), cityName: cityName || this.weatherCityName
+        }))
       } catch (e) { /* ignore */ }
+    },
+    _processCardDays(rawForecast) {
+      const arr = rawForecast || []
+      const labels = ['今天', '明天', '后天', '大后天']
+      const emojiMap = (d) => {
+        if (!d) return '🌤️'
+        if (/雷/.test(d)) return '⛈️'; if (/雨/.test(d)) return '🌧️'
+        if (/雪/.test(d)) return '🌨️'; if (/暴|沙尘|扬沙|浮尘/.test(d)) return '🌪️'
+        if (/雾|霾|烟/.test(d)) return '🌫️'; if (/多云/.test(d)) return '⛅'
+        if (/阴/.test(d)) return '☁️'; if (/晴/.test(d)) return '☀️'
+        if (/风/.test(d)) return '💨'; if (/冰雹/.test(d)) return '🧊'
+        return '🌤️'
+      }
+      const result = []
+      for (let i = 0; i < Math.min(arr.length, 4); i++) {
+        const d = arr[i]
+        let dateStr = ''
+        if (d.date) { const p = d.date.split('-'); if (p.length === 3) dateStr = `${parseInt(p[1])}/${parseInt(p[2])}` }
+        const dayD = d.dayDesc || ''; const nightD = d.nightDesc || ''
+        const desc = (nightD && nightD !== dayD) ? dayD + '转' + nightD : dayD
+        result.push({
+          label: dateStr ? `${labels[i]} ${dateStr}` : labels[i],
+          icon: emojiMap(dayD),
+          temp: `${d.dayTemp ?? 0}°/${d.nightTemp ?? 0}°`,
+          desc
+        })
+      }
+      return result
     },
     async openCityPicker() {
       this.showCityPicker = true
@@ -433,28 +556,58 @@ export default {
         this.citySearchLoading = false
       }
     },
-    selectCity(item) {
-      this.weatherCityName = item.name
-      this.weatherAdcode = item.adcode
-      localStorage.setItem('weatherCityName', item.name)
-      localStorage.setItem('weatherAdcode', item.adcode)
+    switchToCity(idx) {
+      if (idx >= 0 && idx < this.weatherSavedCities.length) {
+        this.weatherActiveIndex = idx
+        this._syncCurrentCity()
+        localStorage.setItem('weatherActiveCityIndex', String(idx))
+      }
       this.showCityPicker = false
-      this.citySearchKeyword = ''
-      this.citySearchResults = []
       this.loadWeather(true)
     },
     selectAutoLocation() {
-      this.weatherCityName = ''
+      this.weatherActiveIndex = -1
       this.weatherAdcode = ''
-      localStorage.removeItem('weatherCityName')
-      localStorage.removeItem('weatherAdcode')
+      this.weatherCityName = ''
+      localStorage.setItem('weatherActiveCityIndex', '-1')
       this.showCityPicker = false
       this.citySearchKeyword = ''
       this.citySearchResults = []
       this.loadWeather(true)
     },
+    addWeatherCity(item) {
+      if (this.isCityInList(item.adcode)) {
+        // 已存在，直接切过去
+        const idx = this.weatherSavedCities.findIndex(c => c.adcode === item.adcode)
+        this.switchToCity(idx)
+        return
+      }
+      this.weatherSavedCities.push({ name: item.name, adcode: item.adcode })
+      this.weatherActiveIndex = this.weatherSavedCities.length - 1
+      localStorage.setItem('weatherSavedCities', JSON.stringify(this.weatherSavedCities))
+      localStorage.setItem('weatherActiveCityIndex', String(this.weatherActiveIndex))
+      this._syncCurrentCity()
+      this.showCityPicker = false
+      this.citySearchKeyword = ''
+      this.citySearchResults = []
+      this.loadWeather(true)
+    },
+    removeWeatherCity(idx) {
+      this.weatherSavedCities.splice(idx, 1)
+      if (this.weatherActiveIndex >= this.weatherSavedCities.length) {
+        this.weatherActiveIndex = this.weatherSavedCities.length > 0 ? this.weatherSavedCities.length - 1 : -1
+      }
+      localStorage.setItem('weatherSavedCities', JSON.stringify(this.weatherSavedCities))
+      localStorage.setItem('weatherActiveCityIndex', String(this.weatherActiveIndex))
+      this._syncCurrentCity()
+      this.loadWeather(true)
+    },
+    isCityInList(adcode) {
+      return this.weatherSavedCities.some(c => c.adcode === adcode)
+    },
     async refreshWeather() {
-      // 强制刷新，绕过缓存
+      this._loadSharedCities()
+      try { localStorage.removeItem('weatherCache_' + (this.weatherAdcode || '__auto__')) } catch (e) { /* ignore */ }
       await this.loadWeather(true)
     },
     async loadWeather(forceRefresh) {
@@ -462,7 +615,7 @@ export default {
       if (!forceRefresh) {
         const cached = this._getWeatherCache()
         if (cached) {
-          this.weatherDays = cached.days
+          this.weatherDays = this._processCardDays(cached.raw)
           this.weatherCityName = cached.cityName || this.weatherCityName
           this.weatherLoading = false
           return
@@ -478,63 +631,16 @@ export default {
 
         // 更新城市名（自动定位时存储，指定城市时以API返回为准）
         if (data.city) {
-          this.weatherCityName = data.city
           if (!this.weatherAdcode) {
-            // 自动定位模式：存储城市名
-            localStorage.setItem('weatherCityName', data.city)
-          } else {
-            // 已指定城市：也更新localStorage以保持一致
-            localStorage.setItem('weatherCityName', data.city)
+            this.weatherAutoName = data.city
+            this.weatherCityName = data.city
           }
         }
 
         const forecastArr = data.forecast || []
-        // ── 中文天气 → emoji 映射 ──
-        const emojiMap = (desc) => {
-          if (!desc) return '🌤️'
-          if (/雷/.test(desc)) return '⛈️'
-          if (/雨/.test(desc)) return '🌧️'
-          if (/雪/.test(desc)) return '🌨️'
-          if (/暴/.test(desc) || /沙尘|扬沙|浮尘/.test(desc)) return '🌪️'
-          if (/雾|霾|烟/.test(desc)) return '🌫️'
-          if (/多云/.test(desc)) return '⛅'
-          if (/阴/.test(desc)) return '☁️'
-          if (/晴/.test(desc)) return '☀️'
-          if (/风/.test(desc)) return '💨'
-          if (/冰雹/.test(desc)) return '🧊'
-          return '🌤️'
-        }
-
-        const labels = ['今天', '明天', '后天']
-
-        for (let i = 0; i < Math.min(forecastArr.length, 3); i++) {
-          const day = forecastArr[i]
-          // 日期格式化: "2024-01-15" → "1/15"
-          let dateStr = ''
-          if (day.date) {
-            const parts = day.date.split('-')
-            if (parts.length === 3) dateStr = `${parseInt(parts[1])}/${parseInt(parts[2])}`
-          }
-          // 描述：优先用白天，如果有差异则展示"白天转夜间"
-          const dayDesc = day.dayDesc || ''
-          const nightDesc = day.nightDesc || ''
-          let desc = dayDesc
-          if (nightDesc && nightDesc !== dayDesc) {
-            desc = dayDesc + '转' + nightDesc
-          }
-          // 温度
-          const dayTemp = day.dayTemp ?? 0
-          const nightTemp = day.nightTemp ?? 0
-
-          this.weatherDays.push({
-            label: dateStr ? `${labels[i]} ${dateStr}` : labels[i],
-            icon: emojiMap(dayDesc),
-            temp: `${dayTemp}°/${nightTemp}°`,
-            desc: desc
-          })
-        }
-        // 缓存天气数据
-        this._setWeatherCache(this.weatherDays, this.weatherCityName)
+        // 缓存原始数据，由 _processCardDays 提取卡片所需
+        this._setWeatherCache(forecastArr, data.city)
+        this.weatherDays = this._processCardDays(forecastArr)
       } catch (e) {
         console.error('天气加载失败:', e)
         this.weatherError = '天气加载失败'
@@ -561,6 +667,47 @@ export default {
 .dashboard-row .stats-panel {
   flex: 1.5;
   margin-bottom: 0;
+}
+
+/* ===== 天气卡片右侧上下箭头 ===== */
+.weather-card-arrows {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+.weather-arrow-btn {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(255,255,255,0.25);
+  background: rgba(255,255,255,0.1);
+  color: rgba(255,255,255,0.7);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  padding: 0;
+}
+.arrow-icon {
+  font-size: 12px;
+  line-height: 1;
+  display: flex;
+}
+.arrow-up { transform: translateY(-2px); }
+.arrow-down { transform: translateY(2px); }
+.weather-arrow-btn:hover {
+  background: rgba(255,255,255,0.25);
+  border-color: rgba(255,255,255,0.5);
+  color: #fff;
+}
+.weather-arrow-btn:active {
+  transform: scale(0.88);
+  background: rgba(255,255,255,0.35);
 }
 
 /* ===== 统计面板网格 ===== */
@@ -699,7 +846,25 @@ export default {
   border-radius: 20px;
 }
 .lg-rounded.stat-icon {
-  border-radius: 12px;
+  position: relative;
+  border-radius: 14px;
+  background: rgba(255,255,255,0.38) !important;
+  border: 1px solid rgba(255,255,255,0.5);
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    inset 0 -1px 0 rgba(0,0,0,0.03),
+    0 2px 10px rgba(0,0,0,0.06);
+  transition: all 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.lg-rounded.stat-icon::after {
+  content: '';
+  position: absolute;
+  top: 2px; left: 4px; right: 4px; height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.5) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 2;
 }
 .lg-rounded.recent-contact-item {
   border-radius: 20px;
@@ -799,11 +964,15 @@ export default {
   font-size: 11px;
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: 100px;
+  border-radius: 0;
   background: var(--bg-card);
   color: var(--text-secondary);
   flex-shrink: 0;
   align-self: center;
+}
+/* 液态玻璃：胶囊圆角 */
+.theme-liquid-glass .upcoming-days-badge {
+  border-radius: 100px;
 }
 .upcoming-days-badge.urgent {
   background: #ff9800;
@@ -824,24 +993,32 @@ export default {
 @media (max-width: 768px) {
   .dashboard-row {
     flex-direction: column;
+    gap: 10px;
+    margin-bottom: 10px;
   }
   .dashboard-row .weather-card {
     min-width: 0;
-    margin-bottom: 16px;
+    margin-bottom: 0;
   }
   .dashboard-row .stats-panel {
-    margin-bottom: 16px;
+    margin-bottom: 0;
   }
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
   }
   .home-two-col {
     grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .quick-actions-card {
+    margin-bottom: 10px;
   }
   .quick-actions-row {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
   }
   .quick-actions-row .btn {
     width: 100%;
@@ -912,10 +1089,14 @@ export default {
   font-size: 11px;
   font-weight: 600;
   padding: 3px 10px;
-  border-radius: 100px;
+  border-radius: 0;
   background: var(--bg-card);
   color: var(--text-secondary);
   flex-shrink: 0;
+}
+/* 液态玻璃：胶囊圆角 */
+.theme-liquid-glass .birthday-badge {
+  border-radius: 100px;
 }
 .birthday-badge.today {
   background: #ff9800;
@@ -1039,5 +1220,63 @@ export default {
   text-align: center;
   padding: 30px 0;
   font-size: 13px;
+}
+.city-picker-item.saved-item { justify-content: space-between; }
+.city-picker-item.saved-item.active {
+  background: var(--theme-primary-glass);
+}
+.city-remove-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  border-radius: 50%;
+  transition: color 0.15s, background 0.15s;
+  min-width: 36px; min-height: 36px;
+  justify-content: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.city-remove-btn:hover { color: #ea4335; background: rgba(234,67,53,0.08); }
+.city-picker-check.saved {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--theme-primary);
+}
+</style>
+
+<style>
+/* 液态玻璃统计图标 — 深色模式 */
+.theme-liquid-glass.dark-mode .lg-rounded.stat-icon {
+  background: rgba(255,255,255,0.08) !important;
+  border-color: rgba(255,255,255,0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.05),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    0 2px 10px rgba(0,0,0,0.25);
+}
+.theme-liquid-glass.dark-mode .lg-rounded.stat-icon::after {
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.06) 0%, transparent 70%);
+}
+
+/* 液态玻璃 — 城市管理面板 */
+.theme-liquid-glass .city-picker-card.lg-glass {
+  border-radius: 24px;
+  background: rgba(255,255,255,0.72);
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(200%);
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(200%);
+  border: 1px solid rgba(255,255,255,0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    0 8px 40px rgba(0,0,0,0.1);
+}
+.theme-liquid-glass.dark-mode .city-picker-card.lg-glass {
+  background: rgba(28,28,32,0.82);
+  border-color: rgba(255,255,255,0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 8px 40px rgba(0,0,0,0.5);
 }
 </style>

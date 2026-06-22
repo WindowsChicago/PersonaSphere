@@ -82,7 +82,7 @@
       <!-- 操作按钮 -->
       <div class="detail-matter-actions">
         <button class="btn btn-primary" @click="handleUpdate" :disabled="loading">
-          <span v-html="$icons.save"></span> {{ loading ? '更新中...' : '更新事项' }}
+          <span v-html="$icons.save"></span> {{ loading ? '更新' : '更新' }}
         </button>
         <button
           v-if="matter.matterDelete === 0"

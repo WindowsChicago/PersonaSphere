@@ -108,8 +108,8 @@ export default {
 .toast-glass .toast-item {
   border-radius: 100px;
   border: 1px solid rgba(255,255,255,0.2);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
   box-shadow: 0 4px 24px rgba(0,0,0,0.15);
 }
 

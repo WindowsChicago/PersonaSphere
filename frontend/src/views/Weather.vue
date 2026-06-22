@@ -1,5 +1,5 @@
 <template>
-  <div class="weather-page" :class="{ 'is-liquid': isLiquid, 'is-dark': isDark }">
+  <div class="weather-page" :class="{ 'is-liquid': isLiquid, 'is-dark': isDark }" @touchstart="onSwipeStart" @touchend="onSwipeEnd">
     <!-- 加载中 -->
     <div v-if="loading" class="weather-loading">
       <div class="loading-spinner"></div>
@@ -22,40 +22,89 @@
             <button class="action-btn" @click="refreshWeather" :disabled="loading" title="刷新天气">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>
+            <button
+              v-if="currentCity"
+              class="action-btn action-btn-fav"
+              :class="{ 'is-fav': currentCity }"
+              @click="unfavoriteCity"
+              title="取消收藏"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </button>
+            <button class="action-btn action-btn-add" @click="openCityManager" title="添加城市">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
             <button class="action-btn" @click="openCityManager" title="管理城市">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
             </button>
           </div>
         </div>
 
-        <!-- ──────── 城市切换标签 ──────── -->
-        <div class="city-tabs" :class="{ 'lg-tabs': isLiquid }">
+        <!-- ──────── 桌面端：城市切换标签（带箭头滚动）──────── -->
+        <div class="city-tabs-wrapper desktop-only" ref="tabsWrapper">
           <button
-            class="city-tab"
-            :class="{ active: activeCityIndex === -1, 'lg-tab': isLiquid }"
-            @click="switchCity(-1)"
+            v-if="showLeftArrow"
+            class="tab-arrow tab-arrow-left"
+            :class="{ 'lg-arrow': isLiquid }"
+            @click="scrollTabs(-1)"
+            title="向左滚动"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
-            <span>当前位置</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
+          <div
+            class="city-tabs-scroll"
+            ref="tabsScroll"
+            @scroll="updateArrows"
+          >
+            <div class="city-tabs" :class="{ 'lg-tabs': isLiquid }">
+              <button
+                class="city-tab"
+                :class="{ active: activeCityIndex === -1, 'lg-tab': isLiquid }"
+                @click="switchCity(-1)"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
+                <span>当前位置</span>
+              </button>
+              <button
+                v-for="(city, idx) in savedCities"
+                :key="city.adcode"
+                class="city-tab"
+                :class="{ active: activeCityIndex === idx, 'lg-tab': isLiquid }"
+                @click="switchCity(idx)"
+              >
+                {{ city.name }}
+              </button>
+            </div>
+          </div>
           <button
+            v-if="showRightArrow"
+            class="tab-arrow tab-arrow-right"
+            :class="{ 'lg-arrow': isLiquid }"
+            @click="scrollTabs(1)"
+            title="向右滚动"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+
+        <!-- ──────── 手机端：圆点指示器 ──────── -->
+        <div
+          class="city-dots mobile-only"
+        >
+          <span
+            class="city-dot"
+            :class="{ active: activeCityIndex === -1 }"
+            @click="switchCity(-1)"
+            title="当前位置"
+          ></span>
+          <span
             v-for="(city, idx) in savedCities"
             :key="city.adcode"
-            class="city-tab"
-            :class="{ active: activeCityIndex === idx, 'lg-tab': isLiquid }"
+            class="city-dot"
+            :class="{ active: activeCityIndex === idx }"
             @click="switchCity(idx)"
-          >
-            {{ city.name }}
-          </button>
-          <button
-            v-if="savedCities.length < 4"
-            class="city-tab city-tab-add"
-            :class="{ 'lg-tab': isLiquid }"
-            @click="openCityManager"
-            title="添加城市"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
+            :title="city.name"
+          ></span>
         </div>
       </div>
 
@@ -123,7 +172,7 @@
             :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid, 'today-forecast': idx === 0 }"
           >
             <div class="fc-day">{{ day.label }}</div>
-            <div class="fc-date">{{ day.dateStr }} {{ day.week }}</div>
+            <div class="fc-date">{{ day.dateStr }} <span class="fc-week">{{ day.week }}</span></div>
             <div class="fc-icon">{{ day.icon }}</div>
             <div class="fc-temps">
               <span class="fc-high">{{ day.dayTemp }}°</span>
@@ -141,9 +190,9 @@
 
     <!-- ──────── 城市管理面板 ──────── -->
     <div v-if="showCityManager" class="modal-overlay" @click.self="showCityManager = false">
-      <div class="city-manager-card" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
+      <div class="city-picker-card" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
         <div class="city-picker-header">
-          <span>管理城市（最多4个）</span>
+          <span>管理城市</span>
           <button class="city-picker-close" @click="showCityManager = false">✕</button>
         </div>
 
@@ -160,8 +209,35 @@
           <button v-if="citySearchKeyword" class="search-clear" @click="citySearchKeyword='';citySearchResults=[]">✕</button>
         </div>
 
-        <!-- 搜索结果 -->
-        <div class="city-picker-list" v-if="citySearchKeyword && citySearchResults.length > 0">
+        <div class="city-picker-list">
+          <!-- 自动定位（非搜索模式） -->
+          <div v-if="!citySearchKeyword" class="city-picker-item auto-locate" :class="{ active: activeCityIndex === -1 }" @click="switchCity(-1); showCityManager = false">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>
+            <div class="city-picker-info">
+              <div class="city-picker-name">自动定位</div>
+              <div class="city-picker-district">根据IP自动获取当前位置</div>
+            </div>
+            <span v-if="activeCityIndex === -1" class="city-picker-check">✓</span>
+          </div>
+          <!-- 已保存城市（非搜索模式） -->
+          <template v-if="!citySearchKeyword">
+            <div
+              v-for="(city, idx) in savedCities"
+              :key="city.adcode"
+              class="city-picker-item saved-item"
+              :class="{ active: activeCityIndex === idx }"
+              @click="switchCity(idx); showCityManager = false"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              <div class="city-picker-info">
+                <div class="city-picker-name">{{ city.name }}</div>
+              </div>
+              <button class="city-remove-btn" @click.stop="removeCity(idx)" title="移除">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </template>
+          <!-- 搜索结果 -->
           <div
             v-for="item in citySearchResults"
             :key="item.adcode"
@@ -175,30 +251,9 @@
             </div>
             <span v-if="isCitySaved(item.adcode)" class="city-picker-check saved">已添加</span>
           </div>
-        </div>
-
-        <!-- 已保存城市列表 -->
-        <div class="city-manager-divider" v-if="savedCities.length > 0 && !citySearchKeyword">已保存</div>
-        <div class="city-picker-list" v-if="savedCities.length > 0 && !citySearchKeyword">
-          <div
-            v-for="(city, idx) in savedCities"
-            :key="city.adcode"
-            class="city-picker-item saved-item"
-            :class="{ active: activeCityIndex === idx }"
-            @click="switchCity(idx); showCityManager = false"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            <div class="city-picker-info">
-              <div class="city-picker-name">{{ city.name }}</div>
-            </div>
-            <button class="city-remove-btn" @click.stop="removeCity(idx)" title="移除">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
+          <div v-if="citySearchKeyword && citySearchResults.length === 0 && !citySearchLoading" class="city-picker-empty">
+            未找到匹配的城市
           </div>
-        </div>
-
-        <div v-if="citySearchKeyword && citySearchResults.length === 0 && !citySearchLoading" class="city-picker-empty">
-          未找到匹配的城市
         </div>
       </div>
     </div>
@@ -228,7 +283,11 @@ export default {
       citySearchResults: [],
       citySearchLoading: false,
       citySearchTimer: null,
-      _autoLocationName: ''
+      _autoLocationName: '',
+      showLeftArrow: false,
+      showRightArrow: false,
+      touchStartX: 0,
+      touchStartY: 0
     }
   },
   computed: {
@@ -266,6 +325,16 @@ export default {
     this._loadSavedCities()
     this.initWeather()
   },
+  mounted() {
+    this.updateArrows()
+    window.addEventListener('resize', this.updateArrows)
+  },
+  beforeUnmount() {
+    window.removeEventListener('resize', this.updateArrows)
+  },
+  updated() {
+    this.updateArrows()
+  },
   methods: {
     _loadSavedCities() {
       try {
@@ -302,10 +371,10 @@ export default {
         return parsed
       } catch (e) { return null }
     },
-    _setCache(days) {
+    _setCache(rawForecast, cityName) {
       try {
         localStorage.setItem(this._cacheKey(), JSON.stringify({
-          days, time: Date.now(), cityName: this.currentCityName
+          raw: rawForecast, time: Date.now(), cityName: cityName || this.currentCityName
         }))
       } catch (e) { /* ignore */ }
     },
@@ -316,7 +385,6 @@ export default {
       this.loadWeather()
     },
     addCity(item) {
-      if (this.savedCities.length >= 4) return
       if (this.isCitySaved(item.adcode)) return
       this.savedCities.push({ name: item.name, adcode: item.adcode })
       this.activeCityIndex = this.savedCities.length - 1
@@ -334,6 +402,11 @@ export default {
       this._saveCities()
       this.loadWeather()
     },
+    unfavoriteCity() {
+      if (this.activeCityIndex >= 0) {
+        this.removeCity(this.activeCityIndex)
+      }
+    },
     isCitySaved(adcode) {
       return this.savedCities.some(c => c.adcode === adcode)
     },
@@ -347,6 +420,36 @@ export default {
       const kw = this.citySearchKeyword.trim()
       if (!kw) { this.citySearchResults = []; return }
       this.citySearchTimer = setTimeout(() => this.doCitySearch(kw), 300)
+    },
+    updateArrows() {
+      this.$nextTick(() => {
+        const el = this.$refs.tabsScroll
+        if (!el) { this.showLeftArrow = false; this.showRightArrow = false; return }
+        const threshold = 2
+        this.showLeftArrow = el.scrollLeft > threshold
+        this.showRightArrow = el.scrollLeft + el.clientWidth < el.scrollWidth - threshold
+      })
+    },
+    scrollTabs(direction) {
+      const el = this.$refs.tabsScroll
+      if (!el) return
+      const scrollAmount = el.clientWidth * 0.7
+      el.scrollBy({ left: direction * scrollAmount, behavior: 'smooth' })
+    },
+    onSwipeStart(e) {
+      this.touchStartX = e.changedTouches[0].clientX
+      this.touchStartY = e.changedTouches[0].clientY
+    },
+    onSwipeEnd(e) {
+      const dx = e.changedTouches[0].clientX - this.touchStartX
+      const dy = e.changedTouches[0].clientY - this.touchStartY
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return
+      const total = this.savedCities.length + 1
+      if (dx > 0 && this.activeCityIndex > -1) {
+        this.switchCity(this.activeCityIndex - 1)
+      } else if (dx < 0 && this.activeCityIndex < this.savedCities.length - 1) {
+        this.switchCity(this.activeCityIndex + 1)
+      }
     },
     async doCitySearch(keywords) {
       this.citySearchLoading = true
@@ -367,7 +470,7 @@ export default {
     initWeather() {
       const cached = this._getCache()
       if (cached) {
-        this.forecastDays = cached.days
+        this.forecastDays = this._processForecastDays(cached.raw)
         this.loading = false
         if (this.activeCityIndex === -1 && cached.cityName) {
           this._autoLocationName = cached.cityName
@@ -380,7 +483,7 @@ export default {
       if (!forceRefresh) {
         const cached = this._getCache()
         if (cached) {
-          this.forecastDays = cached.days
+          this.forecastDays = this._processForecastDays(cached.raw)
           this.loading = false
           if (this.activeCityIndex === -1 && cached.cityName) {
             this._autoLocationName = cached.cityName
@@ -401,58 +504,51 @@ export default {
         }
 
         const forecastArr = data.forecast || []
-        const emojiMap = (desc) => {
-          if (!desc) return '🌤️'
-          if (/雷/.test(desc)) return '⛈️'
-          if (/雨/.test(desc)) return '🌧️'
-          if (/雪/.test(desc)) return '🌨️'
-          if (/暴/.test(desc) || /沙尘|扬沙|浮尘/.test(desc)) return '🌪️'
-          if (/雾|霾|烟/.test(desc)) return '🌫️'
-          if (/多云/.test(desc)) return '⛅'
-          if (/阴/.test(desc)) return '☁️'
-          if (/晴/.test(desc)) return '☀️'
-          if (/风/.test(desc)) return '💨'
-          if (/冰雹/.test(desc)) return '🧊'
-          return '🌤️'
-        }
-        const labels = ['今天', '明天', '后天']
-
-        for (let i = 0; i < Math.min(forecastArr.length, 4); i++) {
-          const day = forecastArr[i]
-          let dateStr = ''
-          if (day.date) {
-            const parts = day.date.split('-')
-            if (parts.length === 3) dateStr = `${parseInt(parts[1])}/${parseInt(parts[2])}`
-          }
-          const dayDesc = day.dayDesc || ''
-          const nightDesc = day.nightDesc || ''
-          let desc = dayDesc
-          if (nightDesc && nightDesc !== dayDesc) {
-            desc = dayDesc + '转' + nightDesc
-          }
-          this.forecastDays.push({
-            label: i < 3 ? labels[i] : '大后天',
-            dateStr,
-            week: day.week || '',
-            icon: emojiMap(dayDesc),
-            dayTemp: day.dayTemp ?? '--',
-            nightTemp: day.nightTemp ?? '--',
-            desc,
-            dayDesc,
-            nightDesc,
-            dayWind: day.dayWind || '--',
-            nightWind: day.nightWind || '--',
-            dayPower: day.dayPower || '--',
-            nightPower: day.nightPower || '--'
-          })
-        }
-        this._setCache(this.forecastDays)
+        this._setCache(forecastArr, data.city)
+        this.forecastDays = this._processForecastDays(forecastArr)
       } catch (e) {
         console.error('天气加载失败:', e)
         this.error = '天气加载失败，请检查网络连接'
       } finally {
         this.loading = false
       }
+    },
+    _processForecastDays(rawForecast) {
+      const arr = rawForecast || []
+      const emojiMap = (desc) => {
+        if (!desc) return '🌤️'
+        if (/雷/.test(desc)) return '⛈️'; if (/雨/.test(desc)) return '🌧️'
+        if (/雪/.test(desc)) return '🌨️'; if (/暴|沙尘|扬沙|浮尘/.test(desc)) return '🌪️'
+        if (/雾|霾|烟/.test(desc)) return '🌫️'; if (/多云/.test(desc)) return '⛅'
+        if (/阴/.test(desc)) return '☁️'; if (/晴/.test(desc)) return '☀️'
+        if (/风/.test(desc)) return '💨'; if (/冰雹/.test(desc)) return '🧊'
+        return '🌤️'
+      }
+      const labels = ['今天', '明天', '后天']
+      const result = []
+      for (let i = 0; i < Math.min(arr.length, 4); i++) {
+        const d = arr[i]
+        let dateStr = ''
+        if (d.date) { const p = d.date.split('-'); if (p.length === 3) dateStr = `${parseInt(p[1])}/${parseInt(p[2])}` }
+        const dayD = d.dayDesc || ''; const nightD = d.nightDesc || ''
+        const desc = (nightD && nightD !== dayD) ? dayD + '转' + nightD : dayD
+        result.push({
+          label: i < 3 ? labels[i] : '大后天',
+          dateStr,
+          week: d.week || '',
+          icon: emojiMap(dayD),
+          dayTemp: d.dayTemp ?? '--',
+          nightTemp: d.nightTemp ?? '--',
+          desc,
+          dayDesc: dayD,
+          nightDesc: nightD,
+          dayWind: d.dayWind || '--',
+          nightWind: d.nightWind || '--',
+          dayPower: d.dayPower || '--',
+          nightPower: d.nightPower || '--'
+        })
+      }
+      return result
     }
   }
 }
@@ -561,6 +657,14 @@ export default {
   box-shadow: 0 2px 8px rgba(0,0,0,0.12);
 }
 .action-btn:active { transform: scale(0.93); }
+.action-btn-fav svg {
+  color: #f0a500;
+  fill: #f0a500;
+}
+.action-btn-fav:hover svg {
+  color: #fff;
+  fill: #fff;
+}
 .is-dark .action-btn {
   background: var(--bg-card);
   border-color: var(--border-color);
@@ -572,17 +676,98 @@ export default {
   color: #fff;
 }
 
-/* ── 城市切换标签（水平滚动） ── */
+
+/* 城市切换标签（箭头滚动） */
+.city-tabs-wrapper {
+  display: flex;
+  align-items: center;
+  margin-top: 10px;
+  position: relative;
+}
+.city-tabs-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+.city-tabs-scroll::-webkit-scrollbar { display: none; }
+
+.tab-arrow {
+  flex-shrink: 0;
+  width: 28px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-light);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  z-index: 1;
+}
+.tab-arrow-left { margin-right: 4px; }
+.tab-arrow-right { margin-left: 4px; }
+.tab-arrow:hover {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: #fff;
+}
+.tab-arrow:active { transform: scale(0.93); }
+.is-dark .tab-arrow {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text-muted);
+}
+.is-dark .tab-arrow:hover {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: #fff;
+}
+
+/* 液态-箭头 */
+.tab-arrow.lg-arrow {
+  border-radius: 50%;
+  background: rgba(255,255,255,0.35);
+  backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.7),
+    inset 0 -1px 0 rgba(0,0,0,0.03),
+    0 2px 12px rgba(0,0,0,0.05);
+}
+.tab-arrow.lg-arrow:hover {
+  background: rgba(255,255,255,0.55);
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    0 4px 20px var(--theme-primary-glow);
+}
+.is-dark .tab-arrow.lg-arrow {
+  background: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.03),
+    inset 0 -1px 0 rgba(0,0,0,0.3),
+    0 2px 12px rgba(0,0,0,0.25);
+  color: #999;
+}
+.is-dark .tab-arrow.lg-arrow:hover {
+  background: rgba(255,255,255,0.12);
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+}
 .city-tabs {
   display: flex;
   gap: 6px;
-  margin-top: 10px;
-  overflow-x: auto;
   padding-bottom: 4px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
-.city-tabs::-webkit-scrollbar { display: none; }
 .city-tab {
   display: inline-flex;
   align-items: center;
@@ -611,8 +796,50 @@ export default {
   border-color: var(--theme-primary);
   color: #fff;
 }
-.city-tab-add { border-style: dashed; opacity: 0.7; }
-.city-tab-add:hover { opacity: 1; }
+
+/* ── 手机端：城市圆点指示器 ── */
+.city-dots {
+  display: none;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.city-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border-color);
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s, width 0.2s;
+  flex-shrink: 0;
+}
+.city-dot.active {
+  background: var(--theme-primary);
+  width: 20px;
+  border-radius: 4px;
+}
+.city-dot:active { transform: scale(1.3); }
+.is-dark .city-dot {
+  background: rgba(255,255,255,0.2);
+}
+.is-dark .city-dot.active {
+  background: var(--theme-primary);
+}
+
+/* 响应式：桌面显示标签行 / 手机显示圆点 */
+.desktop-only { display: flex; }
+.mobile-only { display: none; }
+@media (max-width: 767px) {
+  .desktop-only { display: none !important; }
+  .mobile-only { display: flex !important; }
+}
+
+/* ── 添加按钮（header-actions 中） ── */
+.action-btn-add { border-style: dashed; }
 
 /* ============================================
    英雄区（今日天气）
@@ -799,54 +1026,113 @@ export default {
 }
 
 /* ============================================
-   城市管理面板 — 移动端全屏
+   手机模式：单卡片四行预报（<768px）
+   ============================================ */
+@media (max-width: 767px) {
+  .forecast-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .forecast-card {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 10px;
+    border: none;
+    border-bottom: 1px solid var(--border-light);
+    border-radius: 0;
+    text-align: left;
+    background: transparent;
+    position: relative;
+  }
+  .forecast-card:last-child { border-bottom: none; }
+  .forecast-card:active { transform: none; }
+  .forecast-card.today-forecast {
+    background: var(--theme-primary-glass);
+    border-bottom-color: transparent;
+  }
+  .fc-icon { font-size: 28px; margin-bottom: 0; flex-shrink: 0; width: 36px; text-align: center; order: 3; position: absolute; left: 50%; transform: translateX(-50%); z-index: 1; }
+  .fc-day { font-size: 13px; margin-bottom: 0; order: 1; min-width: 48px; }
+  .fc-date { font-size: 10px; margin-bottom: 0; order: 2; }
+  .fc-date .fc-week { display: none; }
+  .fc-desc { margin-bottom: 0; min-height: auto; font-size: 12px; font-weight: 500; flex-shrink: 0; max-width: 72px; text-align: left; order: 3; color: var(--text-primary); }
+  .fc-temps { margin-bottom: 0; flex-shrink: 0; order: 5; display: flex; gap: 3px; margin-left: auto; min-width: 54px; justify-content: flex-end; }
+  .fc-temps .fc-high { order: 2; }
+  .fc-temps .fc-low { order: 1; }
+  .fc-wind { flex-shrink: 0; font-size: 10px; order: 6; min-width: 52px; text-align: right; }
+
+  /* 液态玻璃：单卡片玻璃样式 */
+  .forecast-list.lg-forecast {
+    border-radius: 16px;
+    background: rgba(255,255,255,0.28);
+    backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+    -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.35);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 10px rgba(0,0,0,0.03);
+  }
+  .is-dark .forecast-list.lg-forecast {
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.06);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.02), 0 2px 10px rgba(0,0,0,0.2);
+  }
+  /* 液态玻璃：移除独立卡片样式，融入单卡片 */
+  .forecast-card.lg-glass {
+    border-radius: 0;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: none;
+    box-shadow: none;
+  }
+  .forecast-card.today-forecast.lg-glass {
+    background: var(--theme-primary-glass);
+    border: none;
+    box-shadow: none;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+  }
+}
+
+/* ============================================
+   城市管理面板 — 居中弹窗（对齐 Home.vue）
    ============================================ */
 .modal-overlay {
   position: fixed;
   inset: 0;
   z-index: 200;
   display: flex;
-  align-items: flex-end;  /* 移动端从底部弹出 */
+  align-items: center;
   justify-content: center;
-  background: rgba(0,0,0,0.35);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
 }
-.city-manager-card {
-  width: 100%;
-  max-width: 100%;
-  max-height: 80vh;
+.city-picker-card {
+  width: 380px;
+  max-width: 90vw;
+  max-height: 70vh;
   display: flex;
   flex-direction: column;
-  border-radius: 20px 20px 0 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  box-shadow: 0 -4px 24px rgba(0,0,0,0.12);
 }
 .city-picker-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 18px 12px;
+  padding: 14px 18px;
   font-size: 15px;
   font-weight: 600;
-  border-bottom: 1px solid var(--border-light);
 }
 .city-picker-close {
   background: none;
   border: none;
-  font-size: 20px;
+  font-size: 18px;
   cursor: pointer;
-  padding: 6px 10px;
+  padding: 0 4px;
   line-height: 1;
-  color: var(--text-secondary);
-  border-radius: 50%;
-  min-width: 40px; min-height: 40px;
-  display: flex; align-items: center; justify-content: center;
 }
-.city-picker-close:hover { background: var(--bg-card-alt); }
 .city-picker-search {
-  margin: 10px 14px;
+  margin: 12px 16px;
   flex-shrink: 0;
 }
 .city-picker-search.metro-search {
@@ -856,94 +1142,65 @@ export default {
 }
 .city-picker-search .search-icon {
   position: absolute;
-  left: 12px;
-  width: 18px; height: 18px;
+  left: 10px;
+  width: 16px; height: 16px;
   color: #aaa;
   pointer-events: none;
   z-index: 1;
 }
 .city-picker-search .metro-search-input {
-  padding-left: 38px !important;
-  padding-right: 36px !important;
-  height: 44px;
-  font-size: 15px;
-  border-radius: 8px;
+  padding-left: 32px !important;
+  padding-right: 32px !important;
 }
 .city-picker-search .search-clear {
   position: absolute;
-  right: 6px;
+  right: 4px;
   border: none;
   background: none;
   color: #999;
   cursor: pointer;
-  font-size: 16px;
-  padding: 8px;
+  font-size: 14px;
+  padding: 4px 6px;
   line-height: 1;
   z-index: 1;
-  min-width: 36px; min-height: 36px;
-  display: flex; align-items: center; justify-content: center;
 }
 .city-picker-search .search-clear:hover { color: #555; }
 .city-picker-list {
   flex: 1;
   overflow-y: auto;
-  padding: 0 6px 16px;
-  -webkit-overflow-scrolling: touch;
+  padding: 0 8px 8px;
 }
 .city-picker-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   cursor: pointer;
   transition: background 0.15s ease;
-  border-radius: 8px;
-  min-height: 44px;
-  -webkit-tap-highlight-color: transparent;
 }
-.city-picker-item:active { background: var(--bg-card-alt); }
+.city-picker-item.auto-locate {
+  padding-bottom: 14px;
+}
 .city-picker-info { flex: 1; min-width: 0; }
 .city-picker-name { font-size: 14px; font-weight: 500; }
-.city-picker-district { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+.city-picker-district { font-size: 12px; margin-top: 1px; }
 .city-picker-check { font-weight: 700; font-size: 16px; flex-shrink: 0; }
 .city-picker-empty {
   text-align: center;
   padding: 30px 0;
   font-size: 13px;
-  color: var(--text-muted);
-}
-.city-manager-divider {
-  padding: 8px 16px 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
 }
 .city-picker-item.saved-item { justify-content: space-between; }
-.city-picker-item.saved-item.active {
-  background: var(--theme-primary-glass);
-}
+.city-picker-item.saved-item.active { background: var(--theme-primary-glass); }
 .city-remove-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 8px;
-  display: flex;
-  align-items: center;
-  border-radius: 50%;
+  background: none; border: none; color: var(--text-muted); cursor: pointer;
+  padding: 8px; display: flex; align-items: center; border-radius: 50%;
   transition: color 0.15s, background 0.15s;
-  min-width: 36px; min-height: 36px;
-  justify-content: center;
+  min-width: 36px; min-height: 36px; justify-content: center;
   -webkit-tap-highlight-color: transparent;
 }
 .city-remove-btn:hover { color: #ea4335; background: rgba(234,67,53,0.08); }
-.city-picker-check.saved {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--theme-primary);
-}
+.city-picker-check.saved { font-size: 12px; font-weight: 600; color: var(--theme-primary); }
 
 /* ============================================
    液态玻璃 主题覆盖（移动端）
@@ -952,8 +1209,8 @@ export default {
   width: 40px; height: 40px;
   border-radius: 50%;
   background: rgba(255,255,255,0.35);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
   border: 1px solid rgba(255,255,255,0.45);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.7),
@@ -994,8 +1251,8 @@ export default {
 .hero-section.lg-hero {
   border-radius: 24px;
   background: rgba(255,255,255,0.25);
-  backdrop-filter: blur(40px) saturate(180%);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
+  backdrop-filter: blur(calc(40px * var(--glass-blur-scale))) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(40px * var(--glass-blur-scale))) saturate(180%);
   border: 1px solid rgba(255,255,255,0.35);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.5),
@@ -1016,8 +1273,8 @@ export default {
 .detail-item.lg-glass {
   border-radius: 16px;
   background: rgba(255,255,255,0.35);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(180%);
   border: 1px solid rgba(255,255,255,0.4);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.6),
@@ -1035,8 +1292,8 @@ export default {
 .forecast-card.lg-glass {
   border-radius: 16px;
   background: rgba(255,255,255,0.28);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+  -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
   border: 1px solid rgba(255,255,255,0.35);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.5),
@@ -1060,31 +1317,31 @@ export default {
   box-shadow: 0 4px 20px rgba(0,0,0,0.3);
 }
 
-/* 液态-城市管理面板（移动端） */
-.city-manager-card.lg-glass {
-  border-radius: 24px 24px 0 0;
+/* 液态-城市管理面板 */
+.city-picker-card.lg-glass {
+  border-radius: 24px;
   background: rgba(255,255,255,0.72);
-  backdrop-filter: blur(44px) saturate(200%);
-  -webkit-backdrop-filter: blur(44px) saturate(200%);
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(200%);
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(200%);
   border: 1px solid rgba(255,255,255,0.5);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.8),
-    0 -8px 40px rgba(0,0,0,0.1);
+    0 8px 40px rgba(0,0,0,0.1);
 }
-.is-dark .city-manager-card.lg-glass {
+.is-dark .city-picker-card.lg-glass {
   background: rgba(28,28,32,0.82);
   border-color: rgba(255,255,255,0.08);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.04),
-    0 -8px 40px rgba(0,0,0,0.5);
+    0 8px 40px rgba(0,0,0,0.5);
 }
 
 /* 液态-城市标签 */
 .city-tab.lg-tab {
   border-radius: 18px;
   background: rgba(255,255,255,0.25);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(calc(12px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(12px * var(--glass-blur-scale)));
   border: 1px solid rgba(255,255,255,0.3);
   color: var(--text-secondary);
 }
@@ -1125,6 +1382,7 @@ export default {
   .action-btn { width: 42px; height: 42px; }
   .is-liquid .action-btn { width: 44px; height: 44px; }
   .city-tab { font-size: 13px; padding: 7px 16px; }
+  .tab-arrow { width: 32px; height: 34px; }
 
   .hero-section { padding: 28px 20px 24px; border-radius: 10px; }
   .hero-icon { font-size: 64px; }
@@ -1137,13 +1395,10 @@ export default {
   .forecast-list { gap: 10px; }
   .fc-icon { font-size: 36px; }
 
-  .city-manager-card {
-    max-width: 420px;
-    border-radius: 16px 16px 0 0;
+  .city-picker-card {
+    width: 420px;
   }
-  .city-manager-card.lg-glass { border-radius: 24px 24px 0 0; }
-
-  .modal-overlay { align-items: flex-end; }
+  .city-picker-card.lg-glass { border-radius: 24px; }
 }
 
 /* ============================================
@@ -1160,6 +1415,7 @@ export default {
 
   .city-name { font-size: 22px; letter-spacing: 1px; }
   .city-tab { font-size: 13px; padding: 8px 18px; min-height: 36px; }
+  .tab-arrow { width: 34px; height: 36px; }
 
   .hero-section { padding: 32px 24px 28px; border-radius: 12px; }
   .hero-icon { font-size: 72px; margin-bottom: 8px; }
@@ -1194,18 +1450,9 @@ export default {
   .fc-desc { min-height: 30px; }
   .section-title { font-size: 15px; margin-bottom: 12px; }
 
-  /* 平板及以上：弹窗居中 */
-  .modal-overlay { align-items: center; }
-  .city-manager-card {
-    width: 400px;
-    max-width: 90vw;
-    max-height: 70vh;
-    border-radius: 12px;
-    box-shadow: 0 12px 48px rgba(0,0,0,0.18);
-  }
-  .city-manager-card.lg-glass { border-radius: 24px; }
+  /* 平板及以上：弹窗（基础样式已居中，这里仅微调） */
+  .city-picker-card { width: 420px; }
   .city-picker-search { margin: 12px 16px; }
-  .city-picker-search .metro-search-input { height: auto; font-size: 14px; border-radius: 4px; }
 }
 
 /* ============================================
@@ -1218,6 +1465,7 @@ export default {
   }
 
   .city-name { font-size: 24px; }
+  .tab-arrow { width: 38px; height: 38px; }
 
   .hero-section { padding: 40px 28px 32px; border-radius: 14px; }
   .hero-icon { font-size: 80px; }
@@ -1240,6 +1488,6 @@ export default {
   .fc-desc { font-size: 12px; min-height: 32px; }
   .fc-wind { font-size: 11px; }
 
-  .city-manager-card { width: 420px; }
+  .city-picker-card { width: 420px; }
 }
 </style>
