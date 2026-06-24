@@ -135,4 +135,38 @@ public class UserController {
         }
         return ApiResponse.error("注册失败，请重试");
     }
+
+    /** 获取用户个性化设置 */
+    @GetMapping("/settings")
+    public ApiResponse getSettings(@RequestParam String userId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        if (dbUtil.getUser(userId.trim()) == null) {
+            return ApiResponse.error("用户不存在");
+        }
+        String json = dbUtil.getUserSettings(userId.trim());
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("userId", userId.trim());
+        result.put("settings", json != null ? json : "{}");
+        return ApiResponse.success(result);
+    }
+
+    /** 保存用户个性化设置 */
+    @PutMapping("/settings")
+    public ApiResponse saveSettings(@RequestBody Map<String, String> data) {
+        String userId = data.get("userId");
+        String settings = data.get("settings");
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        if (dbUtil.getUser(userId.trim()) == null) {
+            return ApiResponse.error("用户不存在");
+        }
+        boolean success = dbUtil.saveUserSettings(userId.trim(), settings);
+        if (success) {
+            return ApiResponse.success("设置已保存", null);
+        }
+        return ApiResponse.error("保存失败");
+    }
 }

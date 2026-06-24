@@ -85,6 +85,42 @@
           <h1 class="header-title">{{ currentTitle }}</h1>
         </div>
         <div class="header-right">
+          <!-- ─── 导航工具区 ─── -->
+          <!-- ① 快捷搜索 -->
+          <div class="header-tool quick-search-wrap" :class="{ expanded: searchOpen }" ref="searchWrap">
+            <button class="header-tool-btn" @click.stop="toggleSearch" title="搜索联系人">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </button>
+            <div v-if="searchOpen" class="quick-search-drop">
+              <input ref="searchInput" v-model="searchKeyword" class="quick-search-input" placeholder="搜索联系人…" @input="onSearchInput" @keydown.escape="closeSearch" />
+              <div v-if="searchResults.length > 0" class="search-dropdown">
+                <div v-for="item in searchResults" :key="item.ctId" class="search-result-item" @mousedown.prevent="goToContact(item.ctId)">
+                  <img v-if="item.picName" :src="'/uploads/' + item.picName" class="result-avatar" alt="" />
+                  <div class="result-info"><span class="result-name">{{ item.ctName }}</span><span class="result-phone">{{ item.ctPhone || '' }}</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ② 天气小标签 -->
+          <button class="header-tool-btn weather-tool" @click="$router.push('/Weather')" title="查看天气">
+            <span v-if="weatherLoading" class="weather-dot"></span>
+            <template v-else><span class="wt-icon">{{ weatherIcon }}</span><span class="wt-temp">{{ weatherTemp }}</span></template>
+          </button>
+
+          <!-- ③ 暗色模式开关 -->
+          <button class="header-tool-btn dark-toggle-btn" @click="toggleDarkMode" :title="isDark ? '切换亮色模式' : '切换暗色模式'">
+            <svg v-if="isDark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+
+          <!-- ④ 通知铃铛 -->
+          <button class="header-tool-btn notif-bell" :class="{ 'has-badge': upcomingCount > 0 }" @click="$router.push('/Matter')" title="待办事项">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span v-if="upcomingCount > 0" class="notif-count">{{ upcomingCount > 99 ? '99+' : upcomingCount }}</span>
+          </button>
+
+          <!-- 用户菜单 -->
           <div class="header-user-menu">
             <div class="header-user-info" @click="toggleUserMenu">
               <img :src="userAvatar" class="avatar avatar-sm" alt="头像" @error="e => e.target.src = defaultAvatar" />
@@ -124,14 +160,25 @@
       </main>
 
       <!-- 液态玻璃手机模式底部导航栏 -->
-      <nav v-if="showBottomBar" class="bottom-tab-bar">
+      <nav v-if="showBottomBar" class="bottom-tab-bar" ref="tabBarRef"
+        :class="{ 'is-dragging': isDragging }"
+        @touchstart="onBarTouchStart"
+        @touchmove.prevent="onBarTouchMove"
+        @touchend="onBarTouchEnd"
+      >
+        <span
+          class="tab-capsule"
+          :class="{ 'capsule-pop': capsulePop || isDragging }"
+          :style="{ left: capsuleLeft + 'px' }"
+        ></span>
         <router-link
-          v-for="item in bottomTabItems"
+          v-for="(item, idx) in bottomTabItems"
           :key="item.path"
           :to="item.path"
           class="bottom-tab-item"
-          :class="{ active: isActive(item.path) }"
+          :class="{ active: isActive(item.path), 'drag-hover': dragIdx === idx }"
           @click="handleNavClick(item.path)"
+          ref="tabItems"
         >
           <span class="bottom-tab-icon" v-html="item.iconSvg"></span>
           <span class="bottom-tab-label">{{ item.label }}</span>
@@ -144,7 +191,7 @@
 
 <script>
 import api from '../api'
-import { theme, getEffectiveWallpaper } from '../store/theme'
+import { theme, getEffectiveWallpaper, clearUserTheme, loadUserSettings } from '../store/theme'
 import { toast } from '../utils/toast'
 import ToastContainer from '../components/ToastContainer.vue'
 
@@ -162,6 +209,23 @@ export default {
       lastClickX: 0,
       lastClickY: 0,
       themeStore: theme,
+      // 快捷搜索
+      searchOpen: false,
+      searchKeyword: '',
+      searchResults: [],
+      searchTimer: null,
+      // 天气
+      weatherIcon: '',
+      weatherTemp: '',
+      weatherLoading: false,
+      // 待办事项计数
+      upcomingCount: 0,
+      // 底部栏胶囊动画
+      capsuleLeft: 0,
+      capsulePop: false,
+      isDragging: false,
+      dragIdx: -1,
+      dragStartX: 0,
       menuItems: [
         { path: '/Home', title: '开始', icon: 'home' },
         { path: '/Weather', title: '天气', icon: 'weather' },
@@ -268,15 +332,103 @@ export default {
         backgroundPosition: 'center',
         backgroundAttachment: 'fixed'
       }
+    },
+    isDark() {
+      return theme.darkMode
     }
   },
   created() {
     this.userId = sessionStorage.getItem('userId') || ''
     this.userPic = sessionStorage.getItem('userPic') || ''
     if (!this.userId) this.$router.push('/Login')
+    // 页面刷新时重新从服务端拉取账户设置（保持多设备同步）
+    if (this.userId) loadUserSettings(this.userId)
+    this.fetchUpcoming()
+    this.fetchWeather()
   },
   methods: {
     isActive(path) { return this.$route.path === path },
+    updateCapsule() {
+      if (!this.showBottomBar) return
+      this.$nextTick(() => {
+        const bar = this.$refs.tabBarRef
+        if (!bar) return
+        const idx = this.bottomTabItems.findIndex(i => i.path === this.$route.path)
+        if (idx === -1) return
+        const items = bar.querySelectorAll('.bottom-tab-item')
+        if (!items[idx]) return
+        const barRect = bar.getBoundingClientRect()
+        const itemRect = items[idx].getBoundingClientRect()
+        this.capsuleLeft = itemRect.left - barRect.left + itemRect.width / 2 - 38
+      })
+    },
+    animateCapsule() {
+      this.capsulePop = true
+      setTimeout(() => {
+        this.updateCapsule()
+        setTimeout(() => {
+          this.capsulePop = false
+        }, 350)
+      }, 120)
+    },
+    // ===== 触摸拖拽胶囊 =====
+    onBarTouchStart(e) {
+      const t = e.touches[0]
+      this.dragStartX = t.clientX
+      this.dragIdx = -1
+    },
+    onBarTouchMove(e) {
+      const t = e.touches[0]
+      if (Math.abs(t.clientX - this.dragStartX) < 10) return
+      if (!this.isDragging) {
+        this.isDragging = true
+        this.capsulePop = false
+      }
+      const bar = this.$refs.tabBarRef
+      if (!bar) return
+      const barRect = bar.getBoundingClientRect()
+      this.capsuleLeft = t.clientX - barRect.left - 38
+      this.dragIdx = this.getDragIndex(t.clientX, barRect)
+    },
+    onBarTouchEnd(e) {
+      if (!this.isDragging) {
+        this.dragIdx = -1
+        return
+      }
+      this.isDragging = false
+      // 阻止拖拽后的 click 事件，跳过 animateCapsule 避免折返
+      this._dragJustEnded = true
+      this._skipAnimate = true
+      setTimeout(() => { this._dragJustEnded = false; this._skipAnimate = false }, 100)
+      const bar = this.$refs.tabBarRef
+      if (!bar) return
+      if (this.dragIdx >= 0 && this.dragIdx < this.bottomTabItems.length) {
+        const target = this.bottomTabItems[this.dragIdx]
+        // 直接用拖拽目标按钮算位置，不等路由异步
+        const bar = this.$refs.tabBarRef
+        if (bar) {
+          const items = bar.querySelectorAll('.bottom-tab-item')
+          if (items[this.dragIdx]) {
+            const barRect = bar.getBoundingClientRect()
+            const r = items[this.dragIdx].getBoundingClientRect()
+            this.capsuleLeft = r.left - barRect.left + r.width / 2 - 38
+          }
+        }
+        this.$router.push(target.path)
+      }
+      this.dragIdx = -1
+    },
+    getDragIndex(clientX, barRect) {
+      const items = this.$refs.tabBarRef.querySelectorAll('.bottom-tab-item')
+      let best = 0, bestDist = Infinity
+      for (let i = 0; i < items.length; i++) {
+        const r = items[i].getBoundingClientRect()
+        const cx = r.left + r.width / 2
+        const dist = Math.abs(clientX - cx)
+        if (dist < bestDist) { bestDist = dist; best = i }
+      }
+      return best
+    },
     checkScreenSize() {
       this.isMobile = window.innerWidth < 768
       // 同步到全局主题，触发壁纸/模糊等级自动切换
@@ -285,6 +437,7 @@ export default {
       if (this.isMobile) {
         this.isCollapse = false
       }
+      this.$nextTick(() => this.updateCapsule())
     },
     toggleSidebar() {
       if (this.isMobile) {
@@ -297,6 +450,7 @@ export default {
       this.$router.back()
     },
     handleNavClick(path) {
+      if (this._dragJustEnded) return
       if (this.isMobile) {
         this.sidebarVisible = false
       }
@@ -340,8 +494,88 @@ export default {
       if (menu && !menu.contains(e.target)) {
         this.showUserMenu = false
       }
+      // 点击外部关闭搜索
+      const sw = this.$refs.searchWrap
+      if (this.searchOpen && sw && !sw.contains(e.target)) {
+        this.closeSearch()
+      }
     },
+    // ====== 待办事项 ======
+    async fetchUpcoming() {
+      if (!this.userId) return
+      try {
+        const res = await api.getUpcomingMatters(this.userId)
+        if (res.code === 200) {
+          this.upcomingCount = (res.data || []).length
+        }
+      } catch (e) { /* ignore */ }
+    },
+
+    // ====== 天气小标签 ======
+    async fetchWeather() {
+      if (!this.userId) return
+      this.weatherLoading = true
+      try {
+        const res = await api.getWeather()
+        const data = res.data || res
+        if (data.forecast && data.forecast.length > 0) {
+          const today = data.forecast[0]
+          const desc = today.dayDesc || ''
+          let icon = '🌤️'
+          if (/雷/.test(desc)) icon = '⛈️'
+          else if (/雨/.test(desc)) icon = '🌧️'
+          else if (/雪/.test(desc)) icon = '🌨️'
+          else if (/多云/.test(desc)) icon = '⛅'
+          else if (/阴/.test(desc)) icon = '☁️'
+          else if (/晴/.test(desc)) icon = '☀️'
+          else if (/雾|霾/.test(desc)) icon = '🌫️'
+          this.weatherIcon = icon
+          this.weatherTemp = (today.dayTemp || '--') + '°'
+        }
+      } catch (e) { /* 静默失败 */ }
+      finally { this.weatherLoading = false }
+    },
+
+    // ====== 快捷搜索 ======
+    toggleSearch() {
+      this.searchOpen = !this.searchOpen
+      if (this.searchOpen) {
+        this.$nextTick(() => { this.$refs.searchInput?.focus() })
+      } else {
+        this.searchKeyword = ''
+        this.searchResults = []
+      }
+    },
+    closeSearch() {
+      this.searchOpen = false
+      this.searchKeyword = ''
+      this.searchResults = []
+    },
+    onSearchInput() {
+      if (this.searchTimer) clearTimeout(this.searchTimer)
+      const kw = this.searchKeyword.trim()
+      if (!kw) { this.searchResults = []; return }
+      this.searchTimer = setTimeout(() => this.doSearch(kw), 300)
+    },
+    async doSearch(keyword) {
+      try {
+        const res = await api.searchContact(this.userId, keyword, 1, 8, 0)
+        const list = res.data?.list || res.data || []
+        this.searchResults = Array.isArray(list) ? list : []
+      } catch (e) { this.searchResults = [] }
+    },
+    goToContact(ctId) {
+      this.closeSearch()
+      this.$router.push('/DetailCt?ctId=' + ctId)
+    },
+
+    // ====== 暗色模式 ======
+    toggleDarkMode() {
+      theme.darkMode = !theme.darkMode
+    },
+
     handleLogout() {
+      clearUserTheme()
       sessionStorage.clear()
       this.$router.push('/Login')
     },
@@ -371,6 +605,9 @@ export default {
       if (this.isLiquidGlass && from) {
         this.$nextTick(() => this.applyOriginFromLastClick())
       }
+      if (this.showBottomBar && from && !this._skipAnimate) {
+        this.animateCapsule()
+      }
     }
   },
   mounted() {
@@ -378,6 +615,7 @@ export default {
     document.addEventListener('mousedown', this.onGlobalMouseDown)
     this.checkScreenSize()
     window.addEventListener('resize', this.checkScreenSize)
+    this.$nextTick(() => this.updateCapsule())
   },
   beforeDestroy() {
     document.removeEventListener('click', this.onDocumentClick)
@@ -513,6 +751,94 @@ export default {
 .menu-arrow.open { transform: rotate(180deg); }
 .header-user-name { font-size: 13px; color: var(--text-secondary); }
 
+/* ─── 导航工具区 ─── */
+.header-tool { position: relative; display: flex; align-items: center; }
+.header-tool-btn {
+  width: 34px; height: 34px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer; border-radius: 4px;
+  transition: background 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+  position: relative; flex-shrink: 0;
+}
+.header-tool-btn:hover {
+  background: var(--bg-card-alt);
+  color: var(--theme-primary);
+}
+.header-tool-btn:active { transform: scale(0.92); }
+
+/* 天气标签 */
+.weather-tool { width: auto; gap: 3px; padding: 0 8px; font-size: 13px; }
+.wt-icon { font-size: 15px; line-height: 1; }
+.wt-temp { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.weather-dot {
+  display: inline-block; width: 14px; height: 14px;
+  border: 2px solid var(--border-color);
+  border-top-color: var(--theme-primary);
+  border-radius: 50%;
+  animation: wt-spin 0.7s linear infinite;
+}
+@keyframes wt-spin { to { transform: rotate(360deg); } }
+
+/* 搜索下拉面板 */
+.quick-search-wrap { position: relative; }
+.quick-search-drop {
+  position: absolute; top: 100%; right: 0; margin-top: 6px;
+  width: 260px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+  overflow: hidden; z-index: 200;
+}
+.quick-search-input {
+  width: 100%; padding: 10px 14px; border: none;
+  background: transparent; color: var(--text-primary);
+  font-size: 13px; outline: none;
+  border-bottom: 1px solid var(--border-light);
+}
+.quick-search-input::placeholder { color: var(--text-muted); }
+.search-dropdown { max-height: 320px; overflow-y: auto; }
+.search-result-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 14px; cursor: pointer;
+  transition: background 0.12s;
+}
+.search-result-item:hover { background: var(--bg-card-alt); }
+.result-avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  object-fit: cover; flex-shrink: 0; background: var(--border-color);
+}
+.result-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.result-name { font-size: 13px; color: var(--text-primary); font-weight: 500; }
+.result-phone { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 通知铃铛 */
+.notif-bell { position: relative; }
+.notif-count {
+  position: absolute; top: 2px; right: 2px;
+  min-width: 16px; height: 16px; padding: 0 4px;
+  background: #ea4335; color: #fff;
+  font-size: 10px; font-weight: 700; line-height: 16px;
+  text-align: center; border-radius: 8px;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(234,67,53,0.4);
+}
+.notif-bell.has-badge { color: var(--theme-primary); }
+
+/* 小屏移动端：隐藏用户名 */
+@media (max-width: 480px) {
+  .header-user-name { display: none; }
+  .header-tool-btn { width: 30px; height: 30px; }
+  .weather-tool { padding: 0 4px; }
+  /* 手机模式隐藏搜索按钮和深浅色切换按钮，太占地方 */
+  .quick-search-wrap,
+  .dark-toggle-btn { display: none !important; }
+  .quick-search-drop { width: 220px; }
+}
+
 /* 下拉菜单（浅色/深色自适应） */
 .user-dropdown {
   position: absolute; top: calc(100% + 4px); right: 0;
@@ -612,25 +938,23 @@ export default {
 }
 
 /* ============================================
-   液态玻璃底部导航栏 — fixed 悬浮，彻底脱离布局流
+   底部导航栏 — 胶囊条，尺寸与标题栏一致
    ============================================ */
 .bottom-tab-bar {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  bottom: 10px;
+  left: 14px;
+  right: 14px;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  padding: 0 24px;
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
-  height: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  height: 52px;
+  padding: 0 6px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0px);
   z-index: 100;
   background: none;
   border: none;
-  pointer-events: none;
-}
-.bottom-tab-bar > * {
   pointer-events: auto;
 }
 .bottom-tab-item {
@@ -640,14 +964,11 @@ export default {
   justify-content: center;
   gap: 3px;
   flex: 0 1 auto;
-  min-width: 56px;
-  max-width: 78px;
-  padding: 8px 4px 7px;
+  padding: 6px 20px;
   text-decoration: none;
-  color: #999;
+  color: #000;
   transition: all 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
   -webkit-tap-highlight-color: transparent;
-  border-radius: 100px;
 }
 .bottom-tab-item.active {
   color: var(--theme-primary);
@@ -670,9 +991,10 @@ export default {
   white-space: nowrap;
   transition: opacity 0.3s ease;
 }
-/* 有底部栏时内容区底部留白（避免内容被按钮遮挡） */
+/* 有底部栏时内容区底部留白（避免内容被胶囊条遮挡） */
 .has-bottom-bar .metro-content {
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
+  padding-top: 61px;
 }
 
 /* ============================================

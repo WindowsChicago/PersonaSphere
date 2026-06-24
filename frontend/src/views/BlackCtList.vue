@@ -5,9 +5,11 @@
           <div class="metro-search">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input
+              ref="searchInput"
               v-model="searchKeyword"
               class="form-input metro-search-input"
-              placeholder="搜索姓名或电话..."
+              :placeholder="searchPlaceholder"
+              data-full-placeholder="搜索姓名或电话..."
               @input="onSearchInput"
             />
             <button v-if="searchKeyword" class="search-clear" @click="searchKeyword='';genderFilter='';currentPage=1">✕</button>
@@ -115,8 +117,8 @@ export default {
       totalPage: 0,
       totalCount: 0,
       searchKeyword: '',
+      searchPlaceholder: '搜索姓名或电话...',
       genderFilter: '',
-      sortField: 'ctId',
       sortAsc: true,
       selectedIds: new Set(),
       searchTimer: null,
@@ -173,6 +175,9 @@ export default {
     }
     this.loadBlackList()
     window.addEventListener('resize', this.handleResize)
+  },
+  mounted() {
+    this.updateSearchPlaceholder()
   },
   beforeUnmount() {
     window.removeEventListener('resize', this.handleResize)
@@ -294,6 +299,17 @@ export default {
     // ========== 手机多选 ==========
     handleResize() {
       this.isMobile = window.innerWidth < 768
+      this.updateSearchPlaceholder()
+    },
+    updateSearchPlaceholder() {
+      const input = this.$refs?.searchInput
+      if (!input) return
+      const fullText = input.dataset.fullPlaceholder
+      const style = getComputedStyle(input)
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight)
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.font = `${style.fontSize} ${style.fontFamily}`
+      this.searchPlaceholder = (input.offsetWidth - padding) * 0.7 < ctx.measureText(fullText).width ? '搜索' : fullText
     },
     onRowClick(ctId) {
       if (this.isMobile && this.multiSelectMode) {

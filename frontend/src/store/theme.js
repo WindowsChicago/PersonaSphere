@@ -1,7 +1,9 @@
 // ============================================
-// 主题系统 — 全局状态管理
+// 主题系统 — 全局状态管理（支持账户绑定）
+// 设置按账户存储到服务端，同时保留 localStorage 作为离线缓存
 // ============================================
 import { reactive, watch } from 'vue'
+import api from '../api'
 
 const STORAGE_KEY = 'app-theme'
 
@@ -74,10 +76,41 @@ export const theme = reactive(loadSettings())
 theme.isMobile = window.innerWidth < 768
 theme.isUltraSmall = window.innerWidth <= 480
 
-// 持久化（排除运行时字段）
-watch(theme, (val) => {
-  const { isMobile, isUltraSmall, ...toSave } = val
+// 持久化本地 + 服务端同步（排除运行时字段）
+let _syncTimer = null
+const SYNC_DEBOUNCE = 800 // 800ms 防抖
+
+function _persistLocal() {
+  const { isMobile, isUltraSmall, _weatherCities, _weatherActiveIdx, ...toSave } = theme
   localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave))
+}
+
+function _syncToServer() {
+  const userId = theme._userId
+  if (!userId || theme._loadingSettings) return
+  clearTimeout(_syncTimer)
+  _syncTimer = setTimeout(() => {
+    const settings = _buildSettingsPayload()
+    api.saveUserSettings(userId, JSON.stringify(settings)).catch(() => {
+      // 静默失败，localStorage 已有缓存
+    })
+  }, SYNC_DEBOUNCE)
+}
+
+function _buildSettingsPayload() {
+  const { isMobile, isUltraSmall, _userId, _weatherCities, _weatherActiveIdx, ...themePart } = theme
+  return {
+    theme: themePart,
+    weather: {
+      savedCities: _weatherCities || [],
+      activeCityIndex: _weatherActiveIdx != null ? _weatherActiveIdx : -1
+    }
+  }
+}
+
+watch(theme, () => {
+  _persistLocal()
+  _syncToServer()
 }, { deep: true })
 
 // ============================================
@@ -156,9 +189,10 @@ function applyCSSVariables() {
     root.style.setProperty('--bg-card-alt', isDark ? '#252525' : '#f8fafc')
   }
   root.style.setProperty('--bg-card', isDark ? '#2d2d2d' : '#ffffff')
-  root.style.setProperty('--text-primary', isDark ? '#e8e8e8' : '#1a1a1a')
-  root.style.setProperty('--text-secondary', isDark ? '#a0a0a0' : (isLiquid ? '#222' : '#666'))
-  root.style.setProperty('--text-muted', isDark ? '#6e6e6e' : (isLiquid ? '#444' : '#999'))
+  // 液态玻璃采用底部栏同款配色：纯黑/纯白高对比
+  root.style.setProperty('--text-primary', isDark ? '#fff' : (isLiquid ? '#000' : '#1a1a1a'))
+  root.style.setProperty('--text-secondary', isDark ? '#ccc' : (isLiquid ? '#1a1a1a' : '#666'))
+  root.style.setProperty('--text-muted', isDark ? '#999' : (isLiquid ? '#555' : '#999'))
   root.style.setProperty('--border-color', isDark ? '#3a3a3a' : '#e8e8e8')
   root.style.setProperty('--border-light', isDark ? '#333333' : '#e0e0e0')
   root.style.setProperty('--input-bg', isDark ? '#1e1e1e' : '#fafafa')
@@ -353,4 +387,86 @@ export function resetTheme() {
   Object.assign(theme, defaults)
   stopAutoSwitch()
   applyCSSVariables()
+}
+
+// ============================================
+// 账户绑定：从服务端加载 / 保存用户设置
+// ============================================
+
+/** 非响应式内部字段（不会触发 watch） */
+theme._userId = null
+theme._weatherCities = []
+theme._weatherActiveIdx = -1
+theme._loadingSettings = false
+
+/**
+ * 登录后调用：从服务端拉取当前账户的设置并应用
+ * @param {string} userId 当前登录用户ID
+ */
+export async function loadUserSettings(userId) {
+  if (!userId) return
+  theme._loadingSettings = true
+  theme._userId = userId
+
+  // 无论新旧账户，先重置为默认主题，避免继承上一个用户的本地缓存
+  Object.assign(theme, defaults)
+  _persistLocal()
+  applyCSSVariables()
+
+  try {
+    const res = await api.getUserSettings(userId)
+    // api 拦截器已解包 response.data，res 直接是 { code, data: { userId, settings } }
+    if (res.code === 200 && res.data && res.data.settings) {
+      const serverSettings = JSON.parse(res.data.settings)
+      if (serverSettings) {
+        // 应用主题设置
+        if (serverSettings.theme) {
+          Object.assign(theme, defaults, serverSettings.theme)
+        }
+        // 加载天气设置
+        if (serverSettings.weather) {
+          theme._weatherCities = serverSettings.weather.savedCities || []
+          theme._weatherActiveIdx = serverSettings.weather.activeCityIndex != null
+            ? serverSettings.weather.activeCityIndex : -1
+        }
+        applyCSSVariables()
+        if (theme.darkModeAuto) startAutoSwitch()
+        theme._loadingSettings = false
+        return
+      }
+    }
+  } catch (e) {
+    console.warn('加载用户设置失败，使用本地缓存:', e)
+  }
+  theme._loadingSettings = false
+  _syncToServer()
+}
+
+/**
+ * 获取天气设置（非响应式，由 Weather.vue 调用）
+ */
+export function getWeatherSettings() {
+  return {
+    savedCities: theme._weatherCities || [],
+    activeCityIndex: theme._weatherActiveIdx != null ? theme._weatherActiveIdx : -1
+  }
+}
+
+/**
+ * 保存天气设置（Weather.vue 调用后自动同步到服务端）
+ */
+export function saveWeatherSettings(cities, activeIndex) {
+  theme._weatherCities = cities
+  theme._weatherActiveIdx = activeIndex
+  _syncToServer()
+}
+
+/**
+ * 退出登录时：清除账户绑定，恢复默认主题
+ */
+export function clearUserTheme() {
+  theme._userId = null
+  theme._weatherCities = []
+  theme._weatherActiveIdx = -1
+  // 不清除主题 — 保留本地缓存方便下次登录前预览
 }

@@ -86,106 +86,114 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
         </div>
-
-        <!-- ──────── 手机端：圆点指示器 ──────── -->
-        <div
-          class="city-dots mobile-only"
-        >
-          <span
-            class="city-dot"
-            :class="{ active: activeCityIndex === -1 }"
-            @click="switchCity(-1)"
-            title="当前位置"
-          ></span>
-          <span
-            v-for="(city, idx) in savedCities"
-            :key="city.adcode"
-            class="city-dot"
-            :class="{ active: activeCityIndex === idx }"
-            @click="switchCity(idx)"
-            :title="city.name"
-          ></span>
-        </div>
       </div>
 
-      <!-- ──────── 今日天气英雄区 ──────── -->
-      <div class="hero-section" :class="{ 'lg-hero': isLiquid }">
-        <div class="hero-main">
-          <div class="hero-icon">{{ todayWeather.icon }}</div>
-          <div class="hero-temp-row">
-            <span class="hero-temp">{{ todayWeather.dayTemp }}°</span>
-            <span class="hero-temp-divider">/</span>
-            <span class="hero-temp-low">{{ todayWeather.nightTemp }}°</span>
-          </div>
-          <div class="hero-desc">{{ todayWeather.dayDesc }}</div>
-          <div class="hero-date">{{ todayWeather.dateStr }} {{ todayWeather.week }}</div>
-        </div>
-        <!-- 装饰圆环 -->
-        <div class="hero-ring hero-ring-1"></div>
-        <div class="hero-ring hero-ring-2"></div>
+      <!-- ──────── 手机端：圆点指示器（液态玻璃时浮动到底部胶囊）─────── -->
+      <div
+        class="city-dots mobile-only"
+        :class="{ 'city-dots-floating': isLiquid }"
+      >
+        <span
+          class="city-dot"
+          :class="{ active: activeCityIndex === -1 }"
+          @click="switchCity(-1)"
+          title="当前位置"
+        ></span>
+        <span
+          v-for="(city, idx) in savedCities"
+          :key="city.adcode"
+          class="city-dot"
+          :class="{ active: activeCityIndex === idx }"
+          @click="switchCity(idx)"
+          :title="city.name"
+        ></span>
       </div>
 
-      <!-- ──────── 详细信息卡片 ──────── -->
-      <div class="detail-grid">
-        <!-- 风力 -->
-        <div class="detail-item" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
-          <div class="detail-icon-wrap">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
-          </div>
-          <div class="detail-label">白天风力</div>
-          <div class="detail-value">{{ todayWeather.dayWind || '--' }} {{ todayWeather.dayPower || '' }}</div>
-        </div>
-        <!-- 夜间风力 -->
-        <div class="detail-item" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
-          <div class="detail-icon-wrap">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M17.66 7.93A10 10 0 0 0 2.83 17.17M2 12a10 10 0 0 1 15.66-2.07"/><path d="M20.6 16.6A4 4 0 0 0 18 8"/></svg>
-          </div>
-          <div class="detail-label">夜间风力</div>
-          <div class="detail-value">{{ todayWeather.nightWind || '--' }} {{ todayWeather.nightPower || '' }}</div>
-        </div>
-        <!-- 白天天气 -->
-        <div class="detail-item" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
-          <div class="detail-icon-wrap">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-          </div>
-          <div class="detail-label">白天天气</div>
-          <div class="detail-value">{{ todayWeather.dayDesc || '--' }}</div>
-        </div>
-        <!-- 夜间天气 -->
-        <div class="detail-item" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
-          <div class="detail-icon-wrap">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          </div>
-          <div class="detail-label">夜间天气</div>
-          <div class="detail-value">{{ todayWeather.nightDesc || '--' }}</div>
-        </div>
-      </div>
+      <!-- ════════ iOS 风格切换动画容器 ════════ -->
+      <Transition :name="'weather-slide-' + slideDirection" mode="out-in">
+        <div class="weather-content-pane" :key="activeCityIndex">
 
-      <!-- ──────── 四天预报 ──────── -->
-      <div class="forecast-section">
-        <h3 class="section-title">未来预报</h3>
-        <div class="forecast-list" :class="{ 'lg-forecast': isLiquid }">
-          <div
-            v-for="(day, idx) in forecastDays"
-            :key="idx"
-            class="forecast-card"
-            :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid, 'today-forecast': idx === 0 }"
-          >
-            <div class="fc-day">{{ day.label }}</div>
-            <div class="fc-date">{{ day.dateStr }} <span class="fc-week">{{ day.week }}</span></div>
-            <div class="fc-icon">{{ day.icon }}</div>
-            <div class="fc-temps">
-              <span class="fc-high">{{ day.dayTemp }}°</span>
-              <span class="fc-low">{{ day.nightTemp }}°</span>
+          <!-- ──────── 今日天气英雄区 ──────── -->
+          <div class="hero-section" :class="{ 'lg-hero': isLiquid }">
+            <div class="hero-main">
+              <div class="hero-icon">{{ todayWeather.icon }}</div>
+              <div class="hero-temp-row">
+                <span class="hero-temp">{{ todayWeather.dayTemp }}°</span>
+                <span class="hero-temp-divider">/</span>
+                <span class="hero-temp-low">{{ todayWeather.nightTemp }}°</span>
+              </div>
+              <div class="hero-desc">{{ todayWeather.dayDesc }}</div>
+              <div class="hero-date">{{ todayWeather.dateStr }} {{ todayWeather.week }}</div>
             </div>
-            <div class="fc-desc">{{ day.desc }}</div>
-            <div class="fc-wind">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
-              {{ day.dayWind }} {{ day.dayPower }}
+            <!-- 装饰圆环 -->
+            <div class="hero-ring hero-ring-1"></div>
+            <div class="hero-ring hero-ring-2"></div>
+          </div>
+
+          <!-- ──────── 详细信息卡片 ──────── -->
+          <div class="detail-grid">
+            <!-- 风力 -->
+            <div class="detail-item" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
+              <div class="detail-icon-wrap">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+              </div>
+              <div class="detail-label">白天风力</div>
+              <div class="detail-value">{{ todayWeather.dayWind || '--' }} {{ todayWeather.dayPower || '' }}</div>
+            </div>
+            <!-- 夜间风力 -->
+            <div class="detail-item" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
+              <div class="detail-icon-wrap">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M17.66 7.93A10 10 0 0 0 2.83 17.17M2 12a10 10 0 0 1 15.66-2.07"/><path d="M20.6 16.6A4 4 0 0 0 18 8"/></svg>
+              </div>
+              <div class="detail-label">夜间风力</div>
+              <div class="detail-value">{{ todayWeather.nightWind || '--' }} {{ todayWeather.nightPower || '' }}</div>
+            </div>
+            <!-- 白天天气 -->
+            <div class="detail-item" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
+              <div class="detail-icon-wrap">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+              </div>
+              <div class="detail-label">白天天气</div>
+              <div class="detail-value">{{ todayWeather.dayDesc || '--' }}</div>
+            </div>
+            <!-- 夜间天气 -->
+            <div class="detail-item" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
+              <div class="detail-icon-wrap">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              </div>
+              <div class="detail-label">夜间天气</div>
+              <div class="detail-value">{{ todayWeather.nightDesc || '--' }}</div>
             </div>
           </div>
+
+          <!-- ──────── 四天预报 ──────── -->
+          <div class="forecast-section">
+            <h3 class="section-title">未来预报</h3>
+            <div class="forecast-list" :class="{ 'lg-forecast': isLiquid }">
+              <div
+                v-for="(day, idx) in forecastDays"
+                :key="idx"
+                class="forecast-card"
+                :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }"
+              >
+                <div class="fc-day">{{ day.label }}</div>
+                <div class="fc-date">{{ day.dateStr }} <span class="fc-week">{{ day.week }}</span></div>
+                <div class="fc-icon">{{ day.icon }}</div>
+                <div class="fc-temps">
+                  <span class="fc-high">{{ day.dayTemp }}°</span>
+                  <span class="fc-low">{{ day.nightTemp }}°</span>
+                </div>
+                <div class="fc-desc">{{ day.desc }}</div>
+                <div class="fc-wind">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+                  {{ day.dayWind }} {{ day.dayPower }}
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
-      </div>
+      </Transition>
     </template>
 
     <!-- ──────── 城市管理面板 ──────── -->
@@ -262,10 +270,8 @@
 
 <script>
 import api from '../api'
-import { theme } from '../store/theme'
+import { theme, getWeatherSettings, saveWeatherSettings } from '../store/theme'
 
-const SAVED_CITIES_KEY = 'weatherSavedCities'
-const ACTIVE_INDEX_KEY = 'weatherActiveCityIndex'
 const WEATHER_CACHE_PREFIX = 'weatherCache_'
 
 export default {
@@ -287,7 +293,8 @@ export default {
       showLeftArrow: false,
       showRightArrow: false,
       touchStartX: 0,
-      touchStartY: 0
+      touchStartY: 0,
+      slideDirection: 'left'  // 'left' | 'right' — iOS 风格滑动方向
     }
   },
   computed: {
@@ -337,27 +344,14 @@ export default {
   },
   methods: {
     _loadSavedCities() {
-      try {
-        const raw = localStorage.getItem(SAVED_CITIES_KEY)
-        if (raw) {
-          this.savedCities = JSON.parse(raw)
-        } else {
-          const oldName = localStorage.getItem('weatherCityName')
-          const oldAdcode = localStorage.getItem('weatherAdcode')
-          if (oldAdcode) {
-            this.savedCities = [{ name: oldName || oldAdcode, adcode: oldAdcode }]
-          }
-        }
-        const idx = localStorage.getItem(ACTIVE_INDEX_KEY)
-        this.activeCityIndex = idx !== null ? parseInt(idx) : (this.savedCities.length > 0 ? 0 : -1)
-      } catch (e) {
-        this.savedCities = []
-        this.activeCityIndex = -1
-      }
+      // 从账户绑定设置中加载（theme store 负责服务端同步）
+      const ws = getWeatherSettings()
+      this.savedCities = ws.savedCities || []
+      this.activeCityIndex = ws.activeCityIndex != null ? ws.activeCityIndex : (this.savedCities.length > 0 ? 0 : -1)
     },
     _saveCities() {
-      localStorage.setItem(SAVED_CITIES_KEY, JSON.stringify(this.savedCities))
-      localStorage.setItem(ACTIVE_INDEX_KEY, String(this.activeCityIndex))
+      // 保存到账户绑定设置（theme store 自动同步到服务端）
+      saveWeatherSettings(this.savedCities, this.activeCityIndex)
     },
     _cacheKey() {
       return WEATHER_CACHE_PREFIX + (this.currentCityAdcode || '__auto__')
@@ -380,6 +374,8 @@ export default {
     },
     switchCity(index) {
       if (this.activeCityIndex === index && !this.loading) return
+      // 追踪滑动方向：新 index > 旧 index → 向左滑（下一个），反之向右滑（上一个）
+      this.slideDirection = index > this.activeCityIndex ? 'left' : 'right'
       this.activeCityIndex = index
       this._saveCities()
       this.loadWeather()
@@ -444,10 +440,13 @@ export default {
       const dx = e.changedTouches[0].clientX - this.touchStartX
       const dy = e.changedTouches[0].clientY - this.touchStartY
       if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy)) return
-      const total = this.savedCities.length + 1
       if (dx > 0 && this.activeCityIndex > -1) {
+        // 右滑 → 上一个城市
+        this.slideDirection = 'right'
         this.switchCity(this.activeCityIndex - 1)
       } else if (dx < 0 && this.activeCityIndex < this.savedCities.length - 1) {
+        // 左滑 → 下一个城市
+        this.slideDirection = 'left'
         this.switchCity(this.activeCityIndex + 1)
       }
     },
@@ -609,7 +608,7 @@ export default {
   font-size: 14px;
   cursor: pointer;
   transition: background 0.15s;
-  border-radius: 4px;
+  border-radius: 0;
   min-height: 40px;  /* 移动端友好的触控区域 */
 }
 .retry-btn:hover { background: var(--theme-primary-glass); }
@@ -639,7 +638,7 @@ export default {
 /* 操作按钮（Metro 默认） */
 .action-btn {
   width: 38px; height: 38px;
-  border-radius: 4px;
+  border-radius: 0;
   border: 1px solid var(--border-light);
   background: var(--bg-card);
   color: var(--text-secondary);
@@ -705,7 +704,7 @@ export default {
   background: var(--bg-card);
   color: var(--text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 0;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
   -webkit-tap-highlight-color: transparent;
   z-index: 1;
@@ -732,9 +731,8 @@ export default {
 /* 液态-箭头 */
 .tab-arrow.lg-arrow {
   border-radius: 50%;
-  background: rgba(255,255,255,0.35);
-  backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
-  -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+  background: rgba(255,255,255,0.55);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug：blur 采样下方玻璃卡片会导致横向光效遮挡和矩形模糊块 */
   border: 1px solid rgba(255,255,255,0.45);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.7),
@@ -781,7 +779,7 @@ export default {
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
-  border-radius: 4px;
+  border-radius: 0;
   flex-shrink: 0;
   min-height: 34px;
   -webkit-tap-highlight-color: transparent;
@@ -803,10 +801,10 @@ export default {
   justify-content: center;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
   padding: 6px 0;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
+  z-index: 50;
 }
 .city-dot {
   width: 8px;
@@ -830,6 +828,52 @@ export default {
   background: var(--theme-primary);
 }
 
+/* ── 液态玻璃：浮动底部胶囊 ── */
+.city-dots-floating {
+  position: fixed;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 40px;
+  padding: 0 22px;
+  gap: 10px;
+  border-radius: 100px;
+  background: rgba(255,255,255,0.55);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
+  border: 1px solid rgba(255,255,255,0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.7),
+    0 4px 24px rgba(0,0,0,0.08);
+  animation: dot-capsule-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes dot-capsule-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+.city-dots-floating .city-dot {
+  width: 8px;
+  height: 8px;
+  background: rgba(0,0,0,0.2);
+}
+.city-dots-floating .city-dot.active {
+  background: rgba(0,0,0,0.7);
+  width: 8px;
+  border-radius: 50%;
+}
+.is-dark .city-dots-floating {
+  background: rgba(28,28,32,0.75);
+  border-color: rgba(255,255,255,0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 4px 24px rgba(0,0,0,0.4);
+}
+.is-dark .city-dots-floating .city-dot {
+  background: rgba(255,255,255,0.25);
+}
+.is-dark .city-dots-floating .city-dot.active {
+  background: #fff;
+}
+
 /* 响应式：桌面显示标签行 / 手机显示圆点 */
 .desktop-only { display: flex; }
 .mobile-only { display: none; }
@@ -838,8 +882,7 @@ export default {
   .mobile-only { display: flex !important; }
 }
 
-/* ── 添加按钮（header-actions 中） ── */
-.action-btn-add { border-style: dashed; }
+/* ── 添加按钮（header-actions 中，与其他操作按钮一致的实线边框） ── */
 
 /* ============================================
    英雄区（今日天气）
@@ -853,7 +896,7 @@ export default {
   background: linear-gradient(135deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary) 60%, #000) 100%);
   color: #fff;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: 0;
 }
 .hero-ring {
   position: absolute;
@@ -927,7 +970,7 @@ export default {
   padding: 14px 8px;
   text-align: center;
   transition: background 0.3s, border-color 0.3s;
-  border-radius: 4px;
+  border-radius: 0;
 }
 .detail-icon-wrap {
   color: var(--theme-primary);
@@ -970,14 +1013,10 @@ export default {
   padding: 12px 8px;
   text-align: center;
   transition: background 0.3s, border-color 0.3s, transform 0.15s;
-  border-radius: 4px;
+  border-radius: 0;
   -webkit-tap-highlight-color: transparent;
 }
 .forecast-card:active { transform: scale(0.97); }
-.forecast-card.today-forecast {
-  border-color: var(--theme-primary);
-  background: var(--theme-primary-glass);
-}
 .fc-day {
   font-size: 12px;
   font-weight: 600;
@@ -1021,7 +1060,7 @@ export default {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-muted);
 }
 
@@ -1035,7 +1074,7 @@ export default {
     gap: 0;
     background: var(--bg-card);
     border: 1px solid var(--border-light);
-    border-radius: 4px;
+    border-radius: 0;
     overflow: hidden;
   }
   .forecast-card {
@@ -1052,10 +1091,6 @@ export default {
   }
   .forecast-card:last-child { border-bottom: none; }
   .forecast-card:active { transform: none; }
-  .forecast-card.today-forecast {
-    background: var(--theme-primary-glass);
-    border-bottom-color: transparent;
-  }
   .fc-icon { font-size: 28px; margin-bottom: 0; flex-shrink: 0; width: 36px; text-align: center; order: 3; position: absolute; left: 50%; transform: translateX(-50%); z-index: 1; }
   .fc-day { font-size: 13px; margin-bottom: 0; order: 1; min-width: 48px; }
   .fc-date { font-size: 10px; margin-bottom: 0; order: 2; }
@@ -1069,9 +1104,8 @@ export default {
   /* 液态玻璃：单卡片玻璃样式 */
   .forecast-list.lg-forecast {
     border-radius: 16px;
-    background: rgba(255,255,255,0.28);
-    backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
-    -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+    background: rgba(255,255,255,0.45);
+    /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
     border: 1px solid rgba(255,255,255,0.35);
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 10px rgba(0,0,0,0.03);
   }
@@ -1088,12 +1122,6 @@ export default {
     -webkit-backdrop-filter: none;
     border: none;
     box-shadow: none;
-  }
-  .forecast-card.today-forecast.lg-glass {
-    background: var(--theme-primary-glass);
-    border: none;
-    box-shadow: none;
-    border-bottom: 1px solid rgba(255,255,255,0.15);
   }
 }
 
@@ -1208,9 +1236,8 @@ export default {
 .is-liquid .action-btn {
   width: 40px; height: 40px;
   border-radius: 50%;
-  background: rgba(255,255,255,0.35);
-  backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
-  -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+  background: rgba(255,255,255,0.55);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.45);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.7),
@@ -1250,9 +1277,8 @@ export default {
 /* 液态-英雄区 */
 .hero-section.lg-hero {
   border-radius: 24px;
-  background: rgba(255,255,255,0.25);
-  backdrop-filter: blur(calc(40px * var(--glass-blur-scale))) saturate(180%);
-  -webkit-backdrop-filter: blur(calc(40px * var(--glass-blur-scale))) saturate(180%);
+  background: rgba(255,255,255,0.45);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.35);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.5),
@@ -1272,9 +1298,8 @@ export default {
 /* 液态-详情卡片 */
 .detail-item.lg-glass {
   border-radius: 16px;
-  background: rgba(255,255,255,0.35);
-  backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(180%);
-  -webkit-backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(180%);
+  background: rgba(255,255,255,0.55);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.4);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.6),
@@ -1291,9 +1316,8 @@ export default {
 /* 液态-预报卡片 */
 .forecast-card.lg-glass {
   border-radius: 16px;
-  background: rgba(255,255,255,0.28);
-  backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
-  -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale))) saturate(180%);
+  background: rgba(255,255,255,0.45);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.35);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.5),
@@ -1306,23 +1330,11 @@ export default {
     inset 0 1px 0 rgba(255,255,255,0.02),
     0 2px 10px rgba(0,0,0,0.2);
 }
-.forecast-card.today-forecast.lg-glass {
-  border-color: var(--theme-primary);
-  background: var(--theme-primary-glass);
-  box-shadow: 0 4px 20px var(--theme-primary-glow);
-}
-.is-dark .forecast-card.today-forecast.lg-glass {
-  background: rgba(255,255,255,0.08);
-  border-color: var(--theme-primary);
-  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
-}
-
 /* 液态-城市管理面板 */
 .city-picker-card.lg-glass {
   border-radius: 24px;
-  background: rgba(255,255,255,0.72);
-  backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(200%);
-  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(200%);
+  background: rgba(255,255,255,0.82);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.5);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.8),
@@ -1339,9 +1351,8 @@ export default {
 /* 液态-城市标签 */
 .city-tab.lg-tab {
   border-radius: 18px;
-  background: rgba(255,255,255,0.25);
-  backdrop-filter: blur(calc(12px * var(--glass-blur-scale)));
-  -webkit-backdrop-filter: blur(calc(12px * var(--glass-blur-scale)));
+  background: rgba(255,255,255,0.4);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.3);
   color: var(--text-secondary);
 }
@@ -1384,7 +1395,7 @@ export default {
   .city-tab { font-size: 13px; padding: 7px 16px; }
   .tab-arrow { width: 32px; height: 34px; }
 
-  .hero-section { padding: 28px 20px 24px; border-radius: 10px; }
+  .hero-section { padding: 28px 20px 24px; border-radius: 0; }
   .hero-icon { font-size: 64px; }
   .hero-temp { font-size: 56px; }
   .hero-temp-low { font-size: 28px; }
@@ -1402,12 +1413,12 @@ export default {
 }
 
 /* ============================================
-   ≥768px 平板横屏
+   ≥768px 平板横屏 — 充分利用空间
    ============================================ */
 @media (min-width: 768px) {
   .weather-page {
-    max-width: 780px;
-    padding: 12px 20px 32px;
+    max-width: 100%;
+    padding: 14px 28px 32px;
   }
 
   .weather-loading, .weather-error { min-height: 320px; }
@@ -1417,7 +1428,7 @@ export default {
   .city-tab { font-size: 13px; padding: 8px 18px; min-height: 36px; }
   .tab-arrow { width: 34px; height: 36px; }
 
-  .hero-section { padding: 32px 24px 28px; border-radius: 12px; }
+  .hero-section { padding: 36px 28px 30px; border-radius: 0; }
   .hero-icon { font-size: 72px; margin-bottom: 8px; }
   .hero-temp { font-size: 64px; letter-spacing: -2px; }
   .hero-temp-divider { font-size: 28px; }
@@ -1432,9 +1443,9 @@ export default {
   .detail-grid {
     grid-template-columns: repeat(4, 1fr);
     gap: 12px;
-    margin-bottom: 22px;
+    margin-bottom: 24px;
   }
-  .detail-item { padding: 14px 10px; border-radius: 6px; }
+  .detail-item { padding: 18px 12px; border-radius: 0; }
   .detail-item.lg-glass { border-radius: 18px; }
 
   /* 平板及以上：4列预报 */
@@ -1442,12 +1453,14 @@ export default {
     grid-template-columns: repeat(4, 1fr);
     gap: 12px;
   }
-  .forecast-card { padding: 16px 10px; border-radius: 6px; }
+  .forecast-card { padding: 18px 12px; border-radius: 0; }
   .forecast-card:hover { transform: translateY(-2px); }
   .forecast-card.lg-glass { border-radius: 20px; }
+  .fc-date { font-size: 12px; }
   .fc-icon { font-size: 38px; }
   .fc-high { font-size: 18px; }
-  .fc-desc { min-height: 30px; }
+  .fc-desc { font-size: 12px; min-height: 30px; }
+  .fc-wind { font-size: 12px; }
   .section-title { font-size: 15px; margin-bottom: 12px; }
 
   /* 平板及以上：弹窗（基础样式已居中，这里仅微调） */
@@ -1456,38 +1469,321 @@ export default {
 }
 
 /* ============================================
-   ≥1024px 桌面大屏
+   ≥1024px 桌面大屏 — 完全展开
    ============================================ */
 @media (min-width: 1024px) {
   .weather-page {
-    max-width: 900px;
-    padding: 16px 24px 36px;
+    max-width: 100%;
+    padding: 18px 36px 40px;
   }
 
-  .city-name { font-size: 24px; }
+  .city-name { font-size: 26px; }
   .tab-arrow { width: 38px; height: 38px; }
 
-  .hero-section { padding: 40px 28px 32px; border-radius: 14px; }
-  .hero-icon { font-size: 80px; }
-  .hero-temp { font-size: 72px; }
-  .hero-temp-low { font-size: 34px; }
-  .hero-desc { font-size: 17px; }
-  .hero-ring-1 { width: 300px; height: 300px; top: -90px; right: -70px; }
-  .hero-ring-2 { width: 200px; height: 200px; bottom: -70px; left: -50px; }
+  .hero-section { padding: 44px 32px 36px; border-radius: 0; }
+  .hero-icon { font-size: 84px; }
+  .hero-temp { font-size: 76px; letter-spacing: -2px; }
+  .hero-temp-low { font-size: 36px; }
+  .hero-desc { font-size: 18px; letter-spacing: 1px; }
+  .hero-date { font-size: 14px; }
+  .hero-ring-1 { width: 320px; height: 320px; top: -90px; right: -70px; }
+  .hero-ring-2 { width: 220px; height: 220px; bottom: -60px; left: -40px; }
 
-  .detail-grid { gap: 14px; }
-  .detail-item { padding: 16px 12px; }
+  .detail-grid { gap: 16px; margin-bottom: 28px; }
+  .detail-item { padding: 20px 14px; border-radius: 0; }
   .detail-label { font-size: 12px; }
-  .detail-value { font-size: 14px; }
+  .detail-value { font-size: 15px; }
 
-  .forecast-list { gap: 14px; }
-  .forecast-card { padding: 18px 12px; }
-  .fc-icon { font-size: 42px; }
+  .forecast-list { gap: 16px; }
+  .forecast-card { padding: 20px 14px; border-radius: 0; }
+  .fc-date { font-size: 12px; }
+  .fc-icon { font-size: 44px; }
   .fc-high { font-size: 20px; }
   .fc-low { font-size: 15px; }
-  .fc-desc { font-size: 12px; min-height: 32px; }
-  .fc-wind { font-size: 11px; }
+  .fc-desc { font-size: 13px; min-height: 34px; }
+  .fc-wind { font-size: 12px; }
+  .section-title { font-size: 16px; margin-bottom: 14px; }
 
-  .city-picker-card { width: 420px; }
+  .city-picker-card { width: 460px; }
+}
+
+/* ============================================
+   ≥1400px 超宽屏 — 两栏布局
+   左侧：英雄区 + 详情，右侧：预报
+   ============================================ */
+@media (min-width: 1400px) {
+  .weather-page {
+    max-width: 100%;
+    padding: 18px 48px 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 0 28px;
+    align-items: start;
+  }
+
+  /* 顶部：跨两列 */
+  .weather-header {
+    grid-column: 1 / -1;
+    margin-bottom: 14px;
+  }
+
+  /* 动画容器：跨两列，内部用 Grid 分左右栏（保留自身盒子以支持 Transition 动画） */
+  .weather-content-pane {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 28px;
+    align-items: start;
+  }
+
+  /* 英雄区：左列 */
+  .hero-section {
+    grid-column: 1;
+    margin-bottom: 15px;
+    padding: 28px 36px 20px;
+  }
+  .hero-icon { font-size: 92px; }
+  .hero-temp { font-size: 82px; }
+  .hero-temp-low { font-size: 38px; }
+  .hero-desc { font-size: 19px; }
+  .hero-ring-1 { width: 360px; height: 360px; top: -100px; right: -80px; }
+  .hero-ring-2 { width: 250px; height: 250px; bottom: -70px; left: -50px; }
+
+  /* 详情网格：左列（英雄区下方） */
+  .detail-grid {
+    grid-column: 1;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 0;
+  }
+  .detail-item { padding: 18px 14px; }
+  .detail-value { font-size: 14px; }
+
+  /* 预报区：右列，跨英雄区和详情的高度 */
+  .forecast-section {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: stretch;
+  }
+  .forecast-list {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .forecast-card {
+    display: grid;
+    grid-template-columns: 60px 1fr auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 18px;
+    text-align: left;
+  }
+  .fc-day { font-size: 14px; margin-bottom: 0; }
+  .fc-date { font-size: 12px; margin-bottom: 0; }
+  .fc-date .fc-week { display: inline; }
+  .fc-icon { font-size: 32px; margin-bottom: 0; }
+  .fc-temps { display: flex; gap: 6px; margin-bottom: 0; }
+  .fc-desc { font-size: 12px; min-height: auto; margin-bottom: 0; }
+  .fc-wind { font-size: 12px; }
+  .section-title { font-size: 16px; margin-bottom: 14px; }
+
+  /* 液态玻璃：右列预报卡片保持玻璃样式 */
+  .forecast-card.lg-glass {
+    border-radius: 16px;
+    padding: 16px 18px;
+  }
+
+  .city-picker-card { width: 500px; }
+}
+
+/* ============================================
+   液态玻璃模糊等级 — 中档
+   通过提高背景透明度模拟模糊效果（已禁用 backdrop-filter）
+   ============================================ */
+/* 操作按钮 — 稍高透明度 */
+.lg-blur-medium .is-liquid .action-btn,
+.lg-blur-medium .tab-arrow.lg-arrow {
+  background: rgba(255,255,255,0.65);
+}
+/* 英雄区 */
+.lg-blur-medium .hero-section.lg-hero {
+  background: rgba(255,255,255,0.55);
+}
+/* 详情卡片 */
+.lg-blur-medium .detail-item.lg-glass {
+  background: rgba(255,255,255,0.65);
+}
+/* 预报卡片 */
+.lg-blur-medium .forecast-card.lg-glass {
+  background: rgba(255,255,255,0.55);
+}
+/* 手机预报列表 */
+.lg-blur-medium .forecast-list.lg-forecast {
+  background: rgba(255,255,255,0.55);
+}
+/* 城市管理面板 */
+.lg-blur-medium .city-picker-card.lg-glass {
+  background: rgba(255,255,255,0.88);
+}
+/* 城市标签 */
+.lg-blur-medium .city-tab.lg-tab {
+  background: rgba(255,255,255,0.5);
+}
+
+/* ============================================
+   液态玻璃模糊等级 — 低档
+   进一步降低背景透明度，仅保留极简效果
+   ============================================ */
+/* 操作按钮 */
+.lg-blur-low .is-liquid .action-btn,
+.lg-blur-low .tab-arrow.lg-arrow {
+  background: rgba(255,255,255,0.35);
+}
+/* 英雄区 */
+.lg-blur-low .hero-section.lg-hero {
+  background: rgba(255,255,255,0.25);
+}
+/* 详情卡片 */
+.lg-blur-low .detail-item.lg-glass {
+  background: rgba(255,255,255,0.35);
+}
+/* 预报卡片 */
+.lg-blur-low .forecast-card.lg-glass {
+  background: rgba(255,255,255,0.28);
+}
+/* 手机预报列表 */
+.lg-blur-low .forecast-list.lg-forecast {
+  background: rgba(255,255,255,0.28);
+}
+/* 城市管理面板 */
+.lg-blur-low .city-picker-card.lg-glass {
+  background: rgba(255,255,255,0.62);
+}
+/* 城市标签 */
+.lg-blur-low .city-tab.lg-tab {
+  background: rgba(255,255,255,0.2);
+}
+
+/* ============================================
+   深色模式：改善灰色文字可读性
+   --text-muted (#6e6e6e) 在暗色背景上太暗
+   ============================================ */
+.is-dark {
+  /* 详情卡片标签 */
+  .detail-label { color: #aaa; }
+  /* 预报日期 & 低温 & 风力 */
+  .fc-date { color: #999; }
+  .fc-low { color: #999; }
+  .fc-wind { color: #999; }
+  /* 预报描述 & 分区标题 */
+  .fc-desc { color: #ccc; }
+  .section-title { color: #ccc; }
+  /* 城市管理弹窗次级文字 */
+  .city-picker-district { color: #999; }
+  .city-picker-empty { color: #999; }
+  /* 城市标签非活跃状态 */
+  .city-tab:not(.active):not(:hover) { color: #999; }
+  .tab-arrow { color: #999; }
+  /* 城市管理弹窗关闭按钮 */
+  .city-picker-close { color: #999; }
+  .city-picker-close:hover { color: #e0e0e0; }
+}
+
+.is-dark.is-liquid {
+  /* 液态玻璃模式下二级文字也提亮 */
+  .detail-label { color: #bbb; }
+  .fc-date { color: #aaa; }
+  .fc-low { color: #aaa; }
+  .fc-wind { color: #aaa; }
+}
+
+/* ════════════════════════════════════════════
+   iOS 风格城市切换动画
+   原理：mode="out-in" 确保旧内容先滑出再滑入新内容，
+   通过高速过渡 + 缓存预加载实现无缝翻页感
+   ════════════════════════════════════════════ */
+
+.weather-content-pane {
+  will-change: transform, opacity;
+}
+
+/* ── 向左滑动（切换到下一个城市） ── */
+.weather-slide-left-enter-active {
+  transition: all 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.weather-slide-left-leave-active {
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.6, 1);
+}
+.weather-slide-left-enter-from {
+  opacity: 0;
+  transform: translateX(30px);
+}
+.weather-slide-left-leave-to {
+  opacity: 0;
+  transform: translateX(-24px);
+}
+
+/* ── 向右滑动（切换到上一个城市） ── */
+.weather-slide-right-enter-active {
+  transition: all 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.weather-slide-right-leave-active {
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.6, 1);
+}
+.weather-slide-right-enter-from {
+  opacity: 0;
+  transform: translateX(-30px);
+}
+.weather-slide-right-leave-to {
+  opacity: 0;
+  transform: translateX(24px);
+}
+
+/* ── 移动端：手指跟手感的缓动 ── */
+@media (max-width: 767px) {
+  .weather-slide-left-enter-active,
+  .weather-slide-right-enter-active {
+    transition: all 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .weather-slide-left-leave-active,
+  .weather-slide-right-leave-active {
+    transition: all 0.2s cubic-bezier(0.4, 0, 1, 1);
+  }
+  .weather-slide-left-enter-from {
+    transform: translateX(36px);
+  }
+  .weather-slide-left-leave-to {
+    transform: translateX(-30px);
+  }
+  .weather-slide-right-enter-from {
+    transform: translateX(-36px);
+  }
+  .weather-slide-right-leave-to {
+    transform: translateX(30px);
+  }
+}
+
+/* ── 桌面端：iOS 风格精准翻页 ── */
+@media (min-width: 768px) {
+  .weather-slide-left-enter-active,
+  .weather-slide-right-enter-active {
+    transition: all 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .weather-slide-left-leave-active,
+  .weather-slide-right-leave-active {
+    transition: all 0.22s cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  .weather-slide-left-enter-from {
+    transform: translateX(32px);
+  }
+  .weather-slide-left-leave-to {
+    transform: translateX(-28px);
+  }
+  .weather-slide-right-enter-from {
+    transform: translateX(-32px);
+  }
+  .weather-slide-right-leave-to {
+    transform: translateX(28px);
+  }
 }
 </style>

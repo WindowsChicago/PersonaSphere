@@ -184,7 +184,7 @@
 
 <script>
 import api from '../api'
-import { theme } from '../store/theme'
+import { theme, loadUserSettings } from '../store/theme'
 
 export default {
   name: 'Login',
@@ -240,6 +240,9 @@ export default {
           // 保存用户信息到sessionStorage
           sessionStorage.setItem('userId', res.data.userId)
           sessionStorage.setItem('userPic', res.data.userPic || 'default.png')
+          // 从服务端加载当前账户的个性化设置（主题、天气城市等）
+          // 先同步重置为默认主题，再等服务端个性化数据覆盖
+          await loadUserSettings(res.data.userId)
           // 记住登录
           if (this.rememberMe) {
             localStorage.setItem('rememberedUserId', this.userId.trim())
@@ -294,7 +297,7 @@ export default {
 /* --- 左侧品牌面板 --- */
 .metro-left {
   width: 40%;
-  background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+  background: linear-gradient(135deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary), #000 35%) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -763,7 +766,7 @@ export default {
   position: fixed;
   inset: 0;
   z-index: 999;
-  background: rgba(26, 115, 232, 0.95);
+  background: color-mix(in srgb, var(--theme-primary) 95%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -836,13 +839,13 @@ export default {
     height: auto;
     min-height: 28vh;
     flex: 0 0 auto;
-    background: linear-gradient(160deg, #1a73e8 0%, #0d47a1 100%);
+    background: linear-gradient(160deg, var(--theme-primary) 0%, color-mix(in srgb, var(--theme-primary), #000 35%) 100%);
     position: relative;
     overflow: hidden;
     animation: bannerDropIn 0.7s 0.1s cubic-bezier(0.22, 0.61, 0.36, 1) both;
     padding: 24px 20px 32px;
     /* Metro 直角：底部硬切 + 色条收边 */
-    border-bottom: 4px solid #0b3d7d;
+    border-bottom: 4px solid color-mix(in srgb, var(--theme-primary), #000 45%);
   }
 
   .metro-left::after {

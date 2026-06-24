@@ -1219,6 +1219,9 @@ public class DBUtil {
             // 删除用户图片
             ps = conn.prepareStatement("DELETE FROM user_pic_info WHERE user_id = ?");
             ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
+            // 删除用户设置
+            ps = conn.prepareStatement("DELETE FROM user_settings WHERE user_id = ?");
+            ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
             // 删除用户
             ps = conn.prepareStatement("DELETE FROM user_info WHERE user_id = ?");
             ps.setString(1, userId.trim());
@@ -1307,6 +1310,77 @@ public class DBUtil {
         return contactList;
     }
 
+    // =============================================
+    // 扩展：用户个性化设置存取
+    // =============================================
+    /**
+     * 获取用户个性化设置 JSON
+     * @param userId 用户ID
+     * @return 设置 JSON 字符串，若不存在返回 null
+     */
+    public String getUserSettings(String userId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getUserSettings: userId参数为空");
+            return null;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT settings_json FROM user_settings WHERE user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getString("settings_json");
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getUserSettings查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return null;
+    }
+
+    /**
+     * 保存用户个性化设置 JSON（存在则更新，不存在则插入）
+     * @param userId 用户ID
+     * @param settingsJson 设置 JSON 字符串
+     * @return 是否成功
+     */
+    public boolean saveUserSettings(String userId, String settingsJson) {
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("saveUserSettings: userId参数为空");
+            return false;
+        }
+        if (settingsJson == null) {
+            settingsJson = "{}";
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            // SQL Server 使用 MERGE 语句实现 UPSERT
+            String sql = "MERGE user_settings AS target " +
+                         "USING (SELECT ? AS user_id, ? AS settings_json) AS source " +
+                         "ON target.user_id = source.user_id " +
+                         "WHEN MATCHED THEN UPDATE SET settings_json = source.settings_json " +
+                         "WHEN NOT MATCHED THEN INSERT (user_id, settings_json) VALUES (source.user_id, source.settings_json);";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setString(2, settingsJson);
+            ps.executeUpdate();
+            LOGGER.info("saveUserSettings: userId={}, 保存成功", userId);
+            return true;
+        } catch (SQLException e) {
+            LOGGER.error("saveUserSettings异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
     /** 修改用户密码 */
     public boolean updatePassword(String userId, String newPassword) {
         if (userId == null || userId.trim().isEmpty() || newPassword == null) return false;
@@ -1393,5 +1467,229 @@ public class DBUtil {
             closeResources(conn, ps, rs);
         }
         return contactList;
+    }
+
+    // =============================================
+    // 扩展：备份还原相关方法
+    // =============================================
+
+    /**
+     * 获取用户全部事项（导出用，含所有状态）
+     */
+    public List<Matter> getAllMattersForExport(String userId) {
+        List<Matter> matterList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getAllMattersForExport: userId参数为空");
+            return matterList;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete " +
+                         "FROM matter_info m " +
+                         "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                         "WHERE c.user_id = ? " +
+                         "ORDER BY m.matter_time";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Matter matter = new Matter();
+                matter.setMatterId(rs.getString("matter_id"));
+                matter.setCtId(rs.getString("ct_id"));
+                matter.setMatterTime(rs.getString("matter_time"));
+                matter.setMatter(rs.getString("matter"));
+                matter.setMatterDelete(rs.getInt("matter_delete"));
+                matterList.add(matter);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getAllMattersForExport查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return matterList;
+    }
+
+    /**
+     * 获取用户全部联系人（含黑名单）用于导出
+     */
+    public List<Contact> getAllContactsIncludingBlockedForExport(String userId) {
+        List<Contact> contactList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getAllContactsIncludingBlockedForExport: userId参数为空");
+            return contactList;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT ct_id, ct_name, ct_mf, ct_em, ct_yb, ct_wx, ct_qq, " +
+                         "ct_ad, ct_birth, ct_phone, ct_favorite, ct_delete " +
+                         "FROM contact_info " +
+                         "WHERE user_id = ? " +
+                         "ORDER BY ct_favorite DESC, ct_id";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Contact contact = new Contact();
+                contact.setCtId(rs.getString("ct_id"));
+                contact.setCtName(rs.getString("ct_name"));
+                contact.setCtMf(rs.getString("ct_mf"));
+                contact.setCtEm(rs.getString("ct_em"));
+                contact.setCtYb(rs.getString("ct_yb"));
+                contact.setCtWx(rs.getString("ct_wx"));
+                contact.setCtQq(rs.getString("ct_qq"));
+                contact.setCtAd(rs.getString("ct_ad"));
+                contact.setCtBirth(rs.getString("ct_birth"));
+                contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtFavorite(rs.getInt("ct_favorite"));
+                contact.setCtDelete(rs.getInt("ct_delete"));
+                contactList.add(contact);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getAllContactsIncludingBlockedForExport查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return contactList;
+    }
+
+    /**
+     * 带指定ID添加事项（用于备份还原）
+     */
+    public boolean addMatterWithId(String matterId, String matterTime, String matter,
+                                   String ctId, int matterDelete) {
+        if (matterId == null || matterId.trim().isEmpty() || ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("addMatterWithId: matterId或ctId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "INSERT INTO matter_info (matter_id, ct_id, matter_time, matter, matter_delete) " +
+                         "VALUES (?, ?, ?, ?, ?)";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, matterId.trim());
+            ps.setString(2, ctId.trim());
+            ps.setString(3, matterTime != null ? matterTime.trim() : "");
+            ps.setString(4, matter != null ? matter.trim() : "");
+            ps.setInt(5, matterDelete);
+            int rows = ps.executeUpdate();
+            LOGGER.info("addMatterWithId: matterId={}, ctId={}, 影响行数={}", matterId, ctId, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("addMatterWithId插入异常, matterId: {}", matterId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    /**
+     * 带指定ID添加联系人（用于备份还原）
+     */
+    public boolean addContactWithId(Contact contact) {
+        if (contact.getCtId() == null || contact.getCtId().trim().isEmpty()) return false;
+        if (contact.getUserId() == null || contact.getUserId().trim().isEmpty()) return false;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, " +
+                         "ct_em, ct_mf, ct_birth, ct_phone, ct_delete, ct_favorite) " +
+                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, contact.getCtId().trim());
+            ps.setString(2, contact.getUserId().trim());
+            ps.setString(3, contact.getCtName() != null ? contact.getCtName() : "");
+            ps.setString(4, contact.getCtAd() != null ? contact.getCtAd() : "");
+            ps.setString(5, contact.getCtYb() != null ? contact.getCtYb() : "");
+            ps.setString(6, contact.getCtQq() != null ? contact.getCtQq() : "");
+            ps.setString(7, contact.getCtWx() != null ? contact.getCtWx() : "");
+            ps.setString(8, contact.getCtEm() != null ? contact.getCtEm() : "");
+            ps.setString(9, contact.getCtMf() != null ? contact.getCtMf() : "");
+            ps.setString(10, contact.getCtBirth() != null ? contact.getCtBirth() : "");
+            ps.setString(11, contact.getCtPhone() != null ? contact.getCtPhone() : "");
+            ps.setInt(12, contact.getCtDelete() != null ? contact.getCtDelete() : 0);
+            ps.setInt(13, contact.getCtFavorite() != null ? contact.getCtFavorite() : 0);
+            int rows = ps.executeUpdate();
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("addContactWithId插入异常, ctId: {}", contact.getCtId(), e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    /**
+     * 删除用户的所有联系人图片记录（用于还原前清空）
+     */
+    public int deleteAllContactPicsByUser(String userId) {
+        if (userId == null || userId.trim().isEmpty()) return 0;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            ps = conn.prepareStatement(
+                "DELETE FROM contact_pic_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim());
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            LOGGER.error("deleteAllContactPicsByUser异常, userId: {}", userId, e);
+        } finally { closeResources(conn, ps, null); }
+        return 0;
+    }
+
+    /**
+     * 删除用户的所有联系人（用于还原前清空）
+     */
+    public int deleteAllContactsByUser(String userId) {
+        if (userId == null || userId.trim().isEmpty()) return 0;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            // 先删子表（matter_info → contact_pic_info → contact_info）
+            ps = conn.prepareStatement(
+                "DELETE FROM matter_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim());
+            ps.executeUpdate();
+            ps.close();
+
+            ps = conn.prepareStatement(
+                "DELETE FROM contact_pic_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim());
+            ps.executeUpdate();
+            ps.close();
+
+            ps = conn.prepareStatement("DELETE FROM contact_info WHERE user_id = ?");
+            ps.setString(1, userId.trim());
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            LOGGER.error("deleteAllContactsByUser异常, userId: {}", userId, e);
+        } finally { closeResources(conn, ps, null); }
+        return 0;
+    }
+
+    /**
+     * 删除用户的所有事项（用于还原前清空）
+     */
+    public int deleteAllMattersByUser(String userId) {
+        if (userId == null || userId.trim().isEmpty()) return 0;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            ps = conn.prepareStatement(
+                "DELETE FROM matter_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim());
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            LOGGER.error("deleteAllMattersByUser异常, userId: {}", userId, e);
+        } finally { closeResources(conn, ps, null); }
+        return 0;
     }
 }

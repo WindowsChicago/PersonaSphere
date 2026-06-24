@@ -78,7 +78,20 @@ END
 GO
 
 -- =============================================
--- 5. 联系人事项信息表
+-- 5. 用户设置表（主题、天气城市等账户级个性化配置）
+-- =============================================
+IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='user_settings' AND xtype='U')
+BEGIN
+    CREATE TABLE user_settings (
+        user_id CHAR(10) NOT NULL PRIMARY KEY,
+        settings_json NVARCHAR(MAX) NOT NULL,
+        CONSTRAINT FK_user_settings_user FOREIGN KEY (user_id) REFERENCES user_info(user_id)
+    );
+END
+GO
+
+-- =============================================
+-- 6. 联系人事项信息表（原表5，因插入user_settings表编号后移）
 -- =============================================
 IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='matter_info' AND xtype='U')
 BEGIN

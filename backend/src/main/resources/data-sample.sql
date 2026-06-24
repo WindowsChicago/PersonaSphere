@@ -205,10 +205,65 @@ IF NOT EXISTS (SELECT * FROM matter_info WHERE matter_id = 'M017')
 GO
 
 -- =============================================
+-- 6. 用户个性化设置预设（主题 + 天气）
+-- =============================================
+IF NOT EXISTS (SELECT * FROM user_settings WHERE user_id = 'admin')
+BEGIN
+    INSERT INTO user_settings (user_id, settings_json) VALUES ('admin', N'{
+  "theme": {
+    "accentColor": "#7c3aed",
+    "acrylicBlur": 28,
+    "acrylicOpacity": 0.7,
+    "acrylicBgImage": "",
+    "colorMode": "colorful",
+    "themeMode": "liquidGlass",
+    "darkMode": false,
+    "darkModeAuto": false,
+    "darkModeStart": "20:00",
+    "darkModeEnd": "06:00",
+    "wallpaper": "",
+    "wallpaperMode": "default",
+    "liquidGlassBlurLevel": "auto"
+  },
+  "weather": {
+    "savedCities": [],
+    "activeCityIndex": -1
+  }
+}');
+END
+
+IF NOT EXISTS (SELECT * FROM user_settings WHERE user_id = 'user01')
+BEGIN
+    INSERT INTO user_settings (user_id, settings_json) VALUES ('user01', N'{
+  "theme": {
+    "accentColor": "#16a34a",
+    "acrylicBlur": 24,
+    "acrylicOpacity": 0.65,
+    "acrylicBgImage": "",
+    "colorMode": "colorful",
+    "themeMode": "metro",
+    "darkMode": false,
+    "darkModeAuto": false,
+    "darkModeStart": "20:00",
+    "darkModeEnd": "06:00",
+    "wallpaper": "",
+    "wallpaperMode": "default",
+    "liquidGlassBlurLevel": "auto"
+  },
+  "weather": {
+    "savedCities": [],
+    "activeCityIndex": -1
+  }
+}');
+END
+GO
+
+-- =============================================
 -- 完成提示
 -- =============================================
 PRINT '>>> 示例数据填充完毕！'
 PRINT '    - 用户: 2 个 (admin / user01, 密码均为 123456)'
 PRINT '    - 联系人: 20 个 (15 正常 + 5 黑名单)'
 PRINT '    - 事项提醒: 17 条 (含已办、已取消)'
+PRINT '    - 个性化设置: 2 套 (admin=液态玻璃紫, user01=Metro翠绿)'
 GO

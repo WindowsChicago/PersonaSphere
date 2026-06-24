@@ -5,12 +5,16 @@
         <component :is="Component" :key="route.matched[0]?.path || route.path" />
       </transition>
     </router-view>
+    <ToastContainer />
   </div>
 </template>
 
 <script>
+import ToastContainer from './components/ToastContainer.vue'
+
 export default {
-  name: 'App'
+  name: 'App',
+  components: { ToastContainer }
 }
 </script>
 

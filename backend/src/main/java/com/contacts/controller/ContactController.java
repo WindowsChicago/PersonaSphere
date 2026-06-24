@@ -484,6 +484,16 @@ public class ContactController {
     private String nvl(String s) { return s != null ? s.trim() : ""; }
 
     // =============================================
+    // 完整备份导出（含所有字段，JSON格式）
+    // =============================================
+    @GetMapping("/exportFull")
+    public ApiResponse exportFull(@RequestParam String userId) {
+        if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        List<Contact> contacts = dbUtil.getAllContactsForExport(userId);
+        return ApiResponse.success(contacts);
+    }
+
+    // =============================================
     // 生日提醒：获取未来7天内过生日的联系人
     // =============================================
     @GetMapping("/birthdays")

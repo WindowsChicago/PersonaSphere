@@ -4,7 +4,7 @@
       <!-- 头像（桌面纵向，手机横向：头像左 + 按钮右） -->
       <div class="uwp-add-avatar">
         <div class="avatar-left">
-          <img :src="avatarPreview || defaultAvatar" @error="e => e.target.src = defaultAvatar" class="avatar" alt="头像" @click="$refs.fileInput.click()" />
+          <img :src="avatarPreview || contactDefaultAvatar" @error="e => e.target.src = contactDefaultAvatar" class="avatar" alt="头像" @click="$refs.fileInput.click()" />
           <span class="avatar-hint-text" style="font-size:12px;color:#999;margin-top:4px;">点击头像上传</span>
         </div>
         <div class="avatar-right">
@@ -71,6 +71,21 @@ export default {
       avatarFile: null,
       avatarPreview: '',
       loading: false
+    }
+  },
+  computed: {
+    contactDefaultAvatar() {
+      const name = this.form.ctName.trim()
+      if (name) {
+        return this.$contactAvatar(name)
+      }
+      // 无姓名时：显示 "+" 占位符
+      return "data:image/svg+xml," + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <rect width="100" height="100" rx="50" fill="#e2e8f0"/>
+          <text x="50" y="58" font-size="36" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-weight="300" fill="#94a3b8" text-anchor="middle">+</text>
+        </svg>`
+      )
     }
   },
   created() {

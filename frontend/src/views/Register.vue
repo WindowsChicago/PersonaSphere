@@ -2,8 +2,8 @@
   <div class="page-container" style="display:flex;align-items:center;justify-content:center;min-height:100vh;">
     <div class="card" style="width:400px;max-width:90vw;">
       <div style="text-align:center;margin-bottom:28px;">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#1a73e8" stroke-width="1" style="margin-bottom:8px;"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/><line x1="18" y1="2" x2="18" y2="8"/><line x1="15" y1="5" x2="21" y2="5"/></svg>
-        <h2 style="color:#1a73e8;">注册新用户</h2>
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--theme-primary)" stroke-width="1" style="margin-bottom:8px;"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/><line x1="18" y1="2" x2="18" y2="8"/><line x1="15" y1="5" x2="21" y2="5"/></svg>
+        <h2 style="color:var(--theme-primary);">注册新用户</h2>
       </div>
 
       <div class="form-group">
@@ -26,7 +26,7 @@
       </button>
 
       <p style="text-align:center;margin-top:16px;">
-        <router-link to="/Login" style="color:#1a73e8;font-size:13px;">已有账号？去登录</router-link>
+        <router-link to="/Login" style="color:var(--theme-primary);font-size:13px;">已有账号？去登录</router-link>
       </p>
     </div>
   </div>

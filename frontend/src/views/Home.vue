@@ -223,7 +223,7 @@
 
 <script>
 import api from '../api'
-import { theme } from '../store/theme'
+import { theme, getWeatherSettings, saveWeatherSettings } from '../store/theme'
 
 export default {
   name: 'HomeView',
@@ -412,20 +412,15 @@ export default {
       this.loadWeather()
     },
     _loadSharedCities() {
-      try {
-        const raw = localStorage.getItem('weatherSavedCities')
-        this.weatherSavedCities = raw ? JSON.parse(raw) : []
-      } catch (e) {
-        this.weatherSavedCities = []
-      }
-      try {
-        const idx = localStorage.getItem('weatherActiveCityIndex')
-        this.weatherActiveIndex = idx !== null ? parseInt(idx) : -1
-      } catch (e) {
-        this.weatherActiveIndex = -1
-      }
+      // 从账户绑定设置中加载（theme store 负责服务端同步）
+      const ws = getWeatherSettings()
+      this.weatherSavedCities = ws.savedCities || []
+      this.weatherActiveIndex = ws.activeCityIndex != null ? ws.activeCityIndex : -1
       // 同步当前城市信息
       this._syncCurrentCity()
+    },
+    _saveCities() {
+      saveWeatherSettings(this.weatherSavedCities, this.weatherActiveIndex)
     },
     _syncCurrentCity() {
       if (this.weatherActiveIndex >= 0 && this.weatherActiveIndex < this.weatherSavedCities.length) {
@@ -457,9 +452,9 @@ export default {
       this._applyCityChange()
     },
     _applyCityChange() {
-      localStorage.setItem('weatherActiveCityIndex', String(this.weatherActiveIndex))
+      this._saveCities()
       this._syncCurrentCity()
-      this.loadWeather(true)
+      this.loadWeather()
     },
     onCardTouchStart(e) {
       this.touchStartX = e.changedTouches[0].clientX
@@ -560,7 +555,7 @@ export default {
       if (idx >= 0 && idx < this.weatherSavedCities.length) {
         this.weatherActiveIndex = idx
         this._syncCurrentCity()
-        localStorage.setItem('weatherActiveCityIndex', String(idx))
+        this._saveCities()
       }
       this.showCityPicker = false
       this.loadWeather(true)
@@ -569,7 +564,7 @@ export default {
       this.weatherActiveIndex = -1
       this.weatherAdcode = ''
       this.weatherCityName = ''
-      localStorage.setItem('weatherActiveCityIndex', '-1')
+      this._saveCities()
       this.showCityPicker = false
       this.citySearchKeyword = ''
       this.citySearchResults = []
@@ -584,8 +579,7 @@ export default {
       }
       this.weatherSavedCities.push({ name: item.name, adcode: item.adcode })
       this.weatherActiveIndex = this.weatherSavedCities.length - 1
-      localStorage.setItem('weatherSavedCities', JSON.stringify(this.weatherSavedCities))
-      localStorage.setItem('weatherActiveCityIndex', String(this.weatherActiveIndex))
+      this._saveCities()
       this._syncCurrentCity()
       this.showCityPicker = false
       this.citySearchKeyword = ''
@@ -597,8 +591,7 @@ export default {
       if (this.weatherActiveIndex >= this.weatherSavedCities.length) {
         this.weatherActiveIndex = this.weatherSavedCities.length > 0 ? this.weatherSavedCities.length - 1 : -1
       }
-      localStorage.setItem('weatherSavedCities', JSON.stringify(this.weatherSavedCities))
-      localStorage.setItem('weatherActiveCityIndex', String(this.weatherActiveIndex))
+      this._saveCities()
       this._syncCurrentCity()
       this.loadWeather(true)
     },

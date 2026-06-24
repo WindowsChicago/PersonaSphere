@@ -63,6 +63,15 @@ export default {
     return apiClient.delete('/user/account', { params: { userId, password } })
   },
 
+  // 用户个性化设置
+  getUserSettings(userId) {
+    return apiClient.get('/user/settings', { params: { userId } })
+  },
+
+  saveUserSettings(userId, settings) {
+    return apiClient.put('/user/settings', { userId, settings })
+  },
+
   toggleFavorite(ctId, action) {
     return apiClient.put('/contact/favorite', { ctId, action })
   },
@@ -118,6 +127,11 @@ export default {
 
   getMaxContactId() {
     return apiClient.get('/contact/maxId')
+  },
+
+  // 导出完整联系人数据（含所有字段，用于 JSON 备份）
+  exportFull(userId) {
+    return apiClient.get('/contact/exportFull', { params: { userId } })
   },
 
   // 导出联系人为 VCF 文件
@@ -227,4 +241,36 @@ export default {
 
   deleteWallpaper(userId) {
     return apiClient.delete('/file/wallpaper', { params: { userId } })
-  },}
+  },
+
+  // ========== 备份还原 ==========
+  // 全局备份（联系人+黑名单+事项+设置）
+  exportGlobalBackup(userId) {
+    return apiClient.get('/backup/global', { params: { userId } })
+  },
+
+  // 从全局备份还原
+  restoreGlobalBackup(targetUserId, backupData) {
+    return apiClient.post('/backup/global/restore', backupData, { params: { targetUserId } })
+  },
+
+  // 个性设置备份（仅主题+天气）
+  exportSettingsBackup(userId) {
+    return apiClient.get('/backup/settings', { params: { userId } })
+  },
+
+  // 还原个性设置
+  restoreSettingsBackup(targetUserId, backupData) {
+    return apiClient.post('/backup/settings/restore', backupData, { params: { targetUserId } })
+  },
+
+  // 联系人数据备份（联系人+黑名单+事项）
+  exportContactsBackup(userId) {
+    return apiClient.get('/backup/contacts', { params: { userId } })
+  },
+
+  // 还原联系人数据
+  restoreContactsBackup(targetUserId, backupData) {
+    return apiClient.post('/backup/contacts/restore', backupData, { params: { targetUserId } })
+  },
+}
