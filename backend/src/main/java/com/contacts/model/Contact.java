@@ -1,5 +1,7 @@
 package com.contacts.model;
 
+import java.util.List;
+
 /**
  * 联系人信息表实体类
  * 对应数据库表 contact_info
@@ -34,6 +36,8 @@ public class Contact {
     private Integer ctFavorite;
     /** 联系人头像文件名（来自contact_pic_info表） */
     private String picName;
+    /** 联系人所处分组列表（来自contact_group关联表） */
+    private List<GroupInfo> groups;
 
     public Contact() {}
 
@@ -79,4 +83,7 @@ public class Contact {
 
     public String getPicName() { return picName; }
     public void setPicName(String picName) { this.picName = picName; }
+
+    public List<GroupInfo> getGroups() { return groups; }
+    public void setGroups(List<GroupInfo> groups) { this.groups = groups; }
 }

@@ -105,7 +105,7 @@
           <!-- ② 天气小标签 -->
           <button class="header-tool-btn weather-tool" @click="$router.push('/Weather')" title="查看天气">
             <span v-if="weatherLoading" class="weather-dot"></span>
-            <template v-else><span class="wt-icon">{{ weatherIcon }}</span><span class="wt-temp">{{ weatherTemp }}</span></template>
+            <template v-else><span class="wt-icon" v-html="weatherIcon"></span><span class="wt-temp">{{ weatherTemp }}</span></template>
           </button>
 
           <!-- ③ 暗色模式开关 -->
@@ -148,6 +148,31 @@
           <input ref="userFileInput" type="file" accept="image/*" style="display:none;" @change="handleUserPicUpload" />
         </div>
       </header>
+
+      <!-- 手机端浮动多选操作栏（从大标题栏下方弹出，悬浮覆盖） -->
+      <Transition name="batch-slide">
+        <div v-if="multiSelectBar.visible" class="layout-batch-float">
+          <div class="lbf-left">
+            <input
+              type="checkbox"
+              :checked="multiSelectBar.allSelected"
+              @change="multiSelectBar.onToggleAll && multiSelectBar.onToggleAll()"
+            />
+            <span class="lbf-count">已选 <b>{{ multiSelectBar.selectedCount }}</b></span>
+          </div>
+          <div class="lbf-actions">
+            <template v-for="(action, idx) in multiSelectBar.actions" :key="idx">
+              <button
+                v-if="action.condition !== false"
+                :class="['btn', 'btn-sm', action.variant || 'btn-secondary']"
+                @click="action.handler"
+              ><span v-if="action.icon" v-html="action.icon"></span> {{ action.label }}</button>
+            </template>
+            <button class="btn btn-secondary btn-sm lbf-close" @click="multiSelectBar.onExit && multiSelectBar.onExit()">✕</button>
+          </div>
+        </div>
+      </Transition>
+
       <main class="metro-content">
         <router-view v-slot="{ Component }">
           <transition
@@ -194,6 +219,8 @@ import api from '../api'
 import { theme, getEffectiveWallpaper, clearUserTheme, loadUserSettings } from '../store/theme'
 import { toast } from '../utils/toast'
 import ToastContainer from '../components/ToastContainer.vue'
+import { getWeatherIcon } from '../utils/weatherIcons'
+import { multiSelectState } from '../store/multiSelect'
 
 export default {
   name: 'LayoutView',
@@ -297,6 +324,9 @@ export default {
     showSidebarLogo() {
       // 液态玻璃桌面模式下隐藏 Logo（图标 + "联系人管理"文字）
       return !(this.isLiquidGlass && !this.isMobile)
+    },
+    multiSelectBar() {
+      return multiSelectState
     },
     sidebarClasses() {
       if (this.isMobile) {
@@ -446,7 +476,11 @@ export default {
         this.isCollapse = !this.isCollapse
       }
     },
-    goBack() {
+    goBack(e) {
+      // 移动端移除按钮焦点，避免 :focus-visible 轮廓残留
+      if (e && e.currentTarget) {
+        e.currentTarget.blur()
+      }
       this.$router.back()
     },
     handleNavClick(path) {
@@ -516,24 +550,46 @@ export default {
       if (!this.userId) return
       this.weatherLoading = true
       try {
+        // 使用与 Home/Weather 页面相同的缓存键，避免重复API调用
+        const cacheKey = 'weatherCache___auto__'
+        const cached = this._getWeatherCache(cacheKey)
+        if (cached) {
+          this._applyWeatherData(cached.raw)
+          return
+        }
         const res = await api.getWeather()
         const data = res.data || res
         if (data.forecast && data.forecast.length > 0) {
-          const today = data.forecast[0]
-          const desc = today.dayDesc || ''
-          let icon = '🌤️'
-          if (/雷/.test(desc)) icon = '⛈️'
-          else if (/雨/.test(desc)) icon = '🌧️'
-          else if (/雪/.test(desc)) icon = '🌨️'
-          else if (/多云/.test(desc)) icon = '⛅'
-          else if (/阴/.test(desc)) icon = '☁️'
-          else if (/晴/.test(desc)) icon = '☀️'
-          else if (/雾|霾/.test(desc)) icon = '🌫️'
-          this.weatherIcon = icon
-          this.weatherTemp = (today.dayTemp || '--') + '°'
+          const forecastArr = data.forecast || []
+          this._setWeatherCache(cacheKey, forecastArr)
+          this._applyWeatherData(forecastArr)
         }
       } catch (e) { /* 静默失败 */ }
       finally { this.weatherLoading = false }
+    },
+    _getWeatherCache(key) {
+      try {
+        const raw = localStorage.getItem(key)
+        if (!raw) return null
+        const data = JSON.parse(raw)
+        if (Date.now() - data.time > 60 * 60 * 1000) return null
+        return data
+      } catch (e) { return null }
+    },
+    _setWeatherCache(key, rawForecast) {
+      try {
+        localStorage.setItem(key, JSON.stringify({
+          raw: rawForecast, time: Date.now()
+        }))
+      } catch (e) { /* ignore */ }
+    },
+    _applyWeatherData(forecastArr) {
+      if (!forecastArr || forecastArr.length === 0) return
+      const today = forecastArr[0]
+      const desc = today.dayDesc || ''
+      const isMetro = this.themeStore.themeMode !== 'liquidGlass'
+      this.weatherIcon = getWeatherIcon(desc, isMetro)
+      this.weatherTemp = (today.dayTemp || '--') + '°'
     },
 
     // ====== 快捷搜索 ======
@@ -607,6 +663,13 @@ export default {
       }
       if (this.showBottomBar && from && !this._skipAnimate) {
         this.animateCapsule()
+      }
+    },
+    // 主题切换时重新处理标题栏天气图标（从缓存读取，无需网络请求）
+    'themeStore.themeMode'() {
+      const cached = this._getWeatherCache('weatherCache___auto__')
+      if (cached && cached.raw) {
+        this._applyWeatherData(cached.raw)
       }
     }
   },
@@ -724,8 +787,19 @@ export default {
 .hamburger-btn {
   background: none; border: none; cursor: pointer;
   padding: 4px; color: var(--text-secondary); display: flex; align-items: center; justify-content: center;
+  border-radius: 6px;
+  transition: color 0.15s ease, background 0.15s ease;
 }
-.hamburger-btn:hover { color: #1a73e8; }
+/* 仅在支持真正 hover 的设备（鼠标）上启用悬停效果，避免移动端触摸后粘滞 */
+@media (hover: hover) {
+  .hamburger-btn:hover { color: var(--theme-primary); background: var(--bg-card-alt); }
+}
+/* 移动端触摸反馈：按压时变色，松开后自动恢复 */
+.hamburger-btn:active {
+  color: var(--theme-primary);
+  background: var(--bg-card-alt);
+  transition: color 0.06s ease, background 0.06s ease;
+}
 .back-arrow {
   font-size: 22px;
   font-weight: 600;
@@ -736,6 +810,171 @@ export default {
 }
 .header-title { font-size: 18px; font-weight: 300; color: var(--text-primary); margin: 0; }
 .header-right { display: flex; align-items: center; gap: 12px; position: relative; }
+
+/* ============================================
+   手机端浮动多选操作栏 — 从大标题栏下方弹出
+   ============================================ */
+.layout-batch-float {
+  display: none;
+  z-index: 90;
+}
+@media (max-width: 767px) {
+  .layout-batch-float {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed;
+    top: 52px;
+    left: 0;
+    right: 0;
+    padding: 10px 16px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-color);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+  }
+}
+.lbf-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lbf-left input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--theme-primary, #1a73e8);
+  cursor: pointer;
+}
+.lbf-count {
+  font-size: 13px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.lbf-count b {
+  font-weight: 600;
+}
+.lbf-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lbf-close {
+  min-width: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* 液态玻璃适配 */
+.theme-liquid-glass .layout-batch-float {
+  top: 66px !important;
+  left: 14px;
+  right: 14px;
+  border-radius: 999px;
+  background: rgba(255,255,255,calc(0.35 * var(--glass-opacity-scale))) !important;
+  backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(200%);
+  -webkit-backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(200%);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  box-shadow:
+    0 6px 28px rgba(0,0,0,0.07),
+    0 2px 6px rgba(0,0,0,0.035),
+    inset 0 1px 0 rgba(255,255,255,0.75),
+    inset 0 -1px 0 rgba(0,0,0,0.02);
+  padding: 10px 16px;
+  margin: 0 0 8px 0;
+  will-change: transform;
+}
+/* 渐变边框 */
+.theme-liquid-glass .layout-batch-float::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    150deg,
+    rgba(255,255,255,0.85) 0%,
+    rgba(255,255,255,0.4) 25%,
+    rgba(255,255,255,0.06) 50%,
+    rgba(0,0,0,0.05) 75%,
+    rgba(0,0,0,0.12) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 顶部镜面反射光 */
+.theme-liquid-glass .layout-batch-float::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 16px;
+  right: 16px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    rgba(255,255,255,0.45) 0%,
+    rgba(255,255,255,0.1) 40%,
+    transparent 65%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+/* 内容需要高于伪元素 */
+.theme-liquid-glass .layout-batch-float > * {
+  position: relative;
+  z-index: 3;
+}
+.theme-liquid-glass.dark-mode .layout-batch-float {
+  background: rgba(24,24,28,0.55) !important;
+  box-shadow:
+    0 4px 20px rgba(0,0,0,0.2),
+    0 1px 3px rgba(0,0,0,0.1),
+    inset 0 1px 0 rgba(255,255,255,0.03),
+    inset 0 -1px 0 rgba(0,0,0,0.2);
+}
+.theme-liquid-glass.dark-mode .layout-batch-float::before {
+  background: linear-gradient(
+    150deg,
+    rgba(255,255,255,0.08) 0%,
+    rgba(255,255,255,0.03) 25%,
+    rgba(255,255,255,0.005) 50%,
+    rgba(0,0,0,0.15) 75%,
+    rgba(0,0,0,0.35) 100%
+  );
+}
+.theme-liquid-glass.dark-mode .layout-batch-float::after {
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    rgba(255,255,255,0.04) 0%,
+    transparent 65%
+  );
+}
+@media (max-width: 480px) {
+  .theme-liquid-glass .layout-batch-float {
+    top: 66px !important;
+    left: 14px;
+    right: 14px;
+    border-radius: 999px;
+  }
+}
+
+/* 多选栏内的按钮大小与 Metro 主题一致 */
+.theme-liquid-glass .layout-batch-float .btn-sm {
+  padding: 6px 14px;
+  font-size: 12px;
+  min-height: 32px;
+}
+@media (max-width: 480px) {
+  .theme-liquid-glass .layout-batch-float .btn-sm {
+    padding: 4px 10px;
+    font-size: 11px;
+    min-height: 28px;
+  }
+}
 
 /* 用户菜单触发区 */
 .header-user-menu { position: relative; }
@@ -770,9 +1009,11 @@ export default {
 .header-tool-btn:active { transform: scale(0.92); }
 
 /* 天气标签 */
-.weather-tool { width: auto; gap: 3px; padding: 0 8px; font-size: 13px; }
-.wt-icon { font-size: 15px; line-height: 1; }
-.wt-temp { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
+.weather-tool { width: auto; gap: 4px; padding: 0 12px; font-size: 14px; height: 40px; border-radius: 999px; }
+.metro-layout:not(.is-liquid-glass) .weather-tool { border-radius: 4px; }
+.wt-icon { font-size: 18px; line-height: 1; display: inline-flex; align-items: center; color: var(--text-secondary); }
+:global(.dark-mode) .wt-icon { color: inherit; }
+.wt-temp { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
 .weather-dot {
   display: inline-block; width: 14px; height: 14px;
   border: 2px solid var(--border-color);
@@ -832,10 +1073,11 @@ export default {
 @media (max-width: 480px) {
   .header-user-name { display: none; }
   .header-tool-btn { width: 30px; height: 30px; }
-  .weather-tool { padding: 0 4px; }
+  .weather-tool { padding: 0 8px; height: 36px; }
   /* 手机模式隐藏搜索按钮和深浅色切换按钮，太占地方 */
   .quick-search-wrap,
-  .dark-toggle-btn { display: none !important; }
+  .dark-toggle-btn,
+  .notif-bell { display: none !important; }
   .quick-search-drop { width: 220px; }
 }
 

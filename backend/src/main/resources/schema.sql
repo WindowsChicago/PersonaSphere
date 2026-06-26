@@ -106,6 +106,36 @@ BEGIN
 END
 GO
 
+-- =============================================
+-- 7. 联系人分组信息表
+-- =============================================
+IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='group_info' AND xtype='U')
+BEGIN
+    CREATE TABLE group_info (
+        group_id CHAR(10) NOT NULL PRIMARY KEY,
+        user_id CHAR(10) NOT NULL,
+        group_name VARCHAR(20) NOT NULL,
+        group_color VARCHAR(7) DEFAULT '#0078D4',
+        CONSTRAINT FK_group_user FOREIGN KEY (user_id) REFERENCES user_info(user_id)
+    );
+END
+GO
+
+-- =============================================
+-- 8. 联系人-分组多对多关联表
+-- =============================================
+IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='contact_group' AND xtype='U')
+BEGIN
+    CREATE TABLE contact_group (
+        ct_id CHAR(10) NOT NULL,
+        group_id CHAR(10) NOT NULL,
+        PRIMARY KEY (ct_id, group_id),
+        CONSTRAINT FK_cg_contact FOREIGN KEY (ct_id) REFERENCES contact_info(ct_id) ON DELETE CASCADE,
+        CONSTRAINT FK_cg_group FOREIGN KEY (group_id) REFERENCES group_info(group_id) ON DELETE CASCADE
+    );
+END
+GO
+
 -- =============================================-- 兼容已有数据库：扩大 pic_name 列宽
 -- =============================================
 IF EXISTS (SELECT * FROM sysobjects WHERE name='user_pic_info' AND xtype='U')

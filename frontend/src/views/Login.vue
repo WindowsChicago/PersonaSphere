@@ -241,7 +241,6 @@ export default {
           sessionStorage.setItem('userId', res.data.userId)
           sessionStorage.setItem('userPic', res.data.userPic || 'default.png')
           // 从服务端加载当前账户的个性化设置（主题、天气城市等）
-          // 先同步重置为默认主题，再等服务端个性化数据覆盖
           await loadUserSettings(res.data.userId)
           // 记住登录
           if (this.rememberMe) {

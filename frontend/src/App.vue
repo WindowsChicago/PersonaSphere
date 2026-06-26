@@ -14,7 +14,20 @@ import ToastContainer from './components/ToastContainer.vue'
 
 export default {
   name: 'App',
-  components: { ToastContainer }
+  components: { ToastContainer },
+  mounted() {
+    // 全局阻止 Android 长按图片弹出"保存图片"上下文菜单
+    // （iOS 由 CSS -webkit-touch-callout 控制）
+    this._imgCtxHandler = (e) => {
+      if (e.target.tagName === 'IMG' && !e.target.classList.contains('img-save-allowed')) {
+        e.preventDefault()
+      }
+    }
+    document.addEventListener('contextmenu', this._imgCtxHandler)
+  },
+  beforeUnmount() {
+    document.removeEventListener('contextmenu', this._imgCtxHandler)
+  }
 }
 </script>
 

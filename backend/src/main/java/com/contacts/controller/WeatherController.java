@@ -156,18 +156,17 @@ public class WeatherController {
     @GetMapping("/forecast")
     public String getForecast(@RequestParam(required = false) String city) {
         try {
-            String cityName;
+            String ipCityName = "";   // IP定位原始名称（可能是区/县）
             String adcode;
 
             if (city != null && !city.isEmpty()) {
                 // 使用用户指定的城市编码
                 adcode = city;
-                cityName = "";  // 稍后从天气API响应中获取
                 LOGGER.info("使用指定城市 adcode={}", adcode);
             } else {
                 // IP定位获取 adcode + 城市名
                 String[] geo = ipLocation();
-                cityName = geo[0];
+                ipCityName = geo[0];
                 adcode = geo[1];
             }
 
@@ -189,16 +188,18 @@ public class WeatherController {
                 return "{\"error\":\"天气数据解析失败\"}";
             }
             String cityFromApi = extractStr(resp.substring(0, Math.min(resp.length(), 300)), "city");
-            if (!cityFromApi.isEmpty()) cityName = cityFromApi;
+            // 显示名：天气API返回的市级名为准，IP定位名保留给前端拼接
+            String displayCity = (!cityFromApi.isEmpty()) ? cityFromApi : ipCityName;
 
             int castsStart = resp.indexOf("\"casts\"", forecastsStart);
             if (castsStart == -1) {
                 return "{\"error\":\"无预报数据\"}";
             }
 
-            // 4. 构建简化 JSON
+            // 4. 构建简化 JSON（ipCity 仅自动定位时有值，供前端显示完整地址）
             StringBuilder json = new StringBuilder();
-            json.append("{\"city\":\"").append(escapeJson(cityName)).append("\",\"forecast\":[");
+            json.append("{\"city\":\"").append(escapeJson(displayCity))
+                .append("\",\"ipCity\":\"").append(escapeJson(ipCityName)).append("\",\"forecast\":[");
 
             int pos = castsStart;
             int count = 0;
@@ -234,7 +235,7 @@ public class WeatherController {
                 count++;
             }
             json.append("]}");
-            LOGGER.info("天气获取成功, city: {}, days: {}", cityName, count);
+            LOGGER.info("天气获取成功, city: {}, ipCity: {}, days: {}", displayCity, ipCityName, count);
             return json.toString();
 
         } catch (Exception e) {

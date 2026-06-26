@@ -10,15 +10,15 @@
           <div style="text-align:center;margin-bottom:6px;">
             <div style="font-size:13px;font-weight:600;opacity:0.9;margin-bottom:4px;">{{ weatherCityName || '当前位置' }}</div>
             <div style="display:flex;align-items:center;justify-content:center;gap:2px;">
-              <button @click.stop="refreshWeather" :disabled="weatherLoading" v-html="$icons.refresh" style="background:none;border:none;cursor:pointer;opacity:0.6;padding:2px 4px;display:inline-flex;align-items:center;" title="刷新天气"></button>
-              <button @click.stop="openCityPicker" style="background:none;border:none;cursor:pointer;opacity:0.6;padding:2px 4px;display:inline-flex;align-items:center;" title="更换城市">
+              <button @click.stop="refreshWeather" :disabled="weatherLoading" v-html="$icons.refresh" class="weather-action-btn" title="刷新天气"></button>
+              <button @click.stop="openCityPicker" class="weather-action-btn" title="更换城市">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
               </button>
             </div>
           </div>
           <div v-for="(day, idx) in weatherDays.slice(0, 3)" :key="idx" class="weather-day">
             <div style="font-size:13px;">{{ day.label }}</div>
-            <div class="weather-icon">{{ day.icon }}</div>
+            <div class="weather-icon" v-html="day.icon"></div>
             <div class="weather-temp">{{ day.temp }}</div>
             <div style="font-size:10px;opacity:0.8;">{{ day.desc }}</div>
           </div>
@@ -35,19 +35,21 @@
       </div>
 
       <!-- 城市选择弹窗 -->
-      <div v-if="showCityPicker" class="modal-overlay" @click.self="showCityPicker = false">
+      <div v-if="showCityPicker" class="modal-overlay" :class="{ 'modal-mobile-top': isMobile }" @click.self="_closeCityPicker()">
         <div class="city-picker-card" :class="{ 'lg-glass': themeStore.themeMode === 'liquidGlass' }">
           <div class="city-picker-header">
             <span>管理城市</span>
-            <button class="city-picker-close" @click="showCityPicker = false">✕</button>
+            <button class="city-picker-close" @click="_closeCityPicker()">✕</button>
           </div>
           <div class="metro-search city-picker-search">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input
+              ref="citySearchInput"
               v-model="citySearchKeyword"
               class="form-input metro-search-input"
               placeholder="搜索城市..."
               @input="onCitySearchInput"
+              @focus="onCitySearchFocus"
               autofocus
             />
             <button v-if="citySearchKeyword" class="search-clear" @click="citySearchKeyword='';citySearchResults=[]">✕</button>
@@ -224,6 +226,7 @@
 <script>
 import api from '../api'
 import { theme, getWeatherSettings, saveWeatherSettings } from '../store/theme'
+import { getWeatherIcon } from '../utils/weatherIcons'
 
 export default {
   name: 'HomeView',
@@ -244,6 +247,7 @@ export default {
       citySearchResults: [],
       citySearchLoading: false,
       citySearchTimer: null,
+      _lastAutoCityName: (() => { try { return localStorage.getItem('weather_last_auto_city') || '' } catch(e) { return '' } })(),
       touchStartX: 0,
       touchStartY: 0,
       longPressTimer: null,
@@ -252,7 +256,8 @@ export default {
       recentContacts: [],
       upcomingMatters: [],
       birthdayContacts: [],
-      isMobile: false
+      isMobile: false,
+      _weatherVersionSeen: 0   // 跟踪已处理的天气设置版本
     }
   },
   computed: {
@@ -286,6 +291,28 @@ export default {
   },
   beforeUnmount() {
     window.removeEventListener('resize', this._resizeHandler)
+    this._detachKeyboardListener()
+  },
+  watch: {
+    // 监听天气设置版本号：当 loadUserSettings 从服务端拉回天气数据后，自动重新初始化
+    'themeStore._weatherVersion'(newVer) {
+      if (newVer <= this._weatherVersionSeen) return
+      this._weatherVersionSeen = newVer
+      // 仅在首页天气尚未初始化或城市列表为空时重新加载
+      const ws = getWeatherSettings()
+      const hasCities = (ws.savedCities || []).length > 0
+      if (hasCities || this.weatherSavedCities.length === 0) {
+        this._loadSharedCities()
+        this.loadWeather()
+      }
+    },
+    // 主题切换时重新处理天气图标（从缓存读取原始数据，无需网络请求）
+    'themeStore.themeMode'() {
+      const cached = this._getWeatherCache()
+      if (cached && cached.raw) {
+        this.weatherDays = this._processCardDays(cached.raw)
+      }
+    }
   },
   methods: {
     checkScreenSize() {
@@ -409,6 +436,7 @@ export default {
     async initWeather() {
       // 从共享 localStorage 读取城市列表和当前索引
       this._loadSharedCities()
+      this._weatherVersionSeen = theme._weatherVersion
       this.loadWeather()
     },
     _loadSharedCities() {
@@ -429,7 +457,9 @@ export default {
         this.weatherAdcode = city.adcode
       } else {
         this.weatherAdcode = ''
-        this.weatherCityName = this.weatherAutoName || ''
+        // 自动定位时保留现有名称，避免因 weatherAutoName 为空而显示"当前位置"
+        // 如果所有数据都为空，从 localStorage 取最后已知的定位名作为兜底
+        this.weatherCityName = this.weatherAutoName || this.weatherCityName || this._lastAutoCityName
         this.weatherActiveIndex = -1
       }
     },
@@ -487,26 +517,21 @@ export default {
         return data
       } catch (e) { return null }
     },
-    _setWeatherCache(rawForecast, cityName) {
+    _setWeatherCache(rawForecast, cityName, ipCity) {
       try {
         const key = 'weatherCache_' + (this.weatherAdcode || '__auto__')
         localStorage.setItem(key, JSON.stringify({
-          raw: rawForecast, time: Date.now(), cityName: cityName || this.weatherCityName
+          raw: rawForecast, time: Date.now(),
+          cityName: cityName || this.weatherCityName,
+          ipCity: ipCity || ''
         }))
       } catch (e) { /* ignore */ }
     },
     _processCardDays(rawForecast) {
       const arr = rawForecast || []
       const labels = ['今天', '明天', '后天', '大后天']
-      const emojiMap = (d) => {
-        if (!d) return '🌤️'
-        if (/雷/.test(d)) return '⛈️'; if (/雨/.test(d)) return '🌧️'
-        if (/雪/.test(d)) return '🌨️'; if (/暴|沙尘|扬沙|浮尘/.test(d)) return '🌪️'
-        if (/雾|霾|烟/.test(d)) return '🌫️'; if (/多云/.test(d)) return '⛅'
-        if (/阴/.test(d)) return '☁️'; if (/晴/.test(d)) return '☀️'
-        if (/风/.test(d)) return '💨'; if (/冰雹/.test(d)) return '🧊'
-        return '🌤️'
-      }
+      const isMetro = this.themeStore.themeMode !== 'liquidGlass'
+      const mapIcon = (d) => getWeatherIcon(d, isMetro)
       const result = []
       for (let i = 0; i < Math.min(arr.length, 4); i++) {
         const d = arr[i]
@@ -516,7 +541,7 @@ export default {
         const desc = (nightD && nightD !== dayD) ? dayD + '转' + nightD : dayD
         result.push({
           label: dateStr ? `${labels[i]} ${dateStr}` : labels[i],
-          icon: emojiMap(dayD),
+          icon: mapIcon(dayD),
           temp: `${d.dayTemp ?? 0}°/${d.nightTemp ?? 0}°`,
           desc
         })
@@ -527,6 +552,38 @@ export default {
       this.showCityPicker = true
       this.citySearchKeyword = ''
       this.citySearchResults = []
+      // 移动端：监听键盘弹起，自适应滚动
+      this._attachKeyboardListener()
+    },
+    onCitySearchFocus() {
+      // 手机输入法适配：延迟滚动确保键盘弹出后再将搜索框移至可见区域
+      if (!this.isMobile) return
+      this._scrollSearchIntoView()
+    },
+    _scrollSearchIntoView() {
+      this.$nextTick(() => {
+        setTimeout(() => {
+          const el = this.$refs.citySearchInput
+          if (el && this.showCityPicker) {
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          }
+        }, 350)
+      })
+    },
+    _attachKeyboardListener() {
+      if (!this.isMobile || !window.visualViewport) return
+      this._onViewportResize = () => {
+        if (this.showCityPicker) {
+          this._scrollSearchIntoView()
+        }
+      }
+      window.visualViewport.addEventListener('resize', this._onViewportResize)
+    },
+    _detachKeyboardListener() {
+      if (this._onViewportResize && window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', this._onViewportResize)
+        this._onViewportResize = null
+      }
     },
     onCitySearchInput() {
       if (this.citySearchTimer) clearTimeout(this.citySearchTimer)
@@ -551,13 +608,17 @@ export default {
         this.citySearchLoading = false
       }
     },
+    _closeCityPicker() {
+      this.showCityPicker = false
+      this._detachKeyboardListener()
+    },
     switchToCity(idx) {
       if (idx >= 0 && idx < this.weatherSavedCities.length) {
         this.weatherActiveIndex = idx
         this._syncCurrentCity()
         this._saveCities()
       }
-      this.showCityPicker = false
+      this._closeCityPicker()
       this.loadWeather(true)
     },
     selectAutoLocation() {
@@ -565,7 +626,7 @@ export default {
       this.weatherAdcode = ''
       this.weatherCityName = ''
       this._saveCities()
-      this.showCityPicker = false
+      this._closeCityPicker()
       this.citySearchKeyword = ''
       this.citySearchResults = []
       this.loadWeather(true)
@@ -581,7 +642,7 @@ export default {
       this.weatherActiveIndex = this.weatherSavedCities.length - 1
       this._saveCities()
       this._syncCurrentCity()
-      this.showCityPicker = false
+      this._closeCityPicker()
       this.citySearchKeyword = ''
       this.citySearchResults = []
       this.loadWeather(true)
@@ -599,7 +660,14 @@ export default {
       return this.weatherSavedCities.some(c => c.adcode === adcode)
     },
     async refreshWeather() {
+      // 同步城市列表，但保留当前选中状态（不被天气页的设置覆盖）
+      const savedIndex = this.weatherActiveIndex
+      const savedAdcode = this.weatherAdcode
+      const savedCityName = this.weatherCityName
       this._loadSharedCities()
+      this.weatherActiveIndex = savedIndex
+      this.weatherAdcode = savedAdcode
+      this.weatherCityName = savedCityName
       try { localStorage.removeItem('weatherCache_' + (this.weatherAdcode || '__auto__')) } catch (e) { /* ignore */ }
       await this.loadWeather(true)
     },
@@ -609,7 +677,16 @@ export default {
         const cached = this._getWeatherCache()
         if (cached) {
           this.weatherDays = this._processCardDays(cached.raw)
-          this.weatherCityName = cached.cityName || this.weatherCityName
+          // 自动定位时优先用ipCity（更精确的区/县名）
+          if (!this.weatherAdcode) {
+            this.weatherCityName = cached.ipCity || cached.cityName || this.weatherCityName
+            if (this.weatherCityName) {
+              this._lastAutoCityName = this.weatherCityName
+              try { localStorage.setItem('weather_last_auto_city', this.weatherCityName) } catch (e) { /* ignore */ }
+            }
+          } else {
+            this.weatherCityName = cached.cityName || this.weatherCityName
+          }
           this.weatherLoading = false
           return
         }
@@ -622,17 +699,20 @@ export default {
         const data = typeof res === 'string' ? JSON.parse(res) : (res.data || res)
         if (data.error) { this.weatherError = data.error; return }
 
-        // 更新城市名（自动定位时存储，指定城市时以API返回为准）
-        if (data.city) {
-          if (!this.weatherAdcode) {
-            this.weatherAutoName = data.city
-            this.weatherCityName = data.city
+        // 自动定位：优先用IP定位名（更精确的区/县），没有则降级为天气API市名
+        if (!this.weatherAdcode) {
+          this.weatherAutoName = data.ipCity || data.city || ''
+          this.weatherCityName = data.ipCity || data.city || ''
+          // 持久化最后定位城市，防止后续数据丢失时显示"当前位置"
+          if (this.weatherCityName) {
+            this._lastAutoCityName = this.weatherCityName
+            try { localStorage.setItem('weather_last_auto_city', this.weatherCityName) } catch (e) { /* ignore */ }
           }
         }
 
         const forecastArr = data.forecast || []
-        // 缓存原始数据，由 _processCardDays 提取卡片所需
-        this._setWeatherCache(forecastArr, data.city)
+        // 缓存原始数据（同时保存ipCity供自动定位时精确显示）
+        this._setWeatherCache(forecastArr, data.city, data.ipCity)
         this.weatherDays = this._processCardDays(forecastArr)
       } catch (e) {
         console.error('天气加载失败:', e)
@@ -701,6 +781,30 @@ export default {
 .weather-arrow-btn:active {
   transform: scale(0.88);
   background: rgba(255,255,255,0.35);
+}
+
+/* ===== 天气卡片顶部操作按钮（刷新 + 定位）===== */
+.weather-action-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 2px 4px;
+  display: inline-flex;
+  align-items: center;
+  color: #fff;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.weather-action-btn:hover {
+  opacity: 1;
+}
+.weather-action-btn:active {
+  opacity: 0.5;
+}
+.weather-action-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 /* ===== 统计面板网格 ===== */
@@ -1115,6 +1219,13 @@ export default {
   align-items: center;
   justify-content: center;
 }
+/* 手机端：弹窗靠顶对齐，键盘弹出时搜索框不被遮挡 */
+.modal-overlay.modal-mobile-top {
+  align-items: flex-start;
+  padding-top: 12vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
 .city-picker-card {
   width: 380px;
   max-width: 90vw;
@@ -1237,6 +1348,19 @@ export default {
   font-size: 12px;
   font-weight: 600;
   color: var(--theme-primary);
+}
+
+/* ============================================
+   响应式：城市选择弹窗宽度（对齐 Weather.vue）
+   ============================================ */
+@media (min-width: 480px) {
+  .city-picker-card { width: 420px; }
+}
+@media (min-width: 1024px) {
+  .city-picker-card { width: 460px; }
+}
+@media (min-width: 1400px) {
+  .city-picker-card { width: 500px; }
 }
 </style>
 

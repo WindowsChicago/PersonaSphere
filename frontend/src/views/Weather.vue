@@ -116,7 +116,7 @@
           <!-- ──────── 今日天气英雄区 ──────── -->
           <div class="hero-section" :class="{ 'lg-hero': isLiquid }">
             <div class="hero-main">
-              <div class="hero-icon">{{ todayWeather.icon }}</div>
+              <div class="hero-icon" v-html="todayWeather.icon"></div>
               <div class="hero-temp-row">
                 <span class="hero-temp">{{ todayWeather.dayTemp }}°</span>
                 <span class="hero-temp-divider">/</span>
@@ -178,7 +178,7 @@
               >
                 <div class="fc-day">{{ day.label }}</div>
                 <div class="fc-date">{{ day.dateStr }} <span class="fc-week">{{ day.week }}</span></div>
-                <div class="fc-icon">{{ day.icon }}</div>
+                <div class="fc-icon" v-html="day.icon"></div>
                 <div class="fc-temps">
                   <span class="fc-high">{{ day.dayTemp }}°</span>
                   <span class="fc-low">{{ day.nightTemp }}°</span>
@@ -197,21 +197,23 @@
     </template>
 
     <!-- ──────── 城市管理面板 ──────── -->
-    <div v-if="showCityManager" class="modal-overlay" @click.self="showCityManager = false">
+    <div v-if="showCityManager" class="modal-overlay" :class="{ 'modal-mobile-top': isMobile }" @click.self="closeCityManager()">
       <div class="city-picker-card" :class="{ 'lg-rounded': isLiquid, 'lg-glass': isLiquid }">
         <div class="city-picker-header">
           <span>管理城市</span>
-          <button class="city-picker-close" @click="showCityManager = false">✕</button>
+          <button class="city-picker-close" @click="closeCityManager()">✕</button>
         </div>
 
         <!-- 搜索栏 -->
         <div class="metro-search city-picker-search">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input
+            ref="citySearchInput"
             v-model="citySearchKeyword"
             class="form-input metro-search-input"
             placeholder="搜索城市..."
             @input="onCitySearchInput"
+            @focus="onCitySearchFocus"
             autofocus
           />
           <button v-if="citySearchKeyword" class="search-clear" @click="citySearchKeyword='';citySearchResults=[]">✕</button>
@@ -234,7 +236,7 @@
               :key="city.adcode"
               class="city-picker-item saved-item"
               :class="{ active: activeCityIndex === idx }"
-              @click="switchCity(idx); showCityManager = false"
+              @click="switchCity(idx); closeCityManager()"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
               <div class="city-picker-info">
@@ -271,6 +273,7 @@
 <script>
 import api from '../api'
 import { theme, getWeatherSettings, saveWeatherSettings } from '../store/theme'
+import { getWeatherIcon } from '../utils/weatherIcons'
 
 const WEATHER_CACHE_PREFIX = 'weatherCache_'
 
@@ -290,11 +293,16 @@ export default {
       citySearchLoading: false,
       citySearchTimer: null,
       _autoLocationName: '',
+      _apiCityName: '',
+      _ipCityName: '',
+      _lastAutoCityName: (() => { try { return localStorage.getItem('weather_last_auto_city') || '' } catch(e) { return '' } })(),
       showLeftArrow: false,
       showRightArrow: false,
       touchStartX: 0,
       touchStartY: 0,
-      slideDirection: 'left'  // 'left' | 'right' — iOS 风格滑动方向
+      slideDirection: 'left',  // 'left' | 'right' — iOS 风格滑动方向
+      isMobile: false,
+      _weatherVersionSeen: 0   // 跟踪已处理的天气设置版本
     }
   },
   computed: {
@@ -311,8 +319,18 @@ export default {
       return null
     },
     currentCityName() {
-      if (this.currentCity) return this.currentCity.name
-      return this._autoLocationName || ''
+      // 拼接完整地址：市 · 区/县，不含省
+      const rawCity = this._apiCityName || this._autoLocationName || ''
+      const city = this._isProvince(rawCity) ? '' : rawCity
+      const sub = this._getSubdivision()
+      if (city && sub && sub !== city) {
+        return city + ' · ' + sub
+      }
+      // 自动定位下所有数据为空时，兜底使用最后已知的定位名称，避免显示"当前位置"
+      if (!city && !sub && this.activeCityIndex === -1 && this._lastAutoCityName) {
+        return this._lastAutoCityName
+      }
+      return city || sub || this.currentCity?.name || ''
     },
     currentCityAdcode() {
       if (this.currentCity) return this.currentCity.adcode
@@ -329,20 +347,51 @@ export default {
     }
   },
   created() {
+    this.checkScreenSize()
     this._loadSavedCities()
+    this._weatherVersionSeen = theme._weatherVersion
     this.initWeather()
   },
   mounted() {
+    this.checkScreenSize()
     this.updateArrows()
     window.addEventListener('resize', this.updateArrows)
+    this._resizeHandler = () => this.checkScreenSize()
+    window.addEventListener('resize', this._resizeHandler)
   },
   beforeUnmount() {
     window.removeEventListener('resize', this.updateArrows)
+    window.removeEventListener('resize', this._resizeHandler)
+    this._detachKeyboardListener()
+  },
+  watch: {
+    // 监听天气设置版本号：当 loadUserSettings 从服务端拉回天气数据后，自动重新初始化
+    'themeStore._weatherVersion'(newVer) {
+      if (newVer <= this._weatherVersionSeen) return
+      this._weatherVersionSeen = newVer
+      // 仅在天气页的城市列表为空时重新加载（服务端数据首次到达）
+      const ws = getWeatherSettings()
+      const hasCities = (ws.savedCities || []).length > 0
+      if (hasCities || this.savedCities.length === 0) {
+        this._loadSavedCities()
+        this.loadWeather()
+      }
+    },
+    // 主题切换时重新处理天气图标（从缓存读取原始数据，无需网络请求）
+    'themeStore.themeMode'() {
+      const cached = this._getCache()
+      if (cached && cached.raw) {
+        this.forecastDays = this._processForecastDays(cached.raw)
+      }
+    }
   },
   updated() {
     this.updateArrows()
   },
   methods: {
+    checkScreenSize() {
+      this.isMobile = window.innerWidth < 768
+    },
     _loadSavedCities() {
       // 从账户绑定设置中加载（theme store 负责服务端同步）
       const ws = getWeatherSettings()
@@ -352,6 +401,22 @@ export default {
     _saveCities() {
       // 保存到账户绑定设置（theme store 自动同步到服务端）
       saveWeatherSettings(this.savedCities, this.activeCityIndex)
+    },
+    // 持久化自动定位的最后一个城市名称，防止后续因缓存/API问题丢失
+    _saveLastAutoCity(name) {
+      if (!name) return
+      this._lastAutoCityName = name
+      try { localStorage.setItem('weather_last_auto_city', name) } catch (e) { /* ignore */ }
+    },
+    // 判断是否为省级名称
+    _isProvince(name) {
+      return /省|自治区|特别行政区/.test(name)
+    },
+    // 获取市以下的区/县名（过滤掉省名），用于拼接完整地址
+    _getSubdivision() {
+      const raw = this.currentCity ? this.currentCity.name : this._ipCityName
+      if (!raw || this._isProvince(raw)) return ''
+      return raw
     },
     _cacheKey() {
       return WEATHER_CACHE_PREFIX + (this.currentCityAdcode || '__auto__')
@@ -365,10 +430,12 @@ export default {
         return parsed
       } catch (e) { return null }
     },
-    _setCache(rawForecast, cityName) {
+    _setCache(rawForecast, cityName, ipCity) {
       try {
         localStorage.setItem(this._cacheKey(), JSON.stringify({
-          raw: rawForecast, time: Date.now(), cityName: cityName || this.currentCityName
+          raw: rawForecast, time: Date.now(),
+          cityName: cityName || this.currentCityName,
+          ipCity: ipCity || ''
         }))
       } catch (e) { /* ignore */ }
     },
@@ -387,7 +454,7 @@ export default {
       this._saveCities()
       this.citySearchKeyword = ''
       this.citySearchResults = []
-      this.showCityManager = false
+      this.closeCityManager()
       this.loadWeather(true)
     },
     removeCity(index) {
@@ -410,6 +477,42 @@ export default {
       this.showCityManager = true
       this.citySearchKeyword = ''
       this.citySearchResults = []
+      // 移动端：监听键盘弹起，自适应滚动
+      this._attachKeyboardListener()
+    },
+    closeCityManager() {
+      this.showCityManager = false
+      this._detachKeyboardListener()
+    },
+    onCitySearchFocus() {
+      // 手机输入法适配：延迟滚动确保键盘弹出后再将搜索框移至可见区域
+      if (!this.isMobile) return
+      this._scrollSearchIntoView()
+    },
+    _scrollSearchIntoView() {
+      this.$nextTick(() => {
+        setTimeout(() => {
+          const el = this.$refs.citySearchInput
+          if (el && this.showCityManager) {
+            el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+          }
+        }, 350)
+      })
+    },
+    _attachKeyboardListener() {
+      if (!this.isMobile || !window.visualViewport) return
+      this._onViewportResize = () => {
+        if (this.showCityManager) {
+          this._scrollSearchIntoView()
+        }
+      }
+      window.visualViewport.addEventListener('resize', this._onViewportResize)
+    },
+    _detachKeyboardListener() {
+      if (this._onViewportResize && window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', this._onViewportResize)
+        this._onViewportResize = null
+      }
     },
     onCitySearchInput() {
       if (this.citySearchTimer) clearTimeout(this.citySearchTimer)
@@ -470,9 +573,12 @@ export default {
       const cached = this._getCache()
       if (cached) {
         this.forecastDays = this._processForecastDays(cached.raw)
+        this._apiCityName = cached.cityName || ''
+        this._ipCityName = cached.ipCity || ''
         this.loading = false
         if (this.activeCityIndex === -1 && cached.cityName) {
           this._autoLocationName = cached.cityName
+          this._saveLastAutoCity(cached.cityName)
         }
         return
       }
@@ -483,9 +589,12 @@ export default {
         const cached = this._getCache()
         if (cached) {
           this.forecastDays = this._processForecastDays(cached.raw)
+          this._apiCityName = cached.cityName || ''
+          this._ipCityName = cached.ipCity || ''
           this.loading = false
           if (this.activeCityIndex === -1 && cached.cityName) {
             this._autoLocationName = cached.cityName
+            this._saveLastAutoCity(cached.cityName)
           }
           return
         }
@@ -498,12 +607,17 @@ export default {
         const data = typeof res === 'string' ? JSON.parse(res) : (res.data || res)
         if (data.error) { this.error = data.error; return }
 
+        // 始终记录天气API返回的市级名称和IP定位原始名（用于拼接完整地址）
+        this._apiCityName = data.city || ''
+        this._ipCityName = data.ipCity || ''
         if (data.city && this.activeCityIndex === -1) {
           this._autoLocationName = data.city
+          // 持久化最后定位城市，防止后续数据丢失时显示"当前位置"
+          this._saveLastAutoCity(data.city)
         }
 
         const forecastArr = data.forecast || []
-        this._setCache(forecastArr, data.city)
+        this._setCache(forecastArr, data.city, data.ipCity)
         this.forecastDays = this._processForecastDays(forecastArr)
       } catch (e) {
         console.error('天气加载失败:', e)
@@ -514,15 +628,8 @@ export default {
     },
     _processForecastDays(rawForecast) {
       const arr = rawForecast || []
-      const emojiMap = (desc) => {
-        if (!desc) return '🌤️'
-        if (/雷/.test(desc)) return '⛈️'; if (/雨/.test(desc)) return '🌧️'
-        if (/雪/.test(desc)) return '🌨️'; if (/暴|沙尘|扬沙|浮尘/.test(desc)) return '🌪️'
-        if (/雾|霾|烟/.test(desc)) return '🌫️'; if (/多云/.test(desc)) return '⛅'
-        if (/阴/.test(desc)) return '☁️'; if (/晴/.test(desc)) return '☀️'
-        if (/风/.test(desc)) return '💨'; if (/冰雹/.test(desc)) return '🧊'
-        return '🌤️'
-      }
+      const isMetro = this.themeStore.themeMode !== 'liquidGlass'
+      const mapIcon = (desc) => getWeatherIcon(desc, isMetro)
       const labels = ['今天', '明天', '后天']
       const result = []
       for (let i = 0; i < Math.min(arr.length, 4); i++) {
@@ -535,7 +642,7 @@ export default {
           label: i < 3 ? labels[i] : '大后天',
           dateStr,
           week: d.week || '',
-          icon: emojiMap(dayD),
+          icon: mapIcon(dayD),
           dayTemp: d.dayTemp ?? '--',
           nightTemp: d.nightTemp ?? '--',
           desc,
@@ -919,6 +1026,9 @@ export default {
   line-height: 1;
   margin-bottom: 6px;
   filter: drop-shadow(0 2px 8px rgba(0,0,0,0.15));
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .hero-temp-row {
   display: flex;
@@ -1031,7 +1141,12 @@ export default {
 .fc-icon {
   font-size: 32px;
   margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
 }
+.is-dark .fc-icon { color: inherit; }
 .fc-temps {
   display: flex;
   justify-content: center;
@@ -1101,28 +1216,31 @@ export default {
   .fc-temps .fc-low { order: 1; }
   .fc-wind { flex-shrink: 0; font-size: 10px; order: 6; min-width: 52px; text-align: right; }
 
-  /* 液态玻璃：单卡片玻璃样式 */
+  /* 液态玻璃：去除外层包裹卡片，改为独立卡片样式 */
   .forecast-list.lg-forecast {
-    border-radius: 16px;
-    background: rgba(255,255,255,0.45);
-    /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
-    border: 1px solid rgba(255,255,255,0.35);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 2px 10px rgba(0,0,0,0.03);
-  }
-  .is-dark .forecast-list.lg-forecast {
-    background: rgba(255,255,255,0.04);
-    border-color: rgba(255,255,255,0.06);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.02), 0 2px 10px rgba(0,0,0,0.2);
-  }
-  /* 液态玻璃：移除独立卡片样式，融入单卡片 */
-  .forecast-card.lg-glass {
-    border-radius: 0;
     background: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     border: none;
     box-shadow: none;
+    border-radius: 0;
+    gap: 8px;
   }
+  .forecast-card.lg-glass {
+    border-radius: 16px;
+    background: rgba(255,255,255,0.45);
+    border: 1px solid rgba(255,255,255,0.35);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.5),
+      0 2px 10px rgba(0,0,0,0.03);
+  }
+  .is-dark .forecast-card.lg-glass {
+    background: rgba(255,255,255,0.04);
+    border-color: rgba(255,255,255,0.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,0.02),
+      0 2px 10px rgba(0,0,0,0.2);
+  }
+  /* 液态玻璃：末张卡片底部边框保留
+     （lg-glass 会覆盖掉 forecast-card:last-child 的 border-bottom:none） */
 }
 
 /* ============================================
@@ -1135,6 +1253,13 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+/* 手机端：弹窗靠顶对齐，键盘弹出时搜索框不被遮挡 */
+.modal-overlay.modal-mobile-top {
+  align-items: flex-start;
+  padding-top: 12vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .city-picker-card {
   width: 380px;
@@ -1597,6 +1722,54 @@ export default {
 }
 
 /* ============================================
+   液态玻璃模糊等级 — 高档
+   显式深色模式适配，使用深色玻璃基调（rgba(28,28,32)）
+   配合 subtle 高光质感，与页面指示器风格一致
+   ============================================ */
+/* ── 高档 · 深色（最高玻璃质感）── */
+.lg-blur-high .is-dark.is-liquid .action-btn,
+.lg-blur-high .is-dark .tab-arrow.lg-arrow {
+  background: rgba(28,28,32,0.72);
+  border-color: rgba(255,255,255,0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.05),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    0 2px 16px rgba(0,0,0,0.30);
+}
+.lg-blur-high .is-dark .hero-section.lg-hero {
+  background: rgba(28,28,32,0.62);
+  border-color: rgba(255,255,255,0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 8px 32px rgba(0,0,0,0.35);
+}
+.lg-blur-high .is-dark .detail-item.lg-glass {
+  background: rgba(28,28,32,0.60);
+  border-color: rgba(255,255,255,0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 2px 12px rgba(0,0,0,0.28);
+}
+.lg-blur-high .is-dark .forecast-card.lg-glass {
+  background: rgba(28,28,32,0.55);
+  border-color: rgba(255,255,255,0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.03),
+    0 2px 10px rgba(0,0,0,0.25);
+}
+.lg-blur-high .is-dark .city-picker-card.lg-glass {
+  background: rgba(28,28,32,0.92);
+  border-color: rgba(255,255,255,0.10);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.04),
+    0 8px 40px rgba(0,0,0,0.55);
+}
+.lg-blur-high .is-dark .city-tab.lg-tab {
+  background: rgba(28,28,32,0.55);
+  border-color: rgba(255,255,255,0.08);
+}
+
+/* ============================================
    液态玻璃模糊等级 — 中档
    通过提高背景透明度模拟模糊效果（已禁用 backdrop-filter）
    ============================================ */
@@ -1615,10 +1788,6 @@ export default {
 }
 /* 预报卡片 */
 .lg-blur-medium .forecast-card.lg-glass {
-  background: rgba(255,255,255,0.55);
-}
-/* 手机预报列表 */
-.lg-blur-medium .forecast-list.lg-forecast {
   background: rgba(255,255,255,0.55);
 }
 /* 城市管理面板 */
@@ -1651,10 +1820,6 @@ export default {
 .lg-blur-low .forecast-card.lg-glass {
   background: rgba(255,255,255,0.28);
 }
-/* 手机预报列表 */
-.lg-blur-low .forecast-list.lg-forecast {
-  background: rgba(255,255,255,0.28);
-}
 /* 城市管理面板 */
 .lg-blur-low .city-picker-card.lg-glass {
   background: rgba(255,255,255,0.62);
@@ -1662,6 +1827,55 @@ export default {
 /* 城市标签 */
 .lg-blur-low .city-tab.lg-tab {
   background: rgba(255,255,255,0.2);
+}
+
+/* ============================================
+   液态玻璃模糊等级 — 深色模式适配
+   中低档画质在深色模式下必须使用暗色基调的背景，
+   否则 rgba(255,255,255,...) 的白色半透明会在暗底上
+   形成白色遮罩（泛白）。
+   ============================================ */
+
+/* ── 中档 · 深色（参考页面指示器的深色玻璃质感）── */
+.lg-blur-medium .is-dark.is-liquid .action-btn,
+.lg-blur-medium .is-dark .tab-arrow.lg-arrow {
+  background: rgba(28,28,32,0.55);
+}
+.lg-blur-medium .is-dark .hero-section.lg-hero {
+  background: rgba(28,28,32,0.50);
+}
+.lg-blur-medium .is-dark .detail-item.lg-glass {
+  background: rgba(28,28,32,0.50);
+}
+.lg-blur-medium .is-dark .forecast-card.lg-glass {
+  background: rgba(28,28,32,0.45);
+}
+.lg-blur-medium .is-dark .city-picker-card.lg-glass {
+  background: rgba(28,28,32,0.88);
+}
+.lg-blur-medium .is-dark .city-tab.lg-tab {
+  background: rgba(28,28,32,0.45);
+}
+
+/* ── 低档 · 深色（较轻的深色玻璃质感）── */
+.lg-blur-low .is-dark.is-liquid .action-btn,
+.lg-blur-low .is-dark .tab-arrow.lg-arrow {
+  background: rgba(28,28,32,0.38);
+}
+.lg-blur-low .is-dark .hero-section.lg-hero {
+  background: rgba(28,28,32,0.32);
+}
+.lg-blur-low .is-dark .detail-item.lg-glass {
+  background: rgba(28,28,32,0.32);
+}
+.lg-blur-low .is-dark .forecast-card.lg-glass {
+  background: rgba(28,28,32,0.30);
+}
+.lg-blur-low .is-dark .city-picker-card.lg-glass {
+  background: rgba(28,28,32,0.68);
+}
+.lg-blur-low .is-dark .city-tab.lg-tab {
+  background: rgba(28,28,32,0.28);
 }
 
 /* ============================================

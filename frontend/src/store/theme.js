@@ -44,7 +44,7 @@ const defaults = {
   acrylicBlur: 24,
   acrylicOpacity: 0.65,
   acrylicBgImage: '',
-  colorMode: 'colorful',
+  colorMode: 'custom',
   themeMode: 'metro',       // 'metro' | 'liquidGlass'
   darkMode: false,
   darkModeAuto: false,
@@ -246,6 +246,45 @@ function applyCSSVariables() {
       else effectiveBlur = 'high'
     }
     root.classList.add('lg-blur-' + effectiveBlur)
+
+    // ── 移动端卡片玻璃特效分级变量 ──
+    // High：完整液态玻璃（当前效果） | Medium：轻度模糊 | Low：纯半透明无模糊
+    const isDarkMode = isDark
+    if (effectiveBlur === 'high') {
+      root.style.setProperty('--card-backdrop', `blur(calc(20px * var(--glass-blur-scale)))`)
+      root.style.setProperty('--card-bg', isDarkMode ? 'rgba(255,255,255,0.04)' : `rgba(255,255,255,calc(0.48 * var(--glass-opacity-scale)))`)
+      root.style.setProperty('--card-border', isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.35)')
+      root.style.setProperty('--card-shadow', '0 1px 3px rgba(0,0,0,0.03)')
+      root.style.setProperty('--btn-backdrop', `blur(calc(12px * var(--glass-blur-scale)))`)
+      root.style.setProperty('--btn-bg', isDarkMode ? 'rgba(255,255,255,0.06)' : `rgba(255,255,255,calc(0.35 * var(--glass-opacity-scale)))`)
+      root.style.setProperty('--btn-border', isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.45)')
+      root.style.setProperty('--btn-shadow', isDarkMode ? '0 1px 2px rgba(0,0,0,0.15)' : '0 1px 2px rgba(0,0,0,0.04)')
+      root.style.setProperty('--card-radius', '16px')
+      root.style.setProperty('--container-shadow', isDarkMode ? '0 4px 20px rgba(0,0,0,0.3)' : '0 4px 20px rgba(0,0,0,0.06)')
+    } else if (effectiveBlur === 'medium') {
+      root.style.setProperty('--card-backdrop', 'blur(4px)')
+      root.style.setProperty('--card-bg', isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.52)')
+      root.style.setProperty('--card-border', isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.22)')
+      root.style.setProperty('--card-shadow', '0 1px 2px rgba(0,0,0,0.03)')
+      root.style.setProperty('--btn-backdrop', 'none')
+      root.style.setProperty('--btn-bg', isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.48)')
+      root.style.setProperty('--btn-border', isDarkMode ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.28)')
+      root.style.setProperty('--btn-shadow', 'none')
+      root.style.setProperty('--card-radius', '12px')
+      root.style.setProperty('--container-shadow', isDarkMode ? '0 2px 10px rgba(0,0,0,0.25)' : '0 2px 10px rgba(0,0,0,0.04)')
+    } else {
+      // low — 零模糊半透明玻璃（rgba 开销极小，仅移除 backdrop-filter）
+      root.style.setProperty('--card-backdrop', 'none')
+      root.style.setProperty('--card-bg', isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.68)')
+      root.style.setProperty('--card-border', isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.3)')
+      root.style.setProperty('--card-shadow', 'none')
+      root.style.setProperty('--btn-backdrop', 'none')
+      root.style.setProperty('--btn-bg', isDarkMode ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.42)')
+      root.style.setProperty('--btn-border', isDarkMode ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)')
+      root.style.setProperty('--btn-shadow', 'none')
+      root.style.setProperty('--card-radius', '10px')
+      root.style.setProperty('--container-shadow', 'none')
+    }
   }
 }
 
@@ -397,6 +436,7 @@ export function resetTheme() {
 theme._userId = null
 theme._weatherCities = []
 theme._weatherActiveIdx = -1
+theme._weatherVersion = 0   // 版本号：组件 watch 此值即可感知天气设置变更
 theme._loadingSettings = false
 
 /**
@@ -407,11 +447,6 @@ export async function loadUserSettings(userId) {
   if (!userId) return
   theme._loadingSettings = true
   theme._userId = userId
-
-  // 无论新旧账户，先重置为默认主题，避免继承上一个用户的本地缓存
-  Object.assign(theme, defaults)
-  _persistLocal()
-  applyCSSVariables()
 
   try {
     const res = await api.getUserSettings(userId)
@@ -428,13 +463,19 @@ export async function loadUserSettings(userId) {
           theme._weatherCities = serverSettings.weather.savedCities || []
           theme._weatherActiveIdx = serverSettings.weather.activeCityIndex != null
             ? serverSettings.weather.activeCityIndex : -1
+          theme._weatherVersion++  // 通知组件天气设置已变更
         }
         applyCSSVariables()
         if (theme.darkModeAuto) startAutoSwitch()
+        _persistLocal()
         theme._loadingSettings = false
         return
       }
     }
+    // 服务端无设置数据（新用户）：重置为默认主题并同步到服务端
+    Object.assign(theme, defaults)
+    _persistLocal()
+    applyCSSVariables()
   } catch (e) {
     console.warn('加载用户设置失败，使用本地缓存:', e)
   }
@@ -458,6 +499,7 @@ export function getWeatherSettings() {
 export function saveWeatherSettings(cities, activeIndex) {
   theme._weatherCities = cities
   theme._weatherActiveIdx = activeIndex
+  theme._weatherVersion++
   _syncToServer()
 }
 
@@ -468,5 +510,6 @@ export function clearUserTheme() {
   theme._userId = null
   theme._weatherCities = []
   theme._weatherActiveIdx = -1
+  theme._weatherVersion++
   // 不清除主题 — 保留本地缓存方便下次登录前预览
 }

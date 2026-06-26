@@ -85,8 +85,10 @@ export default {
   },
 
   // 联系人相关
-  getContactList(userId, page = 1, pageSize = 10, ctDelete = 0) {
-    return apiClient.get('/contact/list', { params: { userId, page, pageSize, ctDelete } })
+  getContactList(userId, page = 1, pageSize = 10, ctDelete = 0, groupId = '') {
+    const params = { userId, page, pageSize, ctDelete }
+    if (groupId) params.groupId = groupId
+    return apiClient.get('/contact/list', { params })
   },
 
   searchContact(userId, keyword, page = 1, pageSize = 10, ctDelete = 0) {
@@ -151,6 +153,31 @@ export default {
     return apiClient.post('/contact/importVcf', formData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
+  },
+
+  // 联系人分组相关
+  getUserGroups(userId) {
+    return apiClient.get('/group/list', { params: { userId } })
+  },
+
+  addGroup(userId, groupName, groupColor) {
+    return apiClient.post('/group/add', { userId, groupName, groupColor })
+  },
+
+  updateGroup(groupId, groupName, groupColor) {
+    return apiClient.put('/group/update', { groupId, groupName, groupColor })
+  },
+
+  deleteGroup(groupId) {
+    return apiClient.delete('/group/delete', { params: { groupId } })
+  },
+
+  getContactGroups(ctId) {
+    return apiClient.get('/group/contactGroups', { params: { ctId } })
+  },
+
+  setContactGroups(ctId, groupIds) {
+    return apiClient.put('/group/setContactGroups', { ctId, groupIds })
   },
 
   // 事项相关

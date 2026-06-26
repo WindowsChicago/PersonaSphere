@@ -1170,10 +1170,16 @@ public class DBUtil {
         try {
             conn = getConnection();
             conn.setAutoCommit(false);
+            // 删除联系人-分组关联
+            ps = conn.prepareStatement("DELETE FROM contact_group WHERE ct_id = ?");
+            ps.setString(1, ctId.trim()); ps.executeUpdate(); ps.close();
+            // 删除事项
             ps = conn.prepareStatement("DELETE FROM matter_info WHERE ct_id = ?");
             ps.setString(1, ctId.trim()); ps.executeUpdate(); ps.close();
+            // 删除联系人图片
             ps = conn.prepareStatement("DELETE FROM contact_pic_info WHERE ct_id = ?");
             ps.setString(1, ctId.trim()); ps.executeUpdate(); ps.close();
+            // 删除联系人
             ps = conn.prepareStatement("DELETE FROM contact_info WHERE ct_id = ?");
             ps.setString(1, ctId.trim());
             int rows = ps.executeUpdate();
@@ -1210,11 +1216,17 @@ public class DBUtil {
             // 删除用户的所有事项
             ps = conn.prepareStatement("DELETE FROM matter_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
             ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
+            // 删除联系人-分组关联
+            ps = conn.prepareStatement("DELETE FROM contact_group WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
             // 删除联系人图片
             ps = conn.prepareStatement("DELETE FROM contact_pic_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
             ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
             // 删除联系人
             ps = conn.prepareStatement("DELETE FROM contact_info WHERE user_id = ?");
+            ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
+            // 删除用户的分组
+            ps = conn.prepareStatement("DELETE FROM group_info WHERE user_id = ?");
             ps.setString(1, userId.trim()); ps.executeUpdate(); ps.close();
             // 删除用户图片
             ps = conn.prepareStatement("DELETE FROM user_pic_info WHERE user_id = ?");
@@ -1690,6 +1702,254 @@ public class DBUtil {
         } catch (SQLException e) {
             LOGGER.error("deleteAllMattersByUser异常, userId: {}", userId, e);
         } finally { closeResources(conn, ps, null); }
+        return 0;
+    }
+
+    // =============================================
+    // 分组管理方法
+    // =============================================
+
+    /**
+     * 获取当前用户的所有分组（含各分组下的联系人数量）
+     * @param userId 用户ID
+     * @return 分组列表
+     */
+    public List<GroupInfo> getUserGroups(String userId) {
+        List<GroupInfo> list = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) return list;
+        Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT g.group_id, g.user_id, g.group_name, g.group_color, " +
+                         "(SELECT COUNT(*) FROM contact_group cg WHERE cg.group_id = g.group_id) AS contact_count " +
+                         "FROM group_info g WHERE g.user_id = ? ORDER BY g.group_id";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                GroupInfo g = new GroupInfo();
+                g.setGroupId(rs.getString("group_id"));
+                g.setUserId(rs.getString("user_id"));
+                g.setGroupName(rs.getString("group_name"));
+                g.setGroupColor(rs.getString("group_color"));
+                g.setContactCount(rs.getInt("contact_count"));
+                list.add(g);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getUserGroups查询异常, userId: {}", userId, e);
+        } finally { closeResources(conn, ps, rs); }
+        return list;
+    }
+
+    /**
+     * 获取当前联系人所属的所有分组
+     * @param ctId 联系人ID
+     * @return 分组列表
+     */
+    public List<GroupInfo> getContactGroups(String ctId) {
+        List<GroupInfo> list = new ArrayList<>();
+        if (ctId == null || ctId.trim().isEmpty()) return list;
+        Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT g.group_id, g.user_id, g.group_name, g.group_color " +
+                         "FROM group_info g INNER JOIN contact_group cg ON g.group_id = cg.group_id " +
+                         "WHERE cg.ct_id = ? ORDER BY g.group_id";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId.trim());
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                GroupInfo g = new GroupInfo();
+                g.setGroupId(rs.getString("group_id"));
+                g.setUserId(rs.getString("user_id"));
+                g.setGroupName(rs.getString("group_name"));
+                g.setGroupColor(rs.getString("group_color"));
+                list.add(g);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getContactGroups查询异常, ctId: {}", ctId, e);
+        } finally { closeResources(conn, ps, rs); }
+        return list;
+    }
+
+    /**
+     * 获取最大分组ID的数字部分
+     */
+    public int getMaxGroupId() {
+        Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT ISNULL(MAX(CAST(SUBSTRING(group_id, 2, LEN(group_id) - 1) AS INT)), 0) AS max_id FROM group_info";
+            ps = conn.prepareStatement(sql);
+            rs = ps.executeQuery();
+            if (rs.next()) return rs.getInt("max_id");
+        } catch (SQLException e) {
+            LOGGER.error("getMaxGroupId查询异常", e);
+        } finally { closeResources(conn, ps, rs); }
+        return 0;
+    }
+
+    /**
+     * 新增分组
+     */
+    public boolean addGroup(String userId, String groupId, String groupName, String groupColor) {
+        if (userId == null || userId.trim().isEmpty() || groupId == null || groupId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "INSERT INTO group_info (group_id, user_id, group_name, group_color) VALUES (?, ?, ?, ?)";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, groupId.trim());
+            ps.setString(2, userId.trim());
+            ps.setString(3, groupName != null ? groupName.trim() : "");
+            ps.setString(4, groupColor != null ? groupColor.trim() : "#0078D4");
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.error("addGroup插入异常, groupId: {}", groupId, e);
+        } finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /**
+     * 更新分组名称和颜色
+     */
+    public boolean updateGroup(String groupId, String groupName, String groupColor) {
+        if (groupId == null || groupId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE group_info SET group_name = ?, group_color = ? WHERE group_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, groupName != null ? groupName.trim() : "");
+            ps.setString(2, groupColor != null ? groupColor.trim() : "#0078D4");
+            ps.setString(3, groupId.trim());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updateGroup更新异常, groupId: {}", groupId, e);
+        } finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /**
+     * 删除分组（同时删除关联表中的记录）
+     */
+    public boolean deleteGroup(String groupId) {
+        if (groupId == null || groupId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            conn.setAutoCommit(false);
+            ps = conn.prepareStatement("DELETE FROM contact_group WHERE group_id = ?");
+            ps.setString(1, groupId.trim()); ps.executeUpdate(); ps.close();
+            ps = conn.prepareStatement("DELETE FROM group_info WHERE group_id = ?");
+            ps.setString(1, groupId.trim());
+            int rows = ps.executeUpdate();
+            conn.commit();
+            return rows > 0;
+        } catch (SQLException e) {
+            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
+            LOGGER.error("deleteGroup异常, groupId: {}", groupId, e);
+        } finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /**
+     * 设置联系人的分组（先删后插）
+     * @param ctId 联系人ID
+     * @param groupIds 分组ID列表
+     */
+    public boolean setContactGroups(String ctId, List<String> groupIds) {
+        if (ctId == null || ctId.trim().isEmpty()) return false;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            conn.setAutoCommit(false);
+            // 删除旧关联
+            ps = conn.prepareStatement("DELETE FROM contact_group WHERE ct_id = ?");
+            ps.setString(1, ctId.trim()); ps.executeUpdate(); ps.close();
+            // 插入新关联
+            if (groupIds != null && !groupIds.isEmpty()) {
+                ps = conn.prepareStatement("INSERT INTO contact_group (ct_id, group_id) VALUES (?, ?)");
+                for (String gid : groupIds) {
+                    if (gid != null && !gid.trim().isEmpty()) {
+                        ps.setString(1, ctId.trim());
+                        ps.setString(2, gid.trim());
+                        ps.addBatch();
+                    }
+                }
+                ps.executeBatch();
+            }
+            conn.commit();
+            return true;
+        } catch (SQLException e) {
+            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
+            LOGGER.error("setContactGroups异常, ctId: {}", ctId, e);
+        } finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    /**
+     * 按分组筛选联系人（支持分页）
+     */
+    public List<Contact> getContactsByGroup(String userId, String groupId, int page, int pageSize, int ctDelete) {
+        List<Contact> list = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty() || groupId == null || groupId.trim().isEmpty()) return list;
+        if (page < 1) page = 1;
+        if (pageSize <= 0) pageSize = 6;
+        Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = getConnection();
+            int offset = (page - 1) * pageSize;
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
+                         "FROM contact_info c " +
+                         "INNER JOIN contact_group cg ON c.ct_id = cg.ct_id " +
+                         "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
+                         "WHERE c.user_id = ? AND c.ct_delete = ? AND cg.group_id = ? " +
+                         "ORDER BY c.ct_favorite DESC, c.ct_id " +
+                         "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setInt(2, ctDelete);
+            ps.setString(3, groupId.trim());
+            ps.setInt(4, offset);
+            ps.setInt(5, pageSize);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Contact ct = new Contact();
+                ct.setCtId(rs.getString("ct_id"));
+                ct.setCtName(rs.getString("ct_name"));
+                ct.setCtMf(rs.getString("ct_mf"));
+                ct.setCtPhone(rs.getString("ct_phone"));
+                ct.setCtFavorite(rs.getInt("ct_favorite"));
+                ct.setPicName(rs.getString("pic_name"));
+                list.add(ct);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getContactsByGroup查询异常", e);
+        } finally { closeResources(conn, ps, rs); }
+        return list;
+    }
+
+    /**
+     * 获取某分组下的联系人总数
+     */
+    public int getContactCountByGroup(String userId, String groupId, int ctDelete) {
+        if (userId == null || userId.trim().isEmpty() || groupId == null || groupId.trim().isEmpty()) return 0;
+        Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT COUNT(*) AS total FROM contact_info c " +
+                         "INNER JOIN contact_group cg ON c.ct_id = cg.ct_id " +
+                         "WHERE c.user_id = ? AND c.ct_delete = ? AND cg.group_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setInt(2, ctDelete);
+            ps.setString(3, groupId.trim());
+            rs = ps.executeQuery();
+            if (rs.next()) return rs.getInt("total");
+        } catch (SQLException e) {
+            LOGGER.error("getContactCountByGroup查询异常", e);
+        } finally { closeResources(conn, ps, rs); }
         return 0;
     }
 }

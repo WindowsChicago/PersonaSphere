@@ -46,7 +46,7 @@ IF NOT EXISTS (SELECT * FROM contact_info WHERE ct_id = 'CT002')
 
 IF NOT EXISTS (SELECT * FROM contact_info WHERE ct_id = 'CT003')
     INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, ct_em, ct_mf, ct_birth, ct_phone, ct_delete, ct_favorite)
-    VALUES ('CT003', 'admin', N'王强', N'广州市天河区天河路385号', '510620', '3456789012', 'wangqiang_gz', 'wangqiang@qq.com', N'男', '1988-11-08', '13700137003', 0, 0);
+    VALUES ('CT003', 'admin', N'王强', N'广州市天河区天河路385号', '510620', '3456789012', 'wangqianggz', 'wangqiang@qq.com', N'男', '1988-11-08', '13700137003', 0, 0);
 
 IF NOT EXISTS (SELECT * FROM contact_info WHERE ct_id = 'CT004')
     INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, ct_em, ct_mf, ct_birth, ct_phone, ct_delete, ct_favorite)
@@ -86,7 +86,7 @@ IF NOT EXISTS (SELECT * FROM contact_info WHERE ct_id = 'CT012')
 
 IF NOT EXISTS (SELECT * FROM contact_info WHERE ct_id = 'CT013')
     INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, ct_em, ct_mf, ct_birth, ct_phone, ct_delete, ct_favorite)
-    VALUES ('CT013', 'admin', N'蒋明', N'天津市和平区南京路108号', '300041', '3344556677', 'jiangming_tj', 'jiangming@126.com', N'男', '1990-07-03', '13700137013', 0, 0);
+    VALUES ('CT013', 'admin', N'蒋明', N'天津市和平区南京路108号', '300041', '3344556677', 'jiangmingtj', 'jiangming@126.com', N'男', '1990-07-03', '13700137013', 0, 0);
 
 IF NOT EXISTS (SELECT * FROM contact_info WHERE ct_id = 'CT014')
     INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, ct_em, ct_mf, ct_birth, ct_phone, ct_delete, ct_favorite)
@@ -259,6 +259,95 @@ END
 GO
 
 -- =============================================
+-- 7. 联系人分组（预设分组 + 联系人-分组关联）
+-- =============================================
+
+-- 预设分组
+IF NOT EXISTS (SELECT * FROM group_info WHERE group_id = 'G001')
+    INSERT INTO group_info (group_id, user_id, group_name, group_color) VALUES ('G001', 'admin', N'家庭', '#E91E63');
+IF NOT EXISTS (SELECT * FROM group_info WHERE group_id = 'G002')
+    INSERT INTO group_info (group_id, user_id, group_name, group_color) VALUES ('G002', 'admin', N'朋友', '#2196F3');
+IF NOT EXISTS (SELECT * FROM group_info WHERE group_id = 'G003')
+    INSERT INTO group_info (group_id, user_id, group_name, group_color) VALUES ('G003', 'admin', N'同事', '#4CAF50');
+IF NOT EXISTS (SELECT * FROM group_info WHERE group_id = 'G004')
+    INSERT INTO group_info (group_id, user_id, group_name, group_color) VALUES ('G004', 'admin', N'同学', '#FF9800');
+IF NOT EXISTS (SELECT * FROM group_info WHERE group_id = 'G005')
+    INSERT INTO group_info (group_id, user_id, group_name, group_color) VALUES ('G005', 'admin', N'客户', '#9C27B0');
+GO
+
+-- 联系人-分组关联（admin 用户的正常联系人分配分组）
+-- 张伟(CT001) → 同事 + 朋友
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT001' AND group_id = 'G003')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT001', 'G003');
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT001' AND group_id = 'G002')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT001', 'G002');
+
+-- 李娜(CT002) → 同事 + 客户
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT002' AND group_id = 'G003')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT002', 'G003');
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT002' AND group_id = 'G005')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT002', 'G005');
+
+-- 王强(CT003) → 同事
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT003' AND group_id = 'G003')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT003', 'G003');
+
+-- 赵敏(CT004) → 同学 + 朋友
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT004' AND group_id = 'G004')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT004', 'G004');
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT004' AND group_id = 'G002')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT004', 'G002');
+
+-- 孙涛(CT005) → 同事
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT005' AND group_id = 'G003')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT005', 'G003');
+
+-- 周杰(CT006) → 朋友
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT006' AND group_id = 'G002')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT006', 'G002');
+
+-- 吴芳(CT007) → 家庭
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT007' AND group_id = 'G001')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT007', 'G001');
+
+-- 郑丽(CT008) → 同事 + 朋友
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT008' AND group_id = 'G003')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT008', 'G003');
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT008' AND group_id = 'G002')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT008', 'G002');
+
+-- 冯刚(CT009) → 客户
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT009' AND group_id = 'G005')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT009', 'G005');
+
+-- 陈雪(CT010) → 同学
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT010' AND group_id = 'G004')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT010', 'G004');
+
+-- 褚磊(CT011) → 同事
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT011' AND group_id = 'G003')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT011', 'G003');
+
+-- 卫兰(CT012) → 朋友
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT012' AND group_id = 'G002')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT012', 'G002');
+
+-- 蒋明(CT013) → 客户 + 同事
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT013' AND group_id = 'G005')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT013', 'G005');
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT013' AND group_id = 'G003')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT013', 'G003');
+
+-- 沈洁(CT014) → 家庭
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT014' AND group_id = 'G001')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT014', 'G001');
+
+-- 韩冰(CT015) → 同学
+IF NOT EXISTS (SELECT * FROM contact_group WHERE ct_id = 'CT015' AND group_id = 'G004')
+    INSERT INTO contact_group (ct_id, group_id) VALUES ('CT015', 'G004');
+GO
+
+-- =============================================
 -- 完成提示
 -- =============================================
 PRINT '>>> 示例数据填充完毕！'
@@ -266,4 +355,5 @@ PRINT '    - 用户: 2 个 (admin / user01, 密码均为 123456)'
 PRINT '    - 联系人: 20 个 (15 正常 + 5 黑名单)'
 PRINT '    - 事项提醒: 17 条 (含已办、已取消)'
 PRINT '    - 个性化设置: 2 套 (admin=液态玻璃紫, user01=Metro翠绿)'
+PRINT '    - 分组: 5 个 (家庭/朋友/同事/同学/客户)'
 GO

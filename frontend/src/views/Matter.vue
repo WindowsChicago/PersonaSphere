@@ -24,18 +24,30 @@
           <button class="btn btn-success btn-sm" @click="goAddMatter"><span v-html="$icons.add"></span> 添加</button>
         </div>
 
+        <!-- 手机端排序栏 -->
+        <div v-if="isMobile" class="mobile-sort-bar">
+          <select v-model="sortKey" class="form-select" @change="sortAsc=true">
+            <option value="matterTime">按时间</option>
+            <option value="ctName">按联系人</option>
+            <option value="matter">按内容</option>
+            <option value="matterDelete">按状态</option>
+          </select>
+          <button class="btn btn-sm btn-secondary" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
+        </div>
+
+        <!-- 桌面端批量操作栏 -->
         <Transition name="batch-slide">
-          <div v-if="selectedCount > 0" class="batch-bar">
+          <div v-if="!isMobile && selectedCount > 0" class="batch-bar">
             <span>已选 <b>{{ selectedCount }}</b> 个</span>
             <button v-if="hasSelectedPending" class="btn btn-success btn-sm" @click="batchComplete"><span v-html="$icons.complete"></span> 批量完成</button>
             <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel"><span v-html="$icons.cancel"></span> 批量取消</button>
             <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()"><span v-html="$icons.deselect"></span> 取消选择</button>
           </div>
         </Transition>
 
-        <!-- 事项表格 -->
-        <div class="table-container">
+        <!-- 桌面端：表格视图 -->
+        <div v-if="!isMobile" class="table-container">
           <table :class="{ 'multi-select-active': multiSelectMode }">
             <thead>
               <tr>
@@ -105,6 +117,57 @@
             </tbody>
           </table>
         </div>
+
+        <!-- 手机端：卡片列表视图 -->
+        <div v-if="isMobile" class="mobile-card-list">
+          <div v-if="filteredList.length === 0" class="mobile-empty">暂无事项数据</div>
+          <div
+            v-for="item in filteredList"
+            :key="item.matterId"
+            class="mobile-matter-card"
+            :class="{ selected: selectedIds.has(item.matterId), pending: item.matterDelete === 0, done: item.matterDelete === 2, cancelled: item.matterDelete === 1 }"
+            @click="onRowClick(item.matterId)"
+            @mousedown="startLongPress(item.matterId)"
+            @mouseup="cancelLongPress"
+            @mouseleave="cancelLongPress"
+            @touchstart.passive="startLongPress(item.matterId)"
+            @touchend="cancelLongPress"
+            @touchmove="cancelLongPress"
+          >
+            <div class="mm-content" @click.stop="multiSelectMode ? toggleSelect(item.matterId) : viewDetail(item.matterId)">
+              <div class="mm-header">
+                <span class="mm-contact">{{ item.ctName }}</span>
+                <span class="mm-time">{{ formatTime(item.matterTime) }}</span>
+              </div>
+              <div class="mm-body">
+                <span class="mm-text">{{ item.matter }}</span>
+                <span v-if="item.matterDelete === 0" class="badge badge-pending">待完成</span>
+                <span v-else-if="item.matterDelete === 1" class="badge badge-cancelled">已取消</span>
+                <span v-else-if="item.matterDelete === 2" class="badge badge-done">已完成</span>
+              </div>
+            </div>
+            <div class="mc-actions" @click.stop>
+              <button
+                v-if="item.matterDelete === 0"
+                class="mc-btn mc-btn-complete"
+                @click="completeMatter(item.matterId)"
+                title="完成"
+              ><span v-html="$icons.complete"></span></button>
+              <button
+                v-if="item.matterDelete === 0"
+                class="mc-btn mc-btn-cancel"
+                @click="cancelMatter(item.matterId)"
+                title="取消"
+              ><span v-html="$icons.cancel"></span></button>
+              <button
+                v-if="item.matterDelete !== 0"
+                class="mc-btn mc-btn-delete"
+                @click="hardDeleteMatter(item.matterId)"
+                title="删除"
+              ><span v-html="$icons.trash"></span></button>
+            </div>
+          </div>
+        </div>
       </div>
   </div>
 </template>
@@ -112,6 +175,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { setMultiSelectBar, hideMultiSelectBar } from '../store/multiSelect'
 
 export default {
   name: 'Matter',
@@ -193,6 +257,7 @@ export default {
     if (this._onPopState) {
       window.removeEventListener('popstate', this._onPopState)
     }
+    hideMultiSelectBar()
   },
   methods: {
     /**
@@ -368,7 +433,7 @@ export default {
           this.exitMultiSelect()
         }
         window.addEventListener('popstate', this._onPopState)
-      }, 400)
+      }, 300)
     },
     cancelLongPress() {
       clearTimeout(this._lpTimer)
@@ -385,6 +450,7 @@ export default {
       this.multiSelectMode = false
       this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
+      hideMultiSelectBar()
       if (this._onPopState) {
         window.removeEventListener('popstate', this._onPopState)
         this._onPopState = null
@@ -392,13 +458,37 @@ export default {
           history.back()
         }
       }
+    },
+    syncMultiSelectBar() {
+      if (!this.isMobile) { hideMultiSelectBar(); return }
+      if (this.multiSelectMode && this.selectedCount > 0) {
+        setMultiSelectBar({
+          visible: true,
+          selectedCount: this.selectedCount,
+          allSelected: this.allSelected,
+          onToggleAll: () => { this.toggleSelectAll({ target: { checked: !this.allSelected } }) },
+          onExit: () => this.exitMultiSelect(),
+          actions: [
+            { label: '批量完成', icon: this.$icons.complete, variant: 'btn-success', handler: () => this.batchComplete(), condition: this.hasSelectedPending },
+            { label: '批量取消', icon: this.$icons.cancel, variant: 'btn-warning', handler: () => this.batchCancel(), condition: this.hasSelectedPending },
+            { label: '批量删除', icon: this.$icons.trash, variant: 'btn-danger', handler: () => this.batchHardDelete(), condition: this.hasSelectedDone }
+          ]
+        })
+      } else {
+        hideMultiSelectBar()
+      }
     }
   },
   watch: {
     selectedCount(val) {
       if (this.isMobile && this.multiSelectMode && val === 0) {
         this.exitMultiSelect()
+      } else {
+        this.syncMultiSelectBar()
       }
+    },
+    multiSelectMode() {
+      this.syncMultiSelectBar()
     }
   }
 }
@@ -497,8 +587,228 @@ export default {
   font-size: 12px;
 }
 
-/* 手机模式搜索栏单行布局 */
+/* ============================================
+   手机端：事项卡片列表视图（仿原生待办 App）
+   ============================================ */
+
+.mobile-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mobile-empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: #999;
+  font-size: 14px;
+}
+
+/* 事项卡片 */
+.mobile-matter-card {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 10px;
+  min-height: 64px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 8px;
+  transition: background 0.12s ease;
+  background: var(--bg-card);
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+}
+.mobile-matter-card:active {
+  background: var(--bg-card-alt);
+}
+.mobile-matter-card.selected {
+  background: rgba(26,115,232,0.06);
+  border-color: var(--theme-primary, #1a73e8);
+}
+/* 状态左边框色 */
+.mobile-matter-card.pending { border-left-color: #e65100; }
+.mobile-matter-card.done { border-left-color: #2e7d32; }
+.mobile-matter-card.cancelled { border-left-color: #c62828; }
+
+.mc-check {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  width: 24px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.mc-check input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--theme-primary, #1a73e8);
+  cursor: pointer;
+}
+.multi-select-active .mc-check {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 事项内容区 */
+.mm-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+}
+.mm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mm-contact {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mm-time {
+  font-size: 12px;
+  color: var(--text-muted, #999);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mm-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mm-text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+.mm-body .badge {
+  flex-shrink: 0;
+}
+
+/* 按钮颜色由全局 CSS 按主题统一管理 */
+
+/* ── Metro 主题：直角卡片 + 黑/白边线区分每行 ── */
+.theme-metro .mobile-matter-card {
+  border-radius: 0;
+  border-top-color: rgba(0,0,0,0.18);
+  border-right-color: rgba(0,0,0,0.18);
+  border-bottom-color: rgba(0,0,0,0.18);
+}
+.theme-metro.dark-mode .mobile-matter-card {
+  border-top-color: rgba(255,255,255,0.2);
+  border-right-color: rgba(255,255,255,0.2);
+  border-bottom-color: rgba(255,255,255,0.2);
+}
+.theme-metro .mobile-matter-card.selected {
+  border-radius: 0;
+  border-top-color: var(--theme-primary, #1a73e8);
+  border-right-color: var(--theme-primary, #1a73e8);
+  border-bottom-color: var(--theme-primary, #1a73e8);
+}
+
+/* 液态玻璃：大圆角胶囊卡片，与标题栏/底部栏风格一致 */
+.theme-liquid-glass .mobile-matter-card {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-left: 3px solid transparent;
+  border-radius: 999px;
+  margin-bottom: 4px;
+  position: relative;
+  isolation: isolate;
+}
+.theme-liquid-glass .mobile-matter-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--theme-primary-glass);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+.theme-liquid-glass .mobile-matter-card.selected::after {
+  opacity: 1;
+}
+.theme-liquid-glass .mobile-matter-card.selected {
+  border-color: var(--theme-primary);
+}
+.theme-liquid-glass .mobile-matter-card.pending { border-left-color: #e65100; }
+.theme-liquid-glass .mobile-matter-card.done { border-left-color: #2e7d32; }
+.theme-liquid-glass .mobile-matter-card.cancelled { border-left-color: #c62828; }
+.theme-liquid-glass .mobile-matter-card > * {
+  position: relative;
+  z-index: 1;
+}
+/* 大圆角胶囊下内容靠左，往里收一些 */
+.theme-liquid-glass .mm-content {
+  padding-left: 10px;
+}
+.theme-liquid-glass.dark-mode .mobile-matter-card {
+  background: transparent;
+  /* ⚠️ 只覆盖上/右/下边框，保留左边框（状态色）不被覆盖 */
+  border-top-color: rgba(255,255,255,0.06);
+  border-right-color: rgba(255,255,255,0.06);
+  border-bottom-color: rgba(255,255,255,0.06);
+}
+.theme-liquid-glass.dark-mode .mobile-matter-card::after {
+  background: rgba(255,255,255,0.08);
+}
+.theme-liquid-glass.dark-mode .mobile-matter-card.selected {
+  border-color: var(--theme-primary);
+}
+
+/* ── 液态玻璃按钮样式已由全局 CSS 统一管理 ── */
+
+/* ── 主容器卡片：仅减负阴影和动画，玻璃效果沿用全局设定 ── */
+.theme-liquid-glass .card {
+  box-shadow: var(--container-shadow);
+  transition: none;
+}
+
+/* ── 手机端排序栏 ── */
+.mobile-sort-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.mobile-sort-bar .form-select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.mobile-sort-bar .btn-sm {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* ============================================
+   响应式
+   ============================================ */
+
+/* 手机模式搜索栏和操作 */
 @media (max-width: 768px) {
+  .table-container { display: none; }
+
   .search-bar {
     flex-direction: row !important;
     flex-wrap: nowrap;
@@ -552,10 +862,22 @@ export default {
 
 /* 超小屏：更紧凑 */
 @media (max-width: 480px) {
-  .table-btn {
-    width: 28px;
-    height: 28px;
-    min-height: 28px;
+  .mobile-matter-card {
+    padding: 10px 8px;
+    gap: 8px;
+    min-height: 58px;
   }
+  .mm-contact {
+    font-size: 14px;
+  }
+  .mm-time {
+    font-size: 11px;
+  }
+  .mm-text {
+    font-size: 12px;
+  }
+  /* 触控按钮尺寸由全局 CSS 统一管理（44×44px） */
 }
+
+
 </style>

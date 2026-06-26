@@ -11,6 +11,23 @@ app.use(router)
 // 初始化主题系统
 initTheme()
 
+// ─── 移动端触摸反馈：给 .clickable-row 添加 touch-pressed 类 ───
+// CSS :active 在 <tr> 上触发不可靠，改用 JS 事件委托确保触摸可见
+document.addEventListener('touchstart', (e) => {
+  const row = e.target.closest('tr.clickable-row')
+  if (row) row.classList.add('touch-pressed')
+}, { passive: true })
+
+document.addEventListener('touchend', (e) => {
+  const row = e.target.closest('tr.clickable-row')
+  if (row) row.classList.remove('touch-pressed')
+}, { passive: true })
+
+document.addEventListener('touchmove', (e) => {
+  const row = e.target.closest('tr.clickable-row')
+  if (row) row.classList.remove('touch-pressed')
+}, { passive: true })
+
 // 全局 Metro 图标
 app.config.globalProperties.$icons = metroIcons
 

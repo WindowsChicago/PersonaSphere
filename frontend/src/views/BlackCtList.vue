@@ -12,7 +12,7 @@
               data-full-placeholder="搜索姓名或电话..."
               @input="onSearchInput"
             />
-            <button v-if="searchKeyword" class="search-clear" @click="searchKeyword='';genderFilter='';currentPage=1">✕</button>
+            <button v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</button>
           </div>
           <select v-model="genderFilter" class="form-select" @change="onSearchInput">
             <option value="">全部</option>
@@ -21,16 +21,28 @@
           </select>
         </div>
 
+        <!-- 手机端排序栏 -->
+        <div v-if="isMobile" class="mobile-sort-bar">
+          <select v-model="sortField" class="form-select" @change="sortAsc=true">
+            <option value="ctName">按姓名</option>
+            <option value="ctPhone">按电话</option>
+            <option value="ctMf">按性别</option>
+          </select>
+          <button class="btn btn-sm btn-secondary" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
+        </div>
+
+        <!-- 桌面端批量操作栏 -->
         <Transition name="batch-slide">
-          <div v-if="selectedCount > 0" class="batch-bar">
+          <div v-if="!isMobile && selectedCount > 0" class="batch-bar">
             <span>已选 <b>{{ selectedCount }}</b> 个</span>
             <button class="btn btn-success btn-sm" @click="batchRestore"><span v-html="$icons.restore"></span> 批量还原</button>
             <button class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()">取消选择</button>
+            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()"><span v-html="$icons.deselect"></span> 取消选择</button>
           </div>
         </Transition>
 
-        <div class="table-container">
+        <!-- 桌面端：表格视图 -->
+        <div v-if="!isMobile" class="table-container">
           <table :class="{ 'multi-select-active': multiSelectMode }">
             <thead>
               <tr>
@@ -66,7 +78,9 @@
                     {{ ct.ctMf }}
                   </span>
                 </td>
-                <td @click.stop><a :href="'tel:' + ct.ctPhone" style="color:#1a73e8;text-decoration:none;">{{ ct.ctPhone }}</a></td>
+                <td>
+                  <span class="contact-phone-link">{{ ct.ctPhone }}</span>
+                </td>
                 <td @click.stop>
                   <div class="btn-group">
                     <button class="btn btn-primary btn-sm btn-detail" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span> 详情</button>
@@ -79,23 +93,61 @@
           </table>
         </div>
 
-        <div class="pagination" v-if="totalCount > 0">
-          <span class="pagination-info">共 {{ totalCount }} 条</span>
+        <!-- 手机端：卡片列表视图 -->
+        <div v-if="isMobile" class="mobile-card-list">
+          <div v-if="contactList.length === 0" class="mobile-empty">黑名单为空</div>
+          <div
+            v-for="ct in filteredList"
+            :key="ct.ctId"
+            class="mobile-contact-card"
+            :class="{ selected: selectedIds.has(ct.ctId) }"
+            @click="onRowClick(ct.ctId)"
+            @mousedown="startLongPress(ct.ctId)"
+            @mouseup="cancelLongPress"
+            @mouseleave="cancelLongPress"
+            @touchstart.passive="startLongPress(ct.ctId)"
+            @touchend="cancelLongPress"
+            @touchmove="cancelLongPress"
+          >
+            <div class="mc-avatar" @click.stop="multiSelectMode ? toggleSelect(ct.ctId) : viewDetail(ct.ctId)">
+              <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = $contactAvatar(ct.ctName)" />
+            </div>
+            <div class="mc-info" @click.stop="multiSelectMode ? toggleSelect(ct.ctId) : viewDetail(ct.ctId)">
+              <div class="mc-name-row">
+                <span class="mc-name">{{ ct.ctName }}</span>
+                <span :class="ct.ctMf === '男' ? 'badge badge-male' : 'badge badge-female'">{{ ct.ctMf }}</span>
+              </div>
+              <span class="mc-phone">{{ ct.ctPhone }}</span>
+            </div>
+            <div class="mc-actions" @click.stop>
+              <button class="mc-btn mc-btn-restore" @click="restoreContact(ct.ctId)" title="还原">
+                <span v-html="$icons.restore"></span>
+              </button>
+              <button class="mc-btn mc-btn-delete" @click="hardDelete(ct.ctId)" title="删除">
+                <span v-html="$icons.trash"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="pagination" v-if="displayTotalCount > 0">
+          <span class="pagination-info">共 {{ displayTotalCount }} 条</span>
           <div class="pagination-controls">
-            <select v-model="pageSize" class="pagination-select" @change="onPageSizeChange">
+            <select v-if="!searchKeyword.trim()" v-model="pageSize" class="pagination-select" @change="onPageSizeChange">
               <option :value="10">10条/页</option>
               <option :value="20">20条/页</option>
               <option :value="50">50条/页</option>
             </select>
-            <button :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
+            <button v-if="!searchKeyword.trim()" :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
             <button
+              v-if="!searchKeyword.trim()"
               v-for="p in pageNumbers"
               :key="p"
               :class="{ active: p === currentPage }"
               @click="changePage(p)"
             >{{ p }}</button>
-            <button :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
-            <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
+            <button v-if="!searchKeyword.trim()" :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
+            <span v-if="!searchKeyword.trim()" class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
           </div>
         </div>
       </div>
@@ -105,6 +157,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { setMultiSelectBar, hideMultiSelectBar } from '../store/multiSelect'
 
 export default {
   name: 'BlackCtList',
@@ -119,9 +172,14 @@ export default {
       searchKeyword: '',
       searchPlaceholder: '搜索姓名或电话...',
       genderFilter: '',
+      sortField: 'ctName',
       sortAsc: true,
       selectedIds: new Set(),
       searchTimer: null,
+      /** 跨页搜索：后端API返回的结果 */
+      searchContactList: [],
+      searchTotalCount: 0,
+      searchTotalPage: 0,
       isMobile: window.innerWidth < 768,
       multiSelectMode: false
     }
@@ -144,19 +202,29 @@ export default {
       return this.filteredList.length > 0 && this.filteredList.every(ct => this.selectedIds.has(ct.ctId))
     },
     selectedCount() { return this.selectedIds.size },
+    /** 搜索模式取搜索总数，普通模式取分页总数 */
+    displayTotalCount() {
+      return this.searchKeyword.trim() ? this.searchTotalCount : this.totalCount
+    },
     filteredList() {
+      // 搜索模式：使用后端 API 返回的全局搜索结果（已跨分页）
+      if (this.searchKeyword.trim()) {
+        let list = [...this.searchContactList]
+        if (this.genderFilter) {
+          list = list.filter(ct => ct.ctMf === this.genderFilter)
+        }
+        list.sort((a, b) => {
+          let valA = (a[this.sortField] || '').toString()
+          let valB = (b[this.sortField] || '').toString()
+          const cmp = valA.localeCompare(valB, 'zh-CN')
+          return this.sortAsc ? cmp : -cmp
+        })
+        return list
+      }
+      // 普通模式：只对当前页做性别过滤
       let list = [...this.contactList]
-      // 性别筛选
       if (this.genderFilter) {
         list = list.filter(ct => ct.ctMf === this.genderFilter)
-      }
-      // 关键词搜索（本地过滤）
-      if (this.searchKeyword.trim()) {
-        const kw = this.searchKeyword.trim().toLowerCase()
-        list = list.filter(ct =>
-          ct.ctName.toLowerCase().includes(kw) ||
-          ct.ctPhone.toLowerCase().includes(kw)
-        )
       }
       list.sort((a, b) => {
         let valA = (a[this.sortField] || '').toString()
@@ -184,6 +252,7 @@ export default {
     if (this._onPopState) {
       window.removeEventListener('popstate', this._onPopState)
     }
+    hideMultiSelectBar()
   },
   methods: {
     getAvatarUrl(ct) {
@@ -206,9 +275,34 @@ export default {
     },
     onSearchInput() {
       if (this.searchTimer) clearTimeout(this.searchTimer)
-      this.searchTimer = setTimeout(() => {
+      const kw = this.searchKeyword.trim()
+      if (!kw) {
+        // 清空搜索 → 恢复普通分页
+        this.searchContactList = []
+        this.searchTotalCount = 0
+        this.searchTotalPage = 0
         this.currentPage = 1
-      }, 300)
+        this.loadBlackList()
+        return
+      }
+      this.searchTimer = setTimeout(() => this.doSearch(), 300)
+    },
+    /** 调用后端 API 跨页搜索黑名单联系人 */
+    async doSearch() {
+      const kw = this.searchKeyword.trim()
+      if (!kw) return
+      try {
+        const res = await api.searchContact(this.userId, kw, 1, 9999, 1)
+        if (res.code === 200) {
+          this.searchContactList = res.data.list || []
+          this.searchTotalCount = res.data.totalCount || 0
+          this.searchTotalPage = res.data.totalPage || 0
+          this.currentPage = 1
+        }
+      } catch (e) {
+        console.error('搜索黑名单失败:', e)
+        this.searchContactList = []
+      }
     },
     sortBy(field) {
       if (this.sortField === field) {
@@ -240,7 +334,7 @@ export default {
         const res = await api.restoreContact(ctId)
         if (res.code === 200) {
           toast.success('已还原联系人')
-          this.loadBlackList()
+          this.refreshAfterMutation()
         } else {
           toast.error(res.message || '操作失败')
         }
@@ -268,7 +362,7 @@ export default {
         } else {
           toast.error(res.message || '失败')
         }
-        this.loadBlackList()
+        this.refreshAfterMutation()
       } catch (e) { toast.error('操作失败') }
     },
     async batchHardDelete() {
@@ -280,7 +374,7 @@ export default {
         if (res.code === 200) {
           toast.success(res.message)
           this.selectedIds.clear()
-          this.loadBlackList()
+          this.refreshAfterMutation()
         } else { toast.error(res.message || '操作失败') }
       } catch (e) { toast.error('操作失败') }
     },
@@ -292,11 +386,29 @@ export default {
         if (res.code === 200) {
           toast.success(res.message)
           this.selectedIds.clear()
-          this.loadBlackList()
+          this.refreshAfterMutation()
         } else { toast.error(res.message || '操作失败') }
       } catch (e) { toast.error('操作失败') }
     },
-    // ========== 手机多选 ==========
+    /** 数据变更后刷新列表（搜索模式重新搜索，否则重新加载分页） */
+    refreshAfterMutation() {
+      if (this.searchKeyword.trim()) {
+        this.doSearch()
+      } else {
+        this.loadBlackList()
+      }
+    },
+    /** 清除搜索关键词，恢复普通分页 */
+    clearSearch() {
+      this.searchKeyword = ''
+      this.genderFilter = ''
+      this.searchContactList = []
+      this.searchTotalCount = 0
+      this.searchTotalPage = 0
+      this.currentPage = 1
+      this.loadBlackList()
+    },
+    // ========== 多选模式 ==========
     handleResize() {
       this.isMobile = window.innerWidth < 768
       this.updateSearchPlaceholder()
@@ -312,7 +424,7 @@ export default {
       this.searchPlaceholder = (input.offsetWidth - padding) * 0.7 < ctx.measureText(fullText).width ? '搜索' : fullText
     },
     onRowClick(ctId) {
-      if (this.isMobile && this.multiSelectMode) {
+      if (this.multiSelectMode) {
         this.toggleSelect(ctId)
       } else {
         this.viewDetail(ctId)
@@ -329,7 +441,7 @@ export default {
           this.exitMultiSelect()
         }
         window.addEventListener('popstate', this._onPopState)
-      }, 400)
+      }, 300)
     },
     cancelLongPress() {
       clearTimeout(this._lpTimer)
@@ -338,6 +450,7 @@ export default {
       this.multiSelectMode = false
       this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
+      hideMultiSelectBar()
       if (this._onPopState) {
         window.removeEventListener('popstate', this._onPopState)
         this._onPopState = null
@@ -345,19 +458,51 @@ export default {
           history.back()
         }
       }
+    },
+    syncMultiSelectBar() {
+      if (!this.isMobile) { hideMultiSelectBar(); return }
+      if (this.multiSelectMode && this.selectedCount > 0) {
+        setMultiSelectBar({
+          visible: true,
+          selectedCount: this.selectedCount,
+          allSelected: this.allSelected,
+          onToggleAll: () => { this.toggleSelectAll({ target: { checked: !this.allSelected } }) },
+          onExit: () => this.exitMultiSelect(),
+          actions: [
+            { label: '批量还原', icon: this.$icons.restore, variant: 'btn-success', handler: () => this.batchRestore() },
+            { label: '批量删除', icon: this.$icons.trash, variant: 'btn-danger', handler: () => this.batchHardDelete() }
+          ]
+        })
+      } else {
+        hideMultiSelectBar()
+      }
     }
   },
   watch: {
     selectedCount(val) {
-      if (this.isMobile && this.multiSelectMode && val === 0) {
+      if (this.multiSelectMode && val === 0) {
         this.exitMultiSelect()
+      } else {
+        this.syncMultiSelectBar()
       }
+    },
+    multiSelectMode() {
+      this.syncMultiSelectBar()
     }
   }
 }
 </script>
 
 <style scoped>
+/* --- 电话链接：与姓名字体一致，悬浮才显示链接色 --- */
+.contact-phone-link {
+  color: inherit;
+  text-decoration: none;
+}
+.contact-phone-link:hover {
+  color: var(--theme-primary, #1a73e8);
+}
+
 /* --- 手机模式：默认隐藏多选列，长按后显示 --- */
 @media (max-width: 767px) {
   .col-checkbox { display: none; }
@@ -448,6 +593,193 @@ export default {
 }
 
 /* ============================================
+   手机端：卡片列表视图（仿原生通讯录 App）
+   ============================================ */
+
+.mobile-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mobile-empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: #999;
+  font-size: 14px;
+}
+
+.mobile-contact-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px;
+  min-height: 60px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 8px;
+  transition: background 0.12s ease;
+  background: var(--bg-card);
+  border: 1px solid transparent;
+}
+.mobile-contact-card:active {
+  background: var(--bg-card-alt);
+}
+.mobile-contact-card.selected {
+  background: rgba(234,67,53,0.06);
+  border-color: #ea4335;
+}
+
+.mc-check {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  width: 24px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.mc-check input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--theme-primary, #1a73e8);
+  cursor: pointer;
+}
+.multi-select-active .mc-check {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mc-avatar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.mc-avatar .avatar-sm {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.mc-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.mc-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mc-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mc-phone {
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mc-phone[href] {
+  color: var(--theme-primary, #1a73e8);
+}
+
+/* 按钮颜色由全局 CSS 按主题统一管理 */
+
+/* ── 手机端排序栏 ── */
+.mobile-sort-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.mobile-sort-bar .form-select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  font-size: 12px;
+  padding: 3px 6px;
+}
+.mobile-sort-bar .btn-sm {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* ── Metro 主题：直角卡片 + 黑/白边线区分每行 ── */
+.theme-metro .mobile-contact-card {
+  border-radius: 0;
+  border-color: rgba(0,0,0,0.18);
+}
+.theme-metro.dark-mode .mobile-contact-card {
+  border-color: rgba(255,255,255,0.2);
+}
+.theme-metro .mobile-contact-card.selected {
+  border-radius: 0;
+  border-color: #ea4335;
+}
+
+/* 液态玻璃：大圆角胶囊卡片，与标题栏/底部栏风格一致 */
+.theme-liquid-glass .mobile-contact-card {
+  background: transparent;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 999px;
+  margin-bottom: 4px;
+  position: relative;
+  isolation: isolate;
+}
+.theme-liquid-glass .mobile-contact-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(234,67,53,0.08);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+.theme-liquid-glass .mobile-contact-card.selected::after {
+  opacity: 1;
+}
+.theme-liquid-glass .mobile-contact-card.selected {
+  border-color: #ea4335;
+}
+.theme-liquid-glass .mobile-contact-card > * {
+  position: relative;
+  z-index: 1;
+}
+.theme-liquid-glass.dark-mode .mobile-contact-card {
+  background: transparent;
+  border-color: rgba(255,255,255,0.06);
+}
+.theme-liquid-glass.dark-mode .mobile-contact-card::after {
+  background: rgba(234,67,53,0.12);
+}
+.theme-liquid-glass.dark-mode .mobile-contact-card.selected {
+  border-color: #ea4335;
+}
+
+/* ── 液态玻璃按钮样式已由全局 CSS 统一管理 ── */
+
+/* ── 主容器卡片：仅减负阴影和动画，玻璃效果沿用全局设定 ── */
+.theme-liquid-glass .card {
+  box-shadow: var(--container-shadow);
+  transition: none;
+}
+
+/* ============================================
    分页增强
    ============================================ */
 .pagination {
@@ -460,7 +792,7 @@ export default {
 
 .pagination-info {
   font-size: 13px;
-  color: #888;
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -474,10 +806,10 @@ export default {
 .pagination-select {
   height: 30px;
   padding: 0 6px;
-  border: 1px solid #d0d0d0;
+  border: 1px solid var(--border-light);
   font-size: 12px;
-  color: #555;
-  background: #fff;
+  color: var(--text-primary);
+  background: var(--input-bg);
   outline: none;
   cursor: pointer;
   font-family: inherit;
@@ -488,6 +820,8 @@ export default {
 }
 
 @media (max-width: 768px) {
+  .table-container { display: none; }
+
   /* 手机端：隐藏详情按钮（整行可点击跳转） */
   .btn-detail {
     display: none !important;
@@ -496,10 +830,42 @@ export default {
   .search-bar {
     flex-direction: row !important;
     flex-wrap: nowrap;
-    gap: 6px;
+    gap: 4px;
   }
   .search-bar .form-select {
-    padding: 3px 6px;
+    padding: 3px 4px;
+    font-size: 12px;
+  }
+
+  /* 手机端：分页简化 */
+  .pagination {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .pagination-controls {
+    justify-content: center;
+    gap: 4px;
   }
 }
+
+/* 超小屏 */
+@media (max-width: 480px) {
+  .mobile-contact-card {
+    padding: 8px 8px;
+    gap: 8px;
+    min-height: 54px;
+  }
+  .mc-avatar .avatar-sm {
+    width: 40px;
+    height: 40px;
+  }
+  .mc-name {
+    font-size: 14px;
+  }
+  .mc-phone {
+    font-size: 12px;
+  }
+  /* 触控按钮尺寸由全局 CSS 统一管理（44×44px） */
+}
+
 </style>

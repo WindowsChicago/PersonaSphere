@@ -102,15 +102,15 @@
             <!-- 模糊 -->
             <div style="margin-bottom:14px;">
               <label class="form-label">{{ themeStore.themeMode === 'liquidGlass' ? '玻璃' : '亚克力' }}模糊：{{ themeStore.acrylicBlur }}px</label>
-              <input type="range" :value="themeStore.acrylicBlur" @input="themeStore.acrylicBlur = +$event.target.value"
-                min="0" max="50" step="2" style="width:100%;" />
+              <input type="range" class="form-range" :value="themeStore.acrylicBlur" @input="themeStore.acrylicBlur = +$event.target.value"
+                min="0" max="50" step="2" :style="{ '--range-fill-pct': ((themeStore.acrylicBlur - 0) / (50 - 0) * 100) + '%' }" />
             </div>
 
             <!-- 透明度 -->
             <div style="margin-bottom:14px;">
               <label class="form-label">{{ themeStore.themeMode === 'liquidGlass' ? '玻璃' : '亚克力' }}透明度：{{ Math.round(themeStore.acrylicOpacity * 100) }}%</label>
-              <input type="range" :value="themeStore.acrylicOpacity" @input="themeStore.acrylicOpacity = +$event.target.value"
-                min="0.2" max="0.95" step="0.05" style="width:100%;" />
+              <input type="range" class="form-range" :value="themeStore.acrylicOpacity" @input="themeStore.acrylicOpacity = +$event.target.value"
+                min="0.2" max="0.95" step="0.05" :style="{ '--range-fill-pct': ((themeStore.acrylicOpacity - 0.2) / (0.95 - 0.2) * 100) + '%' }" />
             </div>
 
             <!-- 液态玻璃模糊等级 -->
@@ -215,11 +215,11 @@
                   <span v-html="$icons.download" style="vertical-align:middle;margin-right:4px;"></span>备份类型
                 </label>
                 <div class="backup-select-wrap">
-                  <select v-model="backupType" class="form-input backup-type-select" :class="{ 'select-hide-text': isSmallScreen }">
+                  <select v-model="backupType" class="form-input backup-type-select">
                     <option v-for="opt in backupTypeOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
                   </select>
-                  <span v-if="isSmallScreen" class="backup-select-display">{{ selectedBackupLabel }}</span>
                 </div>
+                <span class="backup-type-hint">{{ backupTypeHint }}</span>
               </div>
               <div class="btn-group-grid">
                 <button class="btn btn-primary btn-sm" @click="handleExportBackup" :disabled="exporting">
@@ -290,7 +290,6 @@ export default {
       exportingVcf: false,
       importingVcf: false,
       wallpaperUploading: false,
-      isSmallScreen: window.innerWidth <= 480,
       blurLevelOptions: [
         { value: 'auto', label: '自动', desc: '根据屏幕大小自动选择模糊等级' },
         { value: 'high', label: '高', desc: '强模糊 (卡片 blur 44px)，磨砂质感最佳' },
@@ -317,24 +316,17 @@ export default {
       return this.themeStore.themeMode === 'liquidGlass' ? '50%' : '0px'
     },
     backupTypeOptions() {
-      if (this.isSmallScreen) {
-        return [
-          { value: 'global', label: '全局备份' },
-          { value: 'contacts', label: '联系人数据' },
-          { value: 'settings', label: '个性设置' }
-        ]
-      }
       return [
-        { value: 'global', label: '全局备份 — 联系人 + 事项 + 设置 + 头像/壁纸' },
-        { value: 'contacts', label: '联系人数据 — 联系人 + 黑名单 + 事项提醒' },
-        { value: 'settings', label: '个性设置 — 主题偏好、天气城市' }
+        { value: 'global', label: '全局备份' },
+        { value: 'contacts', label: '联系人数据' },
+        { value: 'settings', label: '个性设置' }
       ]
     },
-    selectedBackupLabel() {
+    backupTypeHint() {
       const map = {
-        global: '全局备份 — 联系人 + 事项 + 设置 + 头像/壁纸',
-        contacts: '联系人数据 — 联系人 + 黑名单 + 事项提醒',
-        settings: '个性设置 — 主题偏好、天气城市'
+        global: '联系人 + 事项 + 设置 + 头像/壁纸',
+        contacts: '联系人 + 黑名单 + 事项提醒',
+        settings: '主题偏好、天气城市'
       }
       return map[this.backupType] || ''
     }
@@ -346,11 +338,8 @@ export default {
     this.avatarUrl = this.userPic ? `/uploads/${this.userPic}` : (this.defaultAvatar || '')
   },
   mounted() {
-    this._onResize = () => { this.isSmallScreen = window.innerWidth <= 480 }
-    window.addEventListener('resize', this._onResize)
   },
   beforeUnmount() {
-    window.removeEventListener('resize', this._onResize)
   },
   methods: {
     handleAvatarChange(e) {
@@ -921,40 +910,36 @@ export default {
 .backup-type-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
 }
 .backup-type-label {
   margin-bottom: 0 !important;
   white-space: nowrap;
   flex-shrink: 0;
+  font-size: 13px;
 }
 .backup-select-wrap {
   position: relative;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
 }
 .backup-type-select {
-  width: 100%;
+  width: auto;
+  min-width: 130px;
+  padding: 6px 28px 6px 10px;
+  font-size: 13px;
+  appearance: auto;
 }
-/* 手机模式：隐藏原生 select 文字，由 overlay 显示完整文本 */
-.backup-type-select.select-hide-text {
-  color: transparent;
-}
-/* overlay 覆盖层：pointer-events: none 让点击穿透到原生 select */
-.backup-select-display {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  padding: 0 14px;
-  pointer-events: none;
-  color: var(--text-primary);
-  font-size: 14px;
-  line-height: 1;
+.backup-type-hint {
+  font-size: 11px;
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .backup-desc {
   font-weight: 400;
@@ -991,15 +976,18 @@ export default {
   .backup-type-row {
     flex-direction: column;
     align-items: stretch;
-    gap: 4px;
+    gap: 6px;
     margin-bottom: 10px;
   }
   .backup-type-label {
     white-space: normal;
   }
-  .backup-select-display {
-    font-size: 13px;
-    padding: 0 10px;
+  .backup-type-select {
+    width: 100%;
+    min-width: 0;
+  }
+  .backup-type-hint {
+    white-space: normal;
   }
   .backup-divider {
     margin: 12px 0;

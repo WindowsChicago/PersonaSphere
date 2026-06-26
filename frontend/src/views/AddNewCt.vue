@@ -4,7 +4,7 @@
       <!-- 头像（桌面纵向，手机横向：头像左 + 按钮右） -->
       <div class="uwp-add-avatar">
         <div class="avatar-left">
-          <img :src="avatarPreview || contactDefaultAvatar" @error="e => e.target.src = contactDefaultAvatar" class="avatar" alt="头像" @click="$refs.fileInput.click()" />
+          <img :src="avatarPreview || contactDefaultAvatar" @error="e => e.target.src = contactDefaultAvatar" class="avatar img-save-allowed" alt="头像" @click="$refs.fileInput.click()" />
           <span class="avatar-hint-text" style="font-size:12px;color:#999;margin-top:4px;">点击头像上传</span>
         </div>
         <div class="avatar-right">
@@ -38,6 +38,59 @@
           <div class="form-group"><label class="form-label">出生日期</label><input v-model="form.ctBirth" class="form-input" type="date" /></div>
         </div>
         <div class="form-group"><label class="form-label">地址</label><textarea v-model="form.ctAd" class="form-textarea" placeholder="请输入地址" maxlength="100"></textarea></div>
+        <!-- 分组编辑区域 -->
+        <div class="form-group group-section">
+          <label class="form-label">所属分组</label>
+          <div class="group-tags-container">
+            <template v-if="contactGroups.length > 0">
+              <span v-for="g in contactGroups" :key="g.groupId" class="group-tag" :style="{ backgroundColor: g.groupColor || '#0078D4' }">
+                {{ g.groupName }}
+                <button class="group-tag-remove" @click="removeGroup(g.groupId)" title="移出此分组">&times;</button>
+              </span>
+            </template>
+            <span v-else class="group-empty-hint">尚未加入任何分组</span>
+          </div>
+          <div class="group-add-row">
+            <select v-model="selectedGroupId" class="form-select group-add-select">
+              <option value="">选择分组</option>
+              <option v-for="g in availableGroups" :key="g.groupId" :value="g.groupId">{{ g.groupName }}</option>
+            </select>
+            <button class="btn btn-sm btn-primary" @click="addGroupToContact" :disabled="!selectedGroupId">
+              <span v-html="$icons.add"></span> 加入
+            </button>
+            <button class="btn btn-sm btn-outline" @click="showGroupManager = !showGroupManager">
+              <span v-html="$icons.settings"></span> {{ showGroupManager ? '收起' : '管理' }}
+            </button>
+          </div>
+          <Transition name="group-manager-slide">
+            <div v-if="showGroupManager" class="group-manager">
+              <div class="group-manager-header">
+                <span>分组管理</span>
+                <span class="group-manager-count">{{ allUserGroups.length }} 个分组</span>
+              </div>
+              <div class="group-manager-list">
+                <div v-if="allUserGroups.length === 0" class="group-manager-empty">暂无分组，请在下方新建</div>
+                <div class="group-manager-item" v-for="g in allUserGroups" :key="g.groupId">
+                  <div class="group-item-color">
+                    <input v-model="g.groupColor" type="color" />
+                  </div>
+                  <input v-model="g.groupName" class="form-input group-item-name" maxlength="10" placeholder="分组名称" />
+                  <span class="group-item-count">{{ g.contactCount ?? 0 }} 人</span>
+                  <button class="btn btn-sm btn-primary group-item-save" @click="saveGroup(g)" :disabled="!g.groupName.trim()">保存</button>
+                  <button class="btn btn-sm btn-danger group-item-del" @click="deleteGroup(g.groupId)">删除</button>
+                </div>
+              </div>
+              <div class="group-manager-divider"></div>
+              <div class="group-manager-new">
+                <div class="group-item-color">
+                  <input v-model="newGroupColor" type="color" />
+                </div>
+                <input v-model="newGroupName" class="form-input group-item-name" maxlength="10" placeholder="输入新分组名称" @keyup.enter="createGroup" />
+                <button class="btn btn-sm btn-success group-item-create" @click="createGroup" :disabled="!newGroupName.trim()">创建分组</button>
+              </div>
+            </div>
+          </Transition>
+        </div>
         <div class="btn-group-grid" style="margin-top:8px;">
           <button class="btn btn-primary" @click="handleAdd" :disabled="loading">{{ loading ? '添加中...' : '' }}<span v-html="$icons.save"></span> {{ loading ? '添加中...' : '添加' }}</button>
           <button class="btn btn-secondary" @click="$router.push('/ContactList')"><span v-html="$icons.back"></span> 返回</button>
@@ -70,10 +123,23 @@ export default {
       },
       avatarFile: null,
       avatarPreview: '',
-      loading: false
+      loading: false,
+      // 分组相关
+      contactGroups: [],
+      allUserGroups: [],
+      selectedGroupId: '',
+      showGroupManager: false,
+      newGroupName: '',
+      newGroupColor: '#0078D4'
     }
   },
   computed: {
+    /** 可选分组 = 所有用户分组 - 已选分组 */
+    availableGroups() {
+      if (!this.allUserGroups || !this.contactGroups) return []
+      const existingIds = new Set(this.contactGroups.map(g => g.groupId))
+      return this.allUserGroups.filter(g => !existingIds.has(g.groupId))
+    },
     contactDefaultAvatar() {
       const name = this.form.ctName.trim()
       if (name) {
@@ -92,7 +158,9 @@ export default {
     this.userId = sessionStorage.getItem('userId')
     if (!this.userId) {
       this.$router.push('/Login')
+      return
     }
+    this.loadAllGroups()
   },
   methods: {
     handleFileChange(e) {
@@ -149,6 +217,72 @@ export default {
       }
       return true
     },
+    /** 加载用户的所有分组 */
+    async loadAllGroups() {
+      try {
+        const res = await api.getUserGroups(this.userId)
+        if (res.code === 200) {
+          this.allUserGroups = (res.data || []).map(g => ({
+            ...g,
+            groupName: g.groupName || '',
+            groupColor: g.groupColor || '#0078D4'
+          }))
+        }
+      } catch (e) { console.error('加载分组失败', e) }
+    },
+    /** 添加分组到新联系人（本地暂存，创建时一起保存） */
+    addGroupToContact() {
+      if (!this.selectedGroupId) return
+      const added = this.allUserGroups.find(g => g.groupId === this.selectedGroupId)
+      if (added) this.contactGroups.push({ ...added })
+      this.selectedGroupId = ''
+    },
+    removeGroup(groupId) {
+      this.contactGroups = this.contactGroups.filter(g => g.groupId !== groupId)
+    },
+    async createGroup() {
+      const name = this.newGroupName.trim()
+      if (!name) return
+      try {
+        const res = await api.addGroup(this.userId, name, this.newGroupColor)
+        if (res.code === 200) {
+          toast.success('分组创建成功')
+          this.newGroupName = ''
+          this.newGroupColor = '#0078D4'
+          await this.loadAllGroups()
+        } else {
+          toast.error(res.message || '创建分组失败')
+        }
+      } catch (e) { toast.error('创建分组失败') }
+    },
+    async saveGroup(g) {
+      try {
+        const res = await api.updateGroup(g.groupId, g.groupName, g.groupColor)
+        if (res.code === 200) {
+          toast.success('分组已更新')
+          const idx = this.contactGroups.findIndex(cg => cg.groupId === g.groupId)
+          if (idx >= 0) {
+            this.contactGroups[idx].groupName = g.groupName
+            this.contactGroups[idx].groupColor = g.groupColor
+          }
+        } else {
+          toast.error(res.message || '更新失败')
+        }
+      } catch (e) { toast.error('更新失败') }
+    },
+    async deleteGroup(groupId) {
+      if (!confirm('确定删除该分组吗？')) return
+      try {
+        const res = await api.deleteGroup(groupId)
+        if (res.code === 200) {
+          toast.success('分组已删除')
+          this.contactGroups = this.contactGroups.filter(g => g.groupId !== groupId)
+          await this.loadAllGroups()
+        } else {
+          toast.error(res.message || '删除失败')
+        }
+      } catch (e) { toast.error('删除失败') }
+    },
     async handleAdd() {
       if (!this.validate()) return
 
@@ -175,6 +309,14 @@ export default {
               await api.uploadContactPic(this.avatarFile, newCtId)
             } catch (e) {
               console.error('头像上传失败:', e)
+            }
+          }
+          // 保存分组关联
+          if (this.contactGroups.length > 0 && newCtId) {
+            try {
+              await api.setContactGroups(newCtId, this.contactGroups.map(g => g.groupId))
+            } catch (e) {
+              console.error('保存分组失败:', e)
             }
           }
           toast.success('添加联系人成功！')

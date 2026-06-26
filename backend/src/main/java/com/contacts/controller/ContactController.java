@@ -1,6 +1,7 @@
 package com.contacts.controller;
 
 import com.contacts.model.Contact;
+import com.contacts.model.GroupInfo;
 import com.contacts.util.DBUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,17 +34,27 @@ public class ContactController {
     @Value("${page.size:6}")
     private int defaultPageSize;
 
-    /** 分页获取联系人列表 */
+    /** 分页获取联系人列表（支持按分组筛选） */
     @GetMapping("/list")
     public ApiResponse getContactList(
             @RequestParam String userId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "6") int pageSize,
-            @RequestParam(defaultValue = "0") int ctDelete) {
+            @RequestParam(defaultValue = "0") int ctDelete,
+            @RequestParam(required = false) String groupId) {
         if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
-        List<Contact> contacts = dbUtil.getContact(userId, page, pageSize, ctDelete);
-        int totalCount = dbUtil.getContactCount(userId, ctDelete);
-        int totalPage = dbUtil.getTotalContactPage(userId, pageSize, ctDelete);
+        List<Contact> contacts;
+        int totalCount;
+        int totalPage;
+        if (groupId != null && !groupId.trim().isEmpty()) {
+            contacts = dbUtil.getContactsByGroup(userId, groupId, page, pageSize, ctDelete);
+            totalCount = dbUtil.getContactCountByGroup(userId, groupId, ctDelete);
+            totalPage = pageSize > 0 ? (int) Math.ceil((double) totalCount / pageSize) : 0;
+        } else {
+            contacts = dbUtil.getContact(userId, page, pageSize, ctDelete);
+            totalCount = dbUtil.getContactCount(userId, ctDelete);
+            totalPage = dbUtil.getTotalContactPage(userId, pageSize, ctDelete);
+        }
         Map<String, Object> result = new HashMap<>();
         result.put("list", contacts);
         result.put("currentPage", page);
@@ -77,13 +88,15 @@ public class ContactController {
         return ApiResponse.success(result);
     }
 
-    /** 获取单个联系人详情 */
+    /** 获取单个联系人详情（含分组信息） */
     @GetMapping("/detail")
     public ApiResponse getContactDetail(@RequestParam String ctId, @RequestParam(defaultValue = "0") int ctDelete) {
         if (ctId == null || ctId.trim().isEmpty()) return ApiResponse.error("联系人ID不能为空");
         Contact contact = dbUtil.getOneContact(ctId, ctDelete);
         if (contact == null) return ApiResponse.error("联系人不存在");
         String picName = dbUtil.getContactPic(ctId);
+        List<GroupInfo> groups = dbUtil.getContactGroups(ctId);
+        contact.setGroups(groups);
         Map<String, Object> result = new HashMap<>();
         result.put("contact", contact);
         result.put("picName", picName != null ? picName : "default.png");
