@@ -39,6 +39,20 @@ public class MatterController {
     }
 
     /**
+     * 全字段搜索事项（按事项内容、联系人姓名），空关键词返回全部（不限状态）
+     */
+    @GetMapping("/search")
+    public ApiResponse searchMatters(
+            @RequestParam String userId,
+            @RequestParam(defaultValue = "") String keyword) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        List<Matter> matters = dbUtil.searchMatter(userId.trim(), keyword);
+        return ApiResponse.success(matters);
+    }
+
+    /**
      * 获取当前联系人的所有事项
      */
     @GetMapping("/contact")
@@ -55,13 +69,15 @@ public class MatterController {
     }
 
     /**
-     * 添加事项
+     * 添加事项（支持重复规则标签）
      */
     @PostMapping("/add")
     public ApiResponse addMatter(@RequestBody Map<String, String> data) {
         String ctId = data.get("ctId");
         String matterTime = data.get("matterTime");
         String matter = data.get("matter");
+        String repeatType = data.get("repeatType");
+        String repeatEnd = data.get("repeatEnd");
 
         if (ctId == null || ctId.trim().isEmpty()) {
             return ApiResponse.error("联系人ID不能为空");
@@ -73,15 +89,14 @@ public class MatterController {
             return ApiResponse.error("事项内容不能为空");
         }
 
-        // 生成新的事项ID
         int maxId = dbUtil.getMaxMatterID();
         String newMatterId = "M" + String.format("%03d", maxId + 1);
 
-        boolean success = dbUtil.addMatter(newMatterId, matterTime.trim(), matter.trim(), ctId.trim());
+        boolean success = dbUtil.addMatter(newMatterId, matterTime.trim(), matter.trim(), ctId.trim(), repeatType, repeatEnd);
         if (success) {
-            Map<String, String> result = new HashMap<>();
+            Map<String, Object> result = new HashMap<>();
             result.put("matterId", newMatterId);
-            LOGGER.info("添加事项成功, matterId: {}", newMatterId);
+            LOGGER.info("添加事项成功, matterId: {}, repeatType: {}", newMatterId, repeatType);
             return ApiResponse.success("添加事项成功", result);
         } else {
             return ApiResponse.error("添加事项失败");
@@ -194,7 +209,47 @@ public class MatterController {
     }
 
     /**
-     * 更新事项内容（联系人、时间、内容）
+     * 获取指定用户某年某月的事项（日历视图）
+     */
+    @GetMapping("/calendar")
+    public ApiResponse getCalendarMatters(
+            @RequestParam String userId,
+            @RequestParam int year,
+            @RequestParam int month) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        if (month < 1 || month > 12) {
+            return ApiResponse.error("月份必须在1-12之间");
+        }
+        List<Matter> matters = dbUtil.getMattersByMonth(userId.trim(), year, month);
+        return ApiResponse.success(matters);
+    }
+
+    /**
+     * 拖拽调整事项时间（仅更新时间字段）
+     */
+    @PutMapping("/updateTime")
+    public ApiResponse updateMatterTime(@RequestBody Map<String, String> data) {
+        String matterId = data.get("matterId");
+        String matterTime = data.get("matterTime");
+        if (matterId == null || matterId.trim().isEmpty()) {
+            return ApiResponse.error("事项ID不能为空");
+        }
+        if (matterTime == null || matterTime.trim().isEmpty()) {
+            return ApiResponse.error("事项时间不能为空");
+        }
+        boolean success = dbUtil.updateMatterTime(matterId.trim(), matterTime.trim());
+        if (success) {
+            LOGGER.info("拖拽更新事项时间成功, matterId: {}, newTime: {}", matterId, matterTime);
+            return ApiResponse.success("更新成功", null);
+        } else {
+            return ApiResponse.error("更新失败");
+        }
+    }
+
+    /**
+     * 更新事项内容（联系人、时间、内容、重复规则）
      */
     @PutMapping("/update")
     public ApiResponse updateMatter(@RequestBody Map<String, String> data) {
@@ -202,6 +257,8 @@ public class MatterController {
         String ctId = data.get("ctId");
         String matterTime = data.get("matterTime");
         String matter = data.get("matter");
+        String repeatType = data.get("repeatType");
+        String repeatEnd = data.get("repeatEnd");
 
         if (matterId == null || matterId.trim().isEmpty()) {
             return ApiResponse.error("事项ID不能为空");
@@ -216,7 +273,7 @@ public class MatterController {
             return ApiResponse.error("事项内容不能为空");
         }
 
-        boolean success = dbUtil.updateMatter(matterId.trim(), ctId.trim(), matterTime.trim(), matter.trim());
+        boolean success = dbUtil.updateMatter(matterId.trim(), ctId.trim(), matterTime.trim(), matter.trim(), repeatType, repeatEnd);
         if (success) {
             LOGGER.info("更新事项成功, matterId: {}", matterId);
             return ApiResponse.success("更新事项成功", null);

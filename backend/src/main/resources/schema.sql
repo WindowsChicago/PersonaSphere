@@ -101,6 +101,8 @@ BEGIN
         matter_time DATETIME NOT NULL,
         matter VARCHAR(100) NOT NULL,
         matter_delete INT DEFAULT 0,
+        repeat_type VARCHAR(10) DEFAULT NULL,
+        repeat_end DATE DEFAULT NULL,
         CONSTRAINT FK_matter_contact FOREIGN KEY (ct_id) REFERENCES contact_info(ct_id)
     );
 END

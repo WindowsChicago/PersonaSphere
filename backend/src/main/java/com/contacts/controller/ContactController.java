@@ -1,6 +1,7 @@
 package com.contacts.controller;
 
 import com.contacts.model.Contact;
+import com.contacts.model.ContactAdvancedSearchRequest;
 import com.contacts.model.GroupInfo;
 import com.contacts.util.DBUtil;
 import org.slf4j.Logger;
@@ -64,17 +65,43 @@ public class ContactController {
         return ApiResponse.success(result);
     }
 
-    /** 按姓名或电话搜索联系人 */
+    /** 按全字段搜索联系人（姓名/电话/邮箱/地址/QQ/微信/邮编/生日），空关键词返回全部 */
     @GetMapping("/search")
     public ApiResponse searchContact(
-            @RequestParam String userId, @RequestParam String keyword,
+            @RequestParam String userId, @RequestParam(defaultValue = "") String keyword,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "6") int pageSize,
             @RequestParam(defaultValue = "0") int ctDelete) {
         if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
-        if (keyword == null || keyword.trim().isEmpty()) return ApiResponse.error("搜索关键词不能为空");
         List<Contact> allResults = dbUtil.searchContact(userId, keyword, ctDelete);
+        // 为搜索结果加载分组信息
+        for (Contact c : allResults) {
+            c.setGroups(dbUtil.getContactGroups(c.getCtId()));
+        }
         int total = allResults.size();
+        int totalPage = (int) Math.ceil((double) total / pageSize);
+        int fromIndex = (page - 1) * pageSize;
+        int toIndex = Math.min(fromIndex + pageSize, total);
+        List<Contact> pagedResults = fromIndex >= total ? new ArrayList<>() : allResults.subList(fromIndex, toIndex);
+        Map<String, Object> result = new HashMap<>();
+        result.put("list", pagedResults);
+        result.put("currentPage", page);
+        result.put("pageSize", pageSize);
+        result.put("totalPage", totalPage);
+        result.put("totalCount", total);
+        return ApiResponse.success(result);
+    }
+
+    /** 高级搜索：多条件组合查询（姓名+性别+分组+收藏+生日范围） */
+    @PostMapping("/advancedSearch")
+    public ApiResponse advancedSearchContact(@RequestBody ContactAdvancedSearchRequest req) {
+        if (req.getUserId() == null || req.getUserId().trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        List<Contact> allResults = dbUtil.advancedSearchContact(req);
+        int total = allResults.size();
+        int pageSize = req.getPageSize() > 0 ? req.getPageSize() : 10;
+        int page = req.getPage() > 0 ? req.getPage() : 1;
         int totalPage = (int) Math.ceil((double) total / pageSize);
         int fromIndex = (page - 1) * pageSize;
         int toIndex = Math.min(fromIndex + pageSize, total);
@@ -492,6 +519,27 @@ public class ContactController {
                     .replace(",", "\\,")
                     .replace(";", "\\;")
                     .replace("\n", "\\n");
+    }
+
+    /**
+     * 检测同名/同电话联系人
+     * @param userId 用户ID
+     * @param ctName 联系人姓名（可选）
+     * @param ctPhone 联系人电话（可选）
+     * @param excludeCtId 排除的ctId（编辑时用，可选）
+     * @return 匹配的重复联系人列表
+     */
+    @GetMapping("/checkDuplicate")
+    public ApiResponse checkDuplicate(
+            @RequestParam String userId,
+            @RequestParam(required = false) String ctName,
+            @RequestParam(required = false) String ctPhone,
+            @RequestParam(required = false) String excludeCtId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        List<Contact> duplicates = dbUtil.checkDuplicateContact(userId, ctName, ctPhone, excludeCtId);
+        return ApiResponse.success(duplicates);
     }
 
     private String nvl(String s) { return s != null ? s.trim() : ""; }

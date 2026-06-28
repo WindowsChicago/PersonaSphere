@@ -24,6 +24,9 @@ public class DBUtil {
     @Autowired
     private DataSource dataSource;
 
+    @Autowired
+    private SqlDialect dialect;
+
     /**
      * 获取数据库连接
      */
@@ -226,12 +229,10 @@ public class DBUtil {
                          "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                          "WHERE c.user_id = ? AND c.ct_delete = ? " +
                          "ORDER BY c.ct_favorite DESC, c.ct_id " +
-                         "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                         dialect.paginate(offset, pageSize);
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
             ps.setInt(2, ctDelete);
-            ps.setInt(3, offset);
-            ps.setInt(4, pageSize);
             rs = ps.executeQuery();
             while (rs.next()) {
                 Contact contact = new Contact();
@@ -346,7 +347,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT ISNULL(MAX(CAST(SUBSTRING(ct_id, 3, LEN(ct_id) - 2) AS INT)), 0) AS max_id FROM contact_info";
+            String sql = dialect.buildMaxIdQuery("contact_info", "ct_id", 2);
             ps = conn.prepareStatement(sql);
             rs = ps.executeQuery();
             if (rs.next()) {
@@ -374,7 +375,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT ISNULL(MAX(CAST(SUBSTRING(pic_id, 3, LEN(pic_id) - 2) AS INT)), 0) AS max_id FROM contact_pic_info";
+            String sql = dialect.buildMaxIdQuery("contact_pic_info", "pic_id", 2);
             ps = conn.prepareStatement(sql);
             rs = ps.executeQuery();
             if (rs.next()) {
@@ -669,7 +670,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name " +
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
                          "FROM matter_info m " +
                          "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
                          "WHERE c.user_id = ? AND m.matter_delete = ? " +
@@ -686,10 +687,109 @@ public class DBUtil {
                 matter.setMatter(rs.getString("matter"));
                 matter.setMatterDelete(rs.getInt("matter_delete"));
                 matter.setCtName(rs.getString("ct_name"));
+                matter.setRepeatType(rs.getString("repeat_type"));
+                matter.setRepeatEnd(rs.getString("repeat_end"));
                 matterList.add(matter);
             }
         } catch (SQLException e) {
             LOGGER.error("getMatterUser查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return matterList;
+    }
+
+    /**
+     * 获取当前用户所有事项（不限状态），用于 Spotlight 搜索
+     * @param userId 用户ID
+     * @return 事项列表
+     */
+    public List<Matter> getMatterUserAll(String userId) {
+        List<Matter> matterList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) return matterList;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
+                         "FROM matter_info m " +
+                         "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                         "WHERE c.user_id = ? " +
+                         "ORDER BY m.matter_delete ASC, m.matter_time";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Matter matter = new Matter();
+                matter.setMatterId(rs.getString("matter_id"));
+                matter.setCtId(rs.getString("ct_id"));
+                matter.setMatterTime(rs.getString("matter_time"));
+                matter.setMatter(rs.getString("matter"));
+                matter.setMatterDelete(rs.getInt("matter_delete"));
+                matter.setCtName(rs.getString("ct_name"));
+                matter.setRepeatType(rs.getString("repeat_type"));
+                matter.setRepeatEnd(rs.getString("repeat_end"));
+                matterList.add(matter);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getMatterUserAll查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return matterList;
+    }
+
+    /**
+     * 全字段搜索事项（内容/联系人姓名/时间/重复类型/重复结束日期），空关键词返回全部
+     */
+    public List<Matter> searchMatter(String userId, String keyword) {
+        List<Matter> matterList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) return matterList;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            boolean hasKeyword = (keyword != null && !keyword.trim().isEmpty());
+            String sql;
+            if (hasKeyword) {
+                sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
+                      "FROM matter_info m " +
+                      "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                      "WHERE c.user_id = ? " +
+                      "AND (m.matter LIKE ? OR c.ct_name LIKE ? OR m.matter_time LIKE ? OR m.repeat_type LIKE ? OR m.repeat_end LIKE ?) " +
+                      "ORDER BY m.matter_delete ASC, m.matter_time";
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, userId.trim());
+                String pattern = "%" + keyword.trim() + "%";
+                for (int i = 2; i <= 6; i++) {
+                    ps.setString(i, pattern);
+                }
+            } else {
+                sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
+                      "FROM matter_info m " +
+                      "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                      "WHERE c.user_id = ? " +
+                      "ORDER BY m.matter_delete ASC, m.matter_time";
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, userId.trim());
+            }
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Matter matter = new Matter();
+                matter.setMatterId(rs.getString("matter_id"));
+                matter.setCtId(rs.getString("ct_id"));
+                matter.setMatterTime(rs.getString("matter_time"));
+                matter.setMatter(rs.getString("matter"));
+                matter.setMatterDelete(rs.getInt("matter_delete"));
+                matter.setCtName(rs.getString("ct_name"));
+                matter.setRepeatType(rs.getString("repeat_type"));
+                matter.setRepeatEnd(rs.getString("repeat_end"));
+                matterList.add(matter);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("searchMatter查询异常, userId: {}", userId, e);
         } finally {
             closeResources(conn, ps, rs);
         }
@@ -716,7 +816,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name " +
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
                          "FROM matter_info m " +
                          "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
                          "WHERE m.ct_id = ? AND m.matter_delete = ? " +
@@ -733,6 +833,8 @@ public class DBUtil {
                 matter.setMatter(rs.getString("matter"));
                 matter.setMatterDelete(rs.getInt("matter_delete"));
                 matter.setCtName(rs.getString("ct_name"));
+                matter.setRepeatType(rs.getString("repeat_type"));
+                matter.setRepeatEnd(rs.getString("repeat_end"));
                 matterList.add(matter);
             }
         } catch (SQLException e) {
@@ -786,6 +888,10 @@ public class DBUtil {
      * @return 添加是否成功
      */
     public boolean addMatter(String matterId, String matterTime, String matter, String ctId) {
+        return addMatter(matterId, matterTime, matter, ctId, null, null);
+    }
+
+    public boolean addMatter(String matterId, String matterTime, String matter, String ctId, String repeatType, String repeatEnd) {
         if (matterId == null || matterId.trim().isEmpty() || ctId == null || ctId.trim().isEmpty()) {
             LOGGER.warn("addMatter: matterId或ctId参数为空");
             return false;
@@ -794,14 +900,21 @@ public class DBUtil {
         PreparedStatement ps = null;
         try {
             conn = getConnection();
-            String sql = "INSERT INTO matter_info (matter_id, ct_id, matter_time, matter, matter_delete) VALUES (?, ?, ?, ?, 0)";
+            String sql = "INSERT INTO matter_info (matter_id, ct_id, matter_time, matter, matter_delete, repeat_type, repeat_end) VALUES (?, ?, ?, ?, 0, ?, ?)";
             ps = conn.prepareStatement(sql);
             ps.setString(1, matterId.trim());
             ps.setString(2, ctId.trim());
             ps.setString(3, matterTime);
             ps.setString(4, matter);
+            if (repeatType != null && !repeatType.trim().isEmpty() && !"none".equals(repeatType)) {
+                ps.setString(5, repeatType.trim());
+                ps.setString(6, repeatEnd != null && !repeatEnd.trim().isEmpty() ? repeatEnd.trim() : null);
+            } else {
+                ps.setNull(5, java.sql.Types.VARCHAR);
+                ps.setNull(6, java.sql.Types.DATE);
+            }
             int rows = ps.executeUpdate();
-            LOGGER.info("addMatter: matterId={}, ctId={}, 影响行数={}", matterId, ctId, rows);
+            LOGGER.info("addMatter: matterId={}, ctId={}, repeatType={}, 影响行数={}", matterId, ctId, repeatType, rows);
             return rows > 0;
         } catch (SQLException e) {
             LOGGER.error("addMatter插入异常, matterId: {}", matterId, e);
@@ -824,7 +937,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT ISNULL(MAX(CAST(SUBSTRING(matter_id, 2, LEN(matter_id) - 1) AS INT)), 0) AS max_id FROM matter_info";
+            String sql = dialect.buildMaxIdQuery("matter_info", "matter_id", 1);
             ps = conn.prepareStatement(sql);
             rs = ps.executeQuery();
             if (rs.next()) {
@@ -842,7 +955,8 @@ public class DBUtil {
     // 扩展方法：搜索联系人
     // =============================================
     /**
-     * 搜索联系人（按姓名或电话）
+     * 搜索联系人（全字段模糊匹配：姓名/电话/邮箱/地址/QQ/微信/邮编/生日）
+     * 如果 keyword 为空，返回该用户指定状态的所有联系人
      * @param userId 用户ID
      * @param keyword 搜索关键词
      * @param ctDelete 联系人状态
@@ -858,16 +972,36 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
-                         "FROM contact_info c " +
-                         "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
-                         "WHERE c.user_id = ? AND c.ct_delete = ? AND (c.ct_name LIKE ? OR c.ct_phone LIKE ?) " +
-                         "ORDER BY c.ct_favorite DESC, c.ct_id";
-            ps = conn.prepareStatement(sql);
-            ps.setString(1, userId.trim());
-            ps.setInt(2, ctDelete);
-            ps.setString(3, "%" + keyword + "%");
-            ps.setString(4, "%" + keyword + "%");
+            String sql;
+            boolean hasKeyword = (keyword != null && !keyword.trim().isEmpty());
+            if (hasKeyword) {
+                sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_em, c.ct_ad, " +
+                      "c.ct_qq, c.ct_wx, c.ct_yb, c.ct_birth, c.ct_favorite, p.pic_name " +
+                      "FROM contact_info c " +
+                      "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
+                      "WHERE c.user_id = ? AND c.ct_delete = ? " +
+                      "AND (c.ct_name LIKE ? OR c.ct_phone LIKE ? OR c.ct_em LIKE ? " +
+                      "OR c.ct_ad LIKE ? OR c.ct_qq LIKE ? OR c.ct_wx LIKE ? " +
+                      "OR c.ct_yb LIKE ? OR c.ct_birth LIKE ?) " +
+                      "ORDER BY c.ct_favorite DESC, c.ct_id";
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, userId.trim());
+                ps.setInt(2, ctDelete);
+                String pattern = "%" + keyword.trim() + "%";
+                for (int i = 3; i <= 10; i++) {
+                    ps.setString(i, pattern);
+                }
+            } else {
+                sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_em, c.ct_ad, " +
+                      "c.ct_qq, c.ct_wx, c.ct_yb, c.ct_birth, c.ct_favorite, p.pic_name " +
+                      "FROM contact_info c " +
+                      "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
+                      "WHERE c.user_id = ? AND c.ct_delete = ? " +
+                      "ORDER BY c.ct_favorite DESC, c.ct_id";
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, userId.trim());
+                ps.setInt(2, ctDelete);
+            }
             rs = ps.executeQuery();
             while (rs.next()) {
                 Contact contact = new Contact();
@@ -875,6 +1009,12 @@ public class DBUtil {
                 contact.setCtName(rs.getString("ct_name"));
                 contact.setCtMf(rs.getString("ct_mf"));
                 contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtEm(rs.getString("ct_em"));
+                contact.setCtAd(rs.getString("ct_ad"));
+                contact.setCtQq(rs.getString("ct_qq"));
+                contact.setCtWx(rs.getString("ct_wx"));
+                contact.setCtYb(rs.getString("ct_yb"));
+                contact.setCtBirth(rs.getString("ct_birth"));
                 contact.setCtFavorite(rs.getInt("ct_favorite"));
                 contact.setPicName(rs.getString("pic_name"));
                 contactList.add(contact);
@@ -885,6 +1025,207 @@ public class DBUtil {
             closeResources(conn, ps, rs);
         }
         return contactList;
+    }
+
+    // =============================================
+    // 高级搜索：多条件组合查询（姓名+性别+分组+收藏+生日范围）
+    // =============================================
+
+    /**
+     * 多条件组合搜索联系人
+     * 支持：关键词、性别、分组ID列表、收藏状态、生日范围
+     * 返回结果同时附带分组信息
+     */
+    public List<Contact> advancedSearchContact(ContactAdvancedSearchRequest req) {
+        List<Contact> contactList = new ArrayList<>();
+        if (req.getUserId() == null || req.getUserId().trim().isEmpty()) {
+            return contactList;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            StringBuilder sql = new StringBuilder();
+            sql.append("SELECT DISTINCT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_em, c.ct_ad, ")
+               .append("c.ct_qq, c.ct_wx, c.ct_yb, c.ct_birth, c.ct_favorite, p.pic_name ")
+               .append("FROM contact_info c ")
+               .append("LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id ")
+               .append("LEFT JOIN contact_group cg ON c.ct_id = cg.ct_id ")
+               .append("WHERE c.user_id = ? AND c.ct_delete = ? ");
+
+            List<Object> params = new ArrayList<>();
+            params.add(req.getUserId().trim());
+            params.add(req.getCtDelete() != null ? req.getCtDelete() : 0);
+
+            // 关键词搜索（多字段 LIKE）
+            String keyword = req.getKeyword();
+            if (keyword != null && !keyword.trim().isEmpty()) {
+                sql.append("AND (c.ct_name LIKE ? OR c.ct_phone LIKE ? OR c.ct_em LIKE ? ")
+                   .append("OR c.ct_ad LIKE ? OR c.ct_qq LIKE ? OR c.ct_wx LIKE ? ")
+                   .append("OR c.ct_yb LIKE ?) ");
+                String pattern = "%" + keyword.trim() + "%";
+                for (int i = 0; i < 7; i++) {
+                    params.add(pattern);
+                }
+            }
+
+            // 性别筛选
+            String gender = req.getGender();
+            if (gender != null && !gender.trim().isEmpty()) {
+                sql.append("AND c.ct_mf = ? ");
+                params.add(gender.trim());
+            }
+
+            // 分组筛选（多选，按分组ID）
+            List<String> groupIds = req.getGroupIds();
+            if (groupIds != null && !groupIds.isEmpty()) {
+                sql.append("AND cg.group_id IN (");
+                for (int i = 0; i < groupIds.size(); i++) {
+                    sql.append(i > 0 ? ",?" : "?");
+                    params.add(groupIds.get(i).trim());
+                }
+                sql.append(") ");
+            }
+
+            // 分组名称模糊搜索（需要额外 JOIN group_info）
+            String groupName = req.getGroupName();
+            if (groupName != null && !groupName.trim().isEmpty()) {
+                sql.append("AND c.ct_id IN (SELECT cg2.ct_id FROM contact_group cg2 ")
+                   .append("INNER JOIN group_info g ON cg2.group_id = g.group_id ")
+                   .append("WHERE g.group_name LIKE ?) ");
+                params.add("%" + groupName.trim() + "%");
+            }
+
+            // 收藏筛选
+            Integer favorite = req.getFavorite();
+            if (favorite != null) {
+                sql.append("AND c.ct_favorite = ? ");
+                params.add(favorite);
+            }
+
+            // 生日范围筛选（支持 MM-dd 格式比较，跨年兼容）
+            String birthStart = req.getBirthStart();
+            String birthEnd = req.getBirthEnd();
+            if (birthStart != null && !birthStart.trim().isEmpty()
+                    && birthEnd != null && !birthEnd.trim().isEmpty()) {
+                sql.append("AND (");
+                if (dialect.isMySql()) {
+                    sql.append("DATE_FORMAT(c.ct_birth, '%m-%d') >= ? AND DATE_FORMAT(c.ct_birth, '%m-%d') <= ?");
+                } else {
+                    sql.append("SUBSTRING(c.ct_birth, 6, 5) >= ? AND SUBSTRING(c.ct_birth, 6, 5) <= ?");
+                }
+                sql.append(") ");
+                params.add(birthStart.trim());
+                params.add(birthEnd.trim());
+            }
+
+            sql.append("ORDER BY c.ct_favorite DESC, c.ct_id ");
+
+            ps = conn.prepareStatement(sql.toString());
+            for (int i = 0; i < params.size(); i++) {
+                Object val = params.get(i);
+                if (val instanceof String) {
+                    ps.setString(i + 1, (String) val);
+                } else if (val instanceof Integer) {
+                    ps.setInt(i + 1, (Integer) val);
+                }
+            }
+
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Contact contact = new Contact();
+                contact.setCtId(rs.getString("ct_id"));
+                contact.setCtName(rs.getString("ct_name"));
+                contact.setCtMf(rs.getString("ct_mf"));
+                contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtEm(rs.getString("ct_em"));
+                contact.setCtAd(rs.getString("ct_ad"));
+                contact.setCtQq(rs.getString("ct_qq"));
+                contact.setCtWx(rs.getString("ct_wx"));
+                contact.setCtYb(rs.getString("ct_yb"));
+                contact.setCtBirth(rs.getString("ct_birth"));
+                contact.setCtFavorite(rs.getInt("ct_favorite"));
+                contact.setPicName(rs.getString("pic_name"));
+                contactList.add(contact);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("advancedSearchContact查询异常", e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+
+        // 为每个联系人加载分组信息
+        for (Contact contact : contactList) {
+            contact.setGroups(getContactGroups(contact.getCtId()));
+        }
+
+        return contactList;
+    }
+
+    // =============================================
+    // 20. checkDuplicateContact - 检测同名/同电话联系人
+    // =============================================
+    /**
+     * 检测当前用户下是否存在同名或同电话的联系人
+     * @param userId 用户ID
+     * @param ctName 联系人姓名（可选）
+     * @param ctPhone 联系人电话（可选）
+     * @param excludeCtId 排除的联系人ID（编辑时用，可为null）
+     * @return 匹配的联系人列表（仅含ctId/ctName/ctPhone）
+     */
+    public List<Contact> checkDuplicateContact(String userId, String ctName, String ctPhone, String excludeCtId) {
+        List<Contact> duplicateList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) return duplicateList;
+        if ((ctName == null || ctName.trim().isEmpty()) && (ctPhone == null || ctPhone.trim().isEmpty())) {
+            return duplicateList;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            StringBuilder sql = new StringBuilder(
+                "SELECT ct_id, ct_name, ct_phone FROM contact_info " +
+                "WHERE user_id = ? AND ct_delete = 0 AND (");
+            List<String> conditions = new ArrayList<>();
+            if (ctName != null && !ctName.trim().isEmpty()) {
+                conditions.add("ct_name = ?");
+            }
+            if (ctPhone != null && !ctPhone.trim().isEmpty()) {
+                conditions.add("ct_phone = ?");
+            }
+            sql.append(String.join(" OR ", conditions));
+            sql.append(")");
+            if (excludeCtId != null && !excludeCtId.trim().isEmpty()) {
+                sql.append(" AND ct_id <> ?");
+            }
+            ps = conn.prepareStatement(sql.toString());
+            int idx = 1;
+            ps.setString(idx++, userId.trim());
+            if (ctName != null && !ctName.trim().isEmpty()) {
+                ps.setString(idx++, ctName.trim());
+            }
+            if (ctPhone != null && !ctPhone.trim().isEmpty()) {
+                ps.setString(idx++, ctPhone.trim());
+            }
+            if (excludeCtId != null && !excludeCtId.trim().isEmpty()) {
+                ps.setString(idx, excludeCtId.trim());
+            }
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Contact c = new Contact();
+                c.setCtId(rs.getString("ct_id"));
+                c.setCtName(rs.getString("ct_name"));
+                c.setCtPhone(rs.getString("ct_phone"));
+                duplicateList.add(c);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("checkDuplicateContact查询异常", e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return duplicateList;
     }
 
     // =============================================
@@ -903,13 +1244,28 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT COUNT(*) AS total FROM contact_info " +
-                         "WHERE user_id = ? AND ct_delete = ? AND (ct_name LIKE ? OR ct_phone LIKE ?)";
-            ps = conn.prepareStatement(sql);
-            ps.setString(1, userId.trim());
-            ps.setInt(2, ctDelete);
-            ps.setString(3, "%" + keyword + "%");
-            ps.setString(4, "%" + keyword + "%");
+            String sql;
+            boolean hasKeyword = (keyword != null && !keyword.trim().isEmpty());
+            if (hasKeyword) {
+                sql = "SELECT COUNT(*) AS total FROM contact_info " +
+                      "WHERE user_id = ? AND ct_delete = ? " +
+                      "AND (ct_name LIKE ? OR ct_phone LIKE ? OR ct_em LIKE ? " +
+                      "OR ct_ad LIKE ? OR ct_qq LIKE ? OR ct_wx LIKE ? " +
+                      "OR ct_yb LIKE ? OR ct_birth LIKE ?)";
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, userId.trim());
+                ps.setInt(2, ctDelete);
+                String pattern = "%" + keyword.trim() + "%";
+                for (int i = 3; i <= 10; i++) {
+                    ps.setString(i, pattern);
+                }
+            } else {
+                sql = "SELECT COUNT(*) AS total FROM contact_info " +
+                      "WHERE user_id = ? AND ct_delete = ?";
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, userId.trim());
+                ps.setInt(2, ctDelete);
+            }
             rs = ps.executeQuery();
             if (rs.next()) {
                 int total = rs.getInt("total");
@@ -974,7 +1330,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name " +
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
                          "FROM matter_info m " +
                          "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
                          "WHERE m.matter_id = ?";
@@ -989,6 +1345,8 @@ public class DBUtil {
                 matter.setMatter(rs.getString("matter"));
                 matter.setMatterDelete(rs.getInt("matter_delete"));
                 matter.setCtName(rs.getString("ct_name"));
+                matter.setRepeatType(rs.getString("repeat_type"));
+                matter.setRepeatEnd(rs.getString("repeat_end"));
                 return matter;
             }
         } catch (SQLException e) {
@@ -1011,6 +1369,10 @@ public class DBUtil {
      * @return 操作是否成功
      */
     public boolean updateMatter(String matterId, String ctId, String matterTime, String matter) {
+        return updateMatter(matterId, ctId, matterTime, matter, null, null);
+    }
+
+    public boolean updateMatter(String matterId, String ctId, String matterTime, String matter, String repeatType, String repeatEnd) {
         if (matterId == null || matterId.trim().isEmpty()) {
             LOGGER.warn("updateMatter: matterId参数为空");
             return false;
@@ -1019,17 +1381,106 @@ public class DBUtil {
         PreparedStatement ps = null;
         try {
             conn = getConnection();
-            String sql = "UPDATE matter_info SET ct_id = ?, matter_time = ?, matter = ? WHERE matter_id = ?";
+            String sql = "UPDATE matter_info SET ct_id = ?, matter_time = ?, matter = ?, repeat_type = ?, repeat_end = ? WHERE matter_id = ?";
             ps = conn.prepareStatement(sql);
             ps.setString(1, ctId != null ? ctId.trim() : null);
             ps.setString(2, matterTime != null ? matterTime.trim() : null);
             ps.setString(3, matter != null ? matter.trim() : null);
-            ps.setString(4, matterId.trim());
+            if (repeatType != null && !repeatType.trim().isEmpty() && !"none".equals(repeatType)) {
+                ps.setString(4, repeatType.trim());
+                ps.setString(5, repeatEnd != null && !repeatEnd.trim().isEmpty() ? repeatEnd.trim() : null);
+            } else {
+                ps.setNull(4, java.sql.Types.VARCHAR);
+                ps.setNull(5, java.sql.Types.DATE);
+            }
+            ps.setString(6, matterId.trim());
             int rows = ps.executeUpdate();
             LOGGER.info("updateMatter: matterId={}, 影响行数={}", matterId, rows);
             return rows > 0;
         } catch (SQLException e) {
             LOGGER.error("updateMatter更新异常, matterId: {}", matterId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 日历视图：获取某月所有事项
+    // =============================================
+    /**
+     * 获取指定用户某年某月的所有事项（含联系人姓名），用于日历展示
+     * @param userId 用户ID
+     * @param year 年份
+     * @param month 月份（1-12）
+     * @return 当月事项列表
+     */
+    public List<Matter> getMattersByMonth(String userId, int year, int month) {
+        List<Matter> matterList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) return matterList;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            // matter_time 格式为 YYYY-MM-DD HH:MM:SS，用字符串前缀匹配
+            String prefix = String.format("%04d-%02d", year, month);
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
+                         "FROM matter_info m " +
+                         "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                         "WHERE c.user_id = ? AND m.matter_time LIKE ? " +
+                         "ORDER BY m.matter_time";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            ps.setString(2, prefix + "%");
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Matter matter = new Matter();
+                matter.setMatterId(rs.getString("matter_id"));
+                matter.setCtId(rs.getString("ct_id"));
+                matter.setMatterTime(rs.getString("matter_time"));
+                matter.setMatter(rs.getString("matter"));
+                matter.setMatterDelete(rs.getInt("matter_delete"));
+                matter.setCtName(rs.getString("ct_name"));
+                matter.setRepeatType(rs.getString("repeat_type"));
+                matter.setRepeatEnd(rs.getString("repeat_end"));
+                matterList.add(matter);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getMattersByMonth查询异常, userId: {}, year: {}, month: {}", userId, year, month, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return matterList;
+    }
+
+    // =============================================
+    // 日历视图：拖拽更新事项时间
+    // =============================================
+    /**
+     * 仅更新事项的时间字段（用于日历拖拽调整）
+     * @param matterId 事项ID
+     * @param newTime 新的事项时间 (YYYY-MM-DD HH:MM:SS)
+     * @return 操作是否成功
+     */
+    public boolean updateMatterTime(String matterId, String newTime) {
+        if (matterId == null || matterId.trim().isEmpty()) {
+            LOGGER.warn("updateMatterTime: matterId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE matter_info SET matter_time = ? WHERE matter_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, newTime != null ? newTime.trim() : null);
+            ps.setString(2, matterId.trim());
+            int rows = ps.executeUpdate();
+            LOGGER.info("updateMatterTime: matterId={}, newTime={}, 影响行数={}", matterId, newTime, rows);
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updateMatterTime更新异常, matterId: {}", matterId, e);
         } finally {
             closeResources(conn, ps, null);
         }
@@ -1116,10 +1567,10 @@ public class DBUtil {
         Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, c.ct_name " +
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, c.ct_name, m.repeat_type, m.repeat_end " +
                          "FROM matter_info m INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
                          "WHERE c.user_id = ? AND m.matter_delete = 0 " +
-                         "AND m.matter_time BETWEEN GETDATE() AND DATEADD(DAY, 7, GETDATE()) " +
+                         "AND m.matter_time BETWEEN " + dialect.currentTimestamp() + " AND " + dialect.dateAddDays(dialect.currentTimestamp(), 7) + " " +
                          "ORDER BY m.matter_time";
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
@@ -1131,6 +1582,8 @@ public class DBUtil {
                 m.setMatterTime(rs.getString("matter_time"));
                 m.setMatter(rs.getString("matter"));
                 m.setCtName(rs.getString("ct_name"));
+                m.setRepeatType(rs.getString("repeat_type"));
+                m.setRepeatEnd(rs.getString("repeat_end"));
                 list.add(m);
             }
         } catch (SQLException e) { LOGGER.error("getUpcomingMatters异常", e); }
@@ -1373,12 +1826,8 @@ public class DBUtil {
         PreparedStatement ps = null;
         try {
             conn = getConnection();
-            // SQL Server 使用 MERGE 语句实现 UPSERT
-            String sql = "MERGE user_settings AS target " +
-                         "USING (SELECT ? AS user_id, ? AS settings_json) AS source " +
-                         "ON target.user_id = source.user_id " +
-                         "WHEN MATCHED THEN UPDATE SET settings_json = source.settings_json " +
-                         "WHEN NOT MATCHED THEN INSERT (user_id, settings_json) VALUES (source.user_id, source.settings_json);";
+            String sql = dialect.buildUpsert("user_settings", "user_id", "?",
+                    new String[]{"settings_json"}, new String[]{"?"});
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
             ps.setString(2, settingsJson);
@@ -1499,7 +1948,7 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete " +
+            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, m.repeat_type, m.repeat_end " +
                          "FROM matter_info m " +
                          "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
                          "WHERE c.user_id = ? " +
@@ -1514,6 +1963,8 @@ public class DBUtil {
                 matter.setMatterTime(rs.getString("matter_time"));
                 matter.setMatter(rs.getString("matter"));
                 matter.setMatterDelete(rs.getInt("matter_delete"));
+                matter.setRepeatType(rs.getString("repeat_type"));
+                matter.setRepeatEnd(rs.getString("repeat_end"));
                 matterList.add(matter);
             }
         } catch (SQLException e) {
@@ -1779,7 +2230,7 @@ public class DBUtil {
         Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT ISNULL(MAX(CAST(SUBSTRING(group_id, 2, LEN(group_id) - 1) AS INT)), 0) AS max_id FROM group_info";
+            String sql = dialect.buildMaxIdQuery("group_info", "group_id", 1);
             ps = conn.prepareStatement(sql);
             rs = ps.executeQuery();
             if (rs.next()) return rs.getInt("max_id");
@@ -1906,13 +2357,11 @@ public class DBUtil {
                          "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                          "WHERE c.user_id = ? AND c.ct_delete = ? AND cg.group_id = ? " +
                          "ORDER BY c.ct_favorite DESC, c.ct_id " +
-                         "OFFSET ? ROWS FETCH NEXT ? ROWS ONLY";
+                         dialect.paginate(offset, pageSize);
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
             ps.setInt(2, ctDelete);
             ps.setString(3, groupId.trim());
-            ps.setInt(4, offset);
-            ps.setInt(5, pageSize);
             rs = ps.executeQuery();
             while (rs.next()) {
                 Contact ct = new Contact();

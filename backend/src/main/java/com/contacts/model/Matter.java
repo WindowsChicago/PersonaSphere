@@ -4,6 +4,7 @@ package com.contacts.model;
  * 联系人事项信息表实体类
  * 对应数据库表 matter_info
  * matter_delete: 0-待完成, 1-取消, 2-已完成
+ * repeat_type: null/none-不重复, daily-每天, weekly-每周, monthly-每月, yearly-每年
  */
 public class Matter {
     /** 联系人ID号码（外键） */
@@ -18,6 +19,10 @@ public class Matter {
     private Integer matterDelete;
     /** 联系人姓名（查询结果附加字段） */
     private String ctName;
+    /** 重复类型：null/none-不重复, daily-每天, weekly-每周, monthly-每月, yearly-每年 */
+    private String repeatType;
+    /** 重复结束日期 */
+    private String repeatEnd;
 
     public Matter() {}
 
@@ -38,4 +43,10 @@ public class Matter {
 
     public String getCtName() { return ctName; }
     public void setCtName(String ctName) { this.ctName = ctName; }
+
+    public String getRepeatType() { return repeatType; }
+    public void setRepeatType(String repeatType) { this.repeatType = repeatType; }
+
+    public String getRepeatEnd() { return repeatEnd; }
+    public void setRepeatEnd(String repeatEnd) { this.repeatEnd = repeatEnd; }
 }

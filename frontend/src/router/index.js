@@ -14,10 +14,12 @@ const routes = [
       { path: 'BlackCtList', name: 'BlackCtList', component: () => import('../views/BlackCtList.vue') },
       { path: 'DetailCt', name: 'DetailCt', component: () => import('../views/DetailCt.vue') },
       { path: 'Matter', name: 'Matter', component: () => import('../views/Matter.vue') },
+      { path: 'Calendar', name: 'Calendar', component: () => import('../views/Calendar.vue') },
       { path: 'AddMatter', name: 'AddMatter', component: () => import('../views/AddMatter.vue') },
       { path: 'DetailMatter', name: 'DetailMatter', component: () => import('../views/DetailMatter.vue') },
       { path: 'Profile', name: 'Profile', component: () => import('../views/Profile.vue') },
-      { path: 'Weather', name: 'Weather', component: () => import('../views/Weather.vue') }
+      { path: 'Weather', name: 'Weather', component: () => import('../views/Weather.vue') },
+      { path: 'NotificationCenter', name: 'NotificationCenter', component: () => import('../views/NotificationCenter.vue') }
     ]
   }
 ]

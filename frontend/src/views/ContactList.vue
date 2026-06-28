@@ -10,7 +10,7 @@
               v-model="searchKeyword"
               class="form-input metro-search-input"
               :placeholder="searchPlaceholder"
-              data-full-placeholder="搜索姓名或电话..."
+              data-full-placeholder="搜索姓名、电话、邮箱、地址..."
               @input="onSearchInput"
             />
             <button v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</button>
@@ -193,7 +193,7 @@ export default {
       totalPage: 0,
       totalCount: 0,
       searchKeyword: '',
-      searchPlaceholder: '搜索姓名或电话...',
+      searchPlaceholder: '搜索姓名、电话、邮箱、地址...',
       genderFilter: '',
       groupFilter: '',
       groupList: [],

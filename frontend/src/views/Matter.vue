@@ -15,7 +15,18 @@
             />
             <button v-if="searchKeyword" class="search-clear" @click="searchKeyword=''">✕</button>
           </div>
-          <select v-model="statusFilter" class="form-select" @change="loadMatters">
+          <!-- 视图切换 -->
+          <div class="view-mode-toggle">
+            <button class="btn btn-sm" :class="viewMode === 'list' ? 'btn-primary' : 'btn-outline'" @click="switchViewMode('list')" title="列表视图">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+              <span class="btn-text">列表</span>
+            </button>
+            <button class="btn btn-sm" :class="viewMode === 'timeline' ? 'btn-primary' : 'btn-outline'" @click="switchViewMode('timeline')" title="时间线视图">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M4 4l16 16M20 4l-16 16"/></svg>
+              <span class="btn-text">时间线</span>
+            </button>
+          </div>
+          <select v-if="viewMode === 'list'" v-model="statusFilter" class="form-select" @change="loadMatters">
             <option :value="0">待完成</option>
             <option :value="1">已取消</option>
             <option :value="2">已完成</option>
@@ -24,8 +35,8 @@
           <button class="btn btn-success btn-sm" @click="goAddMatter"><span v-html="$icons.add"></span> 添加</button>
         </div>
 
-        <!-- 手机端排序栏 -->
-        <div v-if="isMobile" class="mobile-sort-bar">
+        <!-- 手机端排序栏（列表模式） -->
+      <div v-if="isMobile && viewMode === 'list'" class="mobile-sort-bar">
           <select v-model="sortKey" class="form-select" @change="sortAsc=true">
             <option value="matterTime">按时间</option>
             <option value="ctName">按联系人</option>
@@ -46,8 +57,8 @@
           </div>
         </Transition>
 
-        <!-- 桌面端：表格视图 -->
-        <div v-if="!isMobile" class="table-container">
+        <!-- 桌面端：表格视图（列表模式） -->
+        <div v-if="!isMobile && viewMode === 'list'" class="table-container">
           <table :class="{ 'multi-select-active': multiSelectMode }">
             <thead>
               <tr>
@@ -84,7 +95,10 @@
                 <td class="col-checkbox" @click.stop><input type="checkbox" :checked="selectedIds.has(item.matterId)" @change="toggleSelect(item.matterId)" /></td>
                 <td>{{ item.ctName }}</td>
                 <td>{{ formatTime(item.matterTime) }}</td>
-                <td>{{ item.matter }}</td>
+                <td>
+                  <span class="matter-text-cell">{{ item.matter }}</span>
+                  <span v-if="item.repeatType && item.repeatType !== 'none' && item.repeatType !== 'null'" class="repeat-badge">{{ repeatLabel(item.repeatType) }}</span>
+                </td>
                 <td>
                   <span v-if="item.matterDelete === 0" class="badge badge-pending">待完成</span>
                   <span v-else-if="item.matterDelete === 1" class="badge badge-cancelled">已取消</span>
@@ -118,8 +132,8 @@
           </table>
         </div>
 
-        <!-- 手机端：卡片列表视图 -->
-        <div v-if="isMobile" class="mobile-card-list">
+        <!-- 手机端：卡片列表视图（列表模式） -->
+        <div v-if="isMobile && viewMode === 'list'" class="mobile-card-list">
           <div v-if="filteredList.length === 0" class="mobile-empty">暂无事项数据</div>
           <div
             v-for="item in filteredList"
@@ -141,6 +155,7 @@
               </div>
               <div class="mm-body">
                 <span class="mm-text">{{ item.matter }}</span>
+                <span v-if="item.repeatType && item.repeatType !== 'none' && item.repeatType !== 'null'" class="repeat-badge">{{ repeatLabel(item.repeatType) }}</span>
                 <span v-if="item.matterDelete === 0" class="badge badge-pending">待完成</span>
                 <span v-else-if="item.matterDelete === 1" class="badge badge-cancelled">已取消</span>
                 <span v-else-if="item.matterDelete === 2" class="badge badge-done">已完成</span>
@@ -169,6 +184,104 @@
           </div>
         </div>
       </div>
+
+      <!-- ========== 时间线视图（桌面 + 手机共用） ========== -->
+      <div v-if="viewMode === 'timeline'" class="timeline-container">
+        <!-- 时间线统计 -->
+        <div class="timeline-stats" v-if="timelineGroups.length > 0">
+          共 <strong>{{ timelineTotal }}</strong> 条事项记录
+        </div>
+
+        <!-- 空状态 -->
+        <div v-if="timelineGroups.length === 0" class="timeline-empty">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+          <p>{{ ctId ? '该联系人暂无事项记录' : '暂无事项记录' }}</p>
+        </div>
+
+        <!-- 时间线主体 -->
+        <div v-else class="timeline-body">
+          <div v-for="(dayGroup, di) in timelineGroups" :key="di" class="timeline-day-group">
+            <!-- 日期分隔标题 -->
+            <div class="timeline-date-header">
+              <span class="timeline-date-badge">{{ formatDateHeader(dayGroup.date) }}</span>
+              <span class="timeline-date-count">{{ dayGroup.items.length }} 项</span>
+            </div>
+
+            <!-- 该日期下的时间线项 -->
+            <div class="timeline-items">
+              <div
+                v-for="(item, ii) in dayGroup.items"
+                :key="item.matterId"
+                class="timeline-item"
+                :class="{
+                  'status-pending': item.matterDelete === 0,
+                  'status-cancelled': item.matterDelete === 1,
+                  'status-done': item.matterDelete === 2
+                }"
+              >
+                <!-- 时间线连接线和节点 -->
+                <div class="tl-line-col">
+                  <div class="tl-dot" :class="{
+                    'dot-pending': item.matterDelete === 0,
+                    'dot-cancelled': item.matterDelete === 1,
+                    'dot-done': item.matterDelete === 2
+                  }"></div>
+                  <div v-if="!(di === timelineGroups.length - 1 && ii === dayGroup.items.length - 1)" class="tl-line"></div>
+                </div>
+
+                <!-- 内容卡片 -->
+                <div class="tl-card" @click="viewDetail(item.matterId)">
+                  <div class="tl-card-header">
+                    <span class="tl-time">{{ formatTimelineTime(item.matterTime) }}</span>
+                    <span v-if="!ctId && item.ctName" class="tl-contact-name">{{ item.ctName }}</span>
+                    <span v-if="item.repeatType && item.repeatType !== 'none' && item.repeatType !== 'null'" class="repeat-badge">{{ repeatLabel(item.repeatType) }}</span>
+                    <span v-if="item.matterDelete === 0" class="badge badge-pending">待完成</span>
+                    <span v-else-if="item.matterDelete === 1" class="badge badge-cancelled">已取消</span>
+                    <span v-else-if="item.matterDelete === 2" class="badge badge-done">已完成</span>
+                  </div>
+                  <div class="tl-card-body">
+                    <p class="tl-matter-text">{{ item.matter }}</p>
+                  </div>
+                  <div class="tl-card-actions" @click.stop>
+                    <button class="btn btn-sm btn-outline" @click="viewDetail(item.matterId)" title="查看详情">
+                      <span v-html="$icons.detail"></span> 详情
+                    </button>
+                    <button
+                      v-if="item.matterDelete === 0"
+                      class="btn btn-sm btn-success"
+                      @click="completeMatter(item.matterId)"
+                      title="标记完成"
+                    >
+                      <span v-html="$icons.complete"></span> 完成
+                    </button>
+                    <button
+                      v-if="item.matterDelete === 0"
+                      class="btn btn-sm btn-warning"
+                      @click="cancelMatter(item.matterId)"
+                      title="取消事项"
+                    >
+                      <span v-html="$icons.cancel"></span> 取消
+                    </button>
+                    <button
+                      v-if="item.matterDelete !== 0"
+                      class="btn btn-sm btn-danger"
+                      @click="hardDeleteMatter(item.matterId)"
+                      title="删除"
+                    >
+                      <span v-html="$icons.trash"></span> 删除
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
   </div>
 </template>
 
@@ -185,16 +298,54 @@ export default {
       ctId: '',
       matterList: [],
       searchKeyword: '',
-      searchPlaceholder: '搜索事项...',
+      searchPlaceholder: '搜索事项内容、联系人、时间...',
+      /** 搜索框占位提示实时切换 */
+      searchPlaceholderFull: '搜索事项内容、联系人、时间...',
+      searchTimer: null,
+      searchResults: [],
       statusFilter: 0,
       sortKey: 'matterTime',
       sortAsc: true,
       selectedIds: new Set(),
       isMobile: window.innerWidth < 768,
-      multiSelectMode: false
+      multiSelectMode: false,
+      // 时间线模式
+      viewMode: 'list'
     }
   },
   computed: {
+    /** 时间线分组数据（按日期分组、时间倒序） */
+    timelineGroups() {
+      const grouped = {}
+      let items = this.searchKeyword.trim()
+        ? [...(this.searchResults || [])]
+        : [...this.matterList]
+      if (items.length === 0) return []
+      items.sort((a, b) => {
+        const ta = a.matterTime || ''
+        const tb = b.matterTime || ''
+        return tb.localeCompare(ta)
+      })
+      for (const item of items) {
+        let dateKey = item.matterTime
+        if (dateKey && dateKey.length >= 10) {
+          dateKey = dateKey.substring(0, 10)
+        } else {
+          dateKey = '未知日期'
+        }
+        if (!grouped[dateKey]) grouped[dateKey] = []
+        grouped[dateKey].push(item)
+      }
+      const sortedDates = Object.keys(grouped).sort((a, b) => {
+        if (a === '未知日期') return 1
+        if (b === '未知日期') return -1
+        return b.localeCompare(a)
+      })
+      return sortedDates.map(date => ({ date, items: grouped[date] }))
+    },
+    timelineTotal() {
+      return this.timelineGroups.reduce((sum, g) => sum + g.items.length, 0)
+    },
     allSelected() {
       return this.filteredList.length > 0 && this.filteredList.every(m => this.selectedIds.has(m.matterId))
     },
@@ -212,14 +363,11 @@ export default {
       })
     },
     filteredList() {
-      let list = [...this.matterList]
-      // 搜索过滤
+      let list
       if (this.searchKeyword.trim()) {
-        const kw = this.searchKeyword.trim().toLowerCase()
-        list = list.filter(item =>
-          item.matter.toLowerCase().includes(kw) ||
-          item.ctName.toLowerCase().includes(kw)
-        )
+        list = [...(this.searchResults || [])]
+      } else {
+        list = [...this.matterList]
       }
       // 排序
       list.sort((a, b) => {
@@ -246,6 +394,7 @@ export default {
       return
     }
     this.ctId = this.$route.query.ctId || ''
+    this.viewMode = this.$route.query.viewMode === 'timeline' ? 'timeline' : 'list'
     this.loadMatters()
     window.addEventListener('resize', this.handleResize)
   },
@@ -265,9 +414,13 @@ export default {
      * 全部状态时分三次请求合并结果
      */
     async loadMatters() {
+      this.searchKeyword = ''
+      this.searchResults = []
       try {
         let res
-        if (this.statusFilter === -1) {
+        // 时间线模式：始终加载全部状态
+        const effectiveFilter = this.viewMode === 'timeline' ? -1 : this.statusFilter
+        if (effectiveFilter === -1) {
           // 加载全部状态，分三次请求
           this.matterList = []
           const statuses = [0, 1, 2]
@@ -281,8 +434,8 @@ export default {
           }
         } else {
           res = this.ctId
-            ? await api.getMattersByContact(this.ctId, this.statusFilter)
-            : await api.getMattersByUser(this.userId, this.statusFilter)
+            ? await api.getMattersByContact(this.ctId, effectiveFilter)
+            : await api.getMattersByUser(this.userId, effectiveFilter)
           if (res.code === 200) {
             this.matterList = res.data || []
           }
@@ -292,7 +445,21 @@ export default {
       }
     },
     filterMatters() {
-      // 搜索过滤在computed中处理
+      const kw = this.searchKeyword.trim()
+      if (!kw) {
+        this.searchResults = []
+        return
+      }
+      clearTimeout(this.searchTimer)
+      this.searchTimer = setTimeout(async () => {
+        try {
+          const res = await api.searchMatters(this.userId, kw)
+          const data = res.data || res
+          this.searchResults = Array.isArray(data) ? data : []
+        } catch (e) {
+          this.searchResults = []
+        }
+      }, 250)
     },
     setSortKey(key) {
       if (this.sortKey === key) {
@@ -437,6 +604,45 @@ export default {
     },
     cancelLongPress() {
       clearTimeout(this._lpTimer)
+    },
+    repeatLabel(type) {
+      const map = { daily: '每天', weekly: '每周', monthly: '每月', yearly: '每年' }
+      return map[type] || type
+    },
+    /** 切换视图模式（列表 / 时间线） */
+    switchViewMode(mode) {
+      if (this.viewMode === mode) return
+      this.viewMode = mode
+      this.selectedIds.clear()
+      this.selectedIds = new Set(this.selectedIds)
+      this.loadMatters()
+    },
+    /** 时间线：格式化日期头部（今天/昨天/N天前/完整日期） */
+    formatDateHeader(dateStr) {
+      if (!dateStr || dateStr === '未知日期') return '未知日期'
+      const d = new Date(dateStr)
+      const now = new Date()
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+      const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+      const diffDays = Math.floor((today - target) / (1000 * 60 * 60 * 24))
+
+      if (diffDays === 0) return '今天'
+      if (diffDays === 1) return '昨天'
+      if (diffDays === -1) return '明天'
+      if (diffDays > 0 && diffDays < 7) return `${diffDays}天前`
+
+      const year = d.getFullYear()
+      const month = String(d.getMonth() + 1).padStart(2, '0')
+      const day = String(d.getDate()).padStart(2, '0')
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六']
+      const weekday = weekdays[d.getDay()]
+      return `${year}年${month}月${day}日 周${weekday}`
+    },
+    /** 时间线：格式化时间（仅显示 HH:mm） */
+    formatTimelineTime(timeStr) {
+      if (!timeStr) return ''
+      if (timeStr.length >= 16) return timeStr.substring(11, 16)
+      return timeStr
     },
     goAddMatter() {
       const query = {}
@@ -879,5 +1085,221 @@ export default {
   /* 触控按钮尺寸由全局 CSS 统一管理（44×44px） */
 }
 
+/* ===== 事项内容单元格 ===== */
+.matter-text-cell {
+  display: inline;
+}
 
+/* ===== 重复标记 ===== */
+.repeat-badge {
+  display: inline-block;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  margin-left: 6px;
+  vertical-align: middle;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.mm-body .repeat-badge {
+  margin-left: 0;
+  margin-right: 6px;
+}
+
+/* ============================================
+   时间线视图样式
+   ============================================ */
+
+/* 视图切换按钮组 */
+.view-mode-toggle {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.view-mode-toggle .btn {
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+/* 时间线容器 */
+.timeline-container {
+  margin-top: 12px;
+}
+
+/* 时间线统计 */
+.timeline-stats {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+/* 空状态 */
+.timeline-empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+}
+.timeline-empty p {
+  margin: 16px 0;
+  font-size: 15px;
+}
+
+/* 日期分组 */
+.timeline-day-group {
+  margin-bottom: 24px;
+}
+.timeline-date-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-light);
+}
+.timeline-date-badge {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--theme-primary);
+}
+.timeline-date-count {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* 时间线项目（垂直时间轴） */
+.timeline-items {
+  position: relative;
+}
+.timeline-item {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+/* 时间线列（竖线和圆点） */
+.tl-line-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 24px;
+  flex-shrink: 0;
+  padding-top: 6px;
+}
+.tl-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2.5px solid;
+  background: var(--bg-card);
+  z-index: 1;
+  flex-shrink: 0;
+  transition: background 0.3s, border-color 0.3s;
+}
+.dot-pending { border-color: var(--theme-primary, #0078D4); }
+.dot-cancelled { border-color: #f39c12; }
+.dot-done { border-color: #27ae60; }
+.tl-line {
+  width: 2px;
+  flex: 1;
+  min-height: 20px;
+  background: var(--border-light);
+}
+
+/* 内容卡片 */
+.tl-card {
+  flex: 1;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: background 0.3s, border-color 0.3s, box-shadow 0.2s;
+}
+.tl-card:hover {
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+}
+.tl-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.tl-time {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.tl-contact-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--theme-primary);
+  padding: 0 6px;
+  background: var(--bg-card-alt);
+  line-height: 20px;
+}
+.tl-card-body {
+  margin-bottom: 8px;
+}
+.tl-matter-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  word-break: break-word;
+  margin: 0;
+}
+.tl-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 状态样式 */
+.status-cancelled .tl-card {
+  opacity: 0.65;
+}
+.status-cancelled .tl-matter-text,
+.status-done .tl-matter-text {
+  text-decoration: line-through;
+}
+
+/* 徽章 */
+.badge { font-size: 11px; padding: 0 8px; line-height: 20px; display: inline-block; }
+.badge-pending { background: var(--theme-primary, #0078D4); color: #fff; }
+.badge-cancelled { background: #f39c12; color: #fff; }
+.badge-done { background: #27ae60; color: #fff; }
+
+/* 主题适配 */
+:global(.theme-liquid-glass) .tl-card {
+  background: rgba(255,255,255,0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: rgba(255,255,255,0.3);
+}
+:global(.theme-liquid-glass.dark-mode) .tl-card {
+  background: rgba(36,36,42,0.9);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: rgba(255,255,255,0.06);
+}
+
+/* 移动端适配 */
+@media (max-width: 768px) {
+  .tl-card {
+    padding: 10px 12px;
+  }
+  .tl-card-actions .btn .btn-text {
+    display: none;
+  }
+  .view-mode-toggle .btn-text {
+    display: none !important;
+  }
+}
 </style>

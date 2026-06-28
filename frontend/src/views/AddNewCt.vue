@@ -27,10 +27,28 @@
       <div class="uwp-add-form">
         <div class="grid-2">
           <div class="form-row-2">
-            <div class="form-group"><label class="form-label">姓名 *</label><input v-model="form.ctName" class="form-input" placeholder="姓名" maxlength="10" /></div>
+            <div class="form-group">
+              <label class="form-label">姓名 *</label>
+              <input v-model="form.ctName" class="form-input" placeholder="姓名" maxlength="10" @input="onNameOrPhoneInput" />
+            </div>
             <div class="form-group"><label class="form-label">性别 *</label><select v-model="form.ctMf" class="form-select"><option value="">请选择</option><option value="男">男</option><option value="女">女</option></select></div>
           </div>
-          <div class="form-group"><label class="form-label">电话 *</label><input v-model="form.ctPhone" class="form-input" placeholder="11位手机号" maxlength="11" /></div>
+          <div class="form-group phone-field-wrapper">
+            <label class="form-label">电话 *</label>
+            <input v-model="form.ctPhone" class="form-input" placeholder="11位手机号" maxlength="11" @input="onNameOrPhoneInput" />
+            <!-- 非入侵式浮窗提示 -->
+            <div v-if="duplicateInfo" class="duplicate-float-tip">
+              <svg class="dup-alert-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="8" x2="12" y2="13"/>
+                <circle cx="12" cy="16.5" r="1.2" fill="currentColor" stroke="none"/>
+              </svg>
+              <span>已存在同名同电话联系人：</span>
+              <span class="dup-match" v-for="(d, i) in duplicateInfo" :key="i">
+                {{ d.ctName }}（{{ d.ctPhone }}）{{ i < duplicateInfo.length - 1 ? '、' : '' }}
+              </span>
+            </div>
+          </div>
           <div class="form-group"><label class="form-label">邮箱</label><input v-model="form.ctEm" class="form-input" placeholder="邮箱地址" maxlength="20" /></div>
           <div class="form-group"><label class="form-label">QQ</label><input v-model="form.ctQq" class="form-input" placeholder="QQ号" maxlength="11" /></div>
           <div class="form-group"><label class="form-label">微信</label><input v-model="form.ctWx" class="form-input" placeholder="微信号" maxlength="11" /></div>
@@ -103,6 +121,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
 
 export default {
   name: 'AddNewCt',
@@ -130,7 +149,11 @@ export default {
       selectedGroupId: '',
       showGroupManager: false,
       newGroupName: '',
-      newGroupColor: '#0078D4'
+      newGroupColor: '#0078D4',
+      // 去重检测
+      duplicateTimer: null,
+      duplicateInfo: null,
+      duplicateChecking: false
     }
   },
   computed: {
@@ -283,8 +306,48 @@ export default {
         }
       } catch (e) { toast.error('删除失败') }
     },
+    /** 姓名/电话输入时触发去重检测（防抖） */
+    onNameOrPhoneInput() {
+      if (this.duplicateTimer) clearTimeout(this.duplicateTimer)
+      this.duplicateTimer = setTimeout(() => {
+        this.checkDuplicate()
+      }, 400)
+    },
+    /** 调用后端检测姓名和电话都重复的联系人 */
+    async checkDuplicate() {
+      const ctName = this.form.ctName.trim()
+      const ctPhone = this.form.ctPhone.trim()
+      if (!ctName || !ctPhone) {
+        this.duplicateInfo = null
+        return
+      }
+      this.duplicateChecking = true
+      try {
+        const res = await api.checkDuplicateContact(this.userId, ctName, ctPhone, undefined)
+        if (res.code === 200 && Array.isArray(res.data)) {
+          // 只取姓名和电话同时匹配的
+          const dups = res.data.filter(d => d.ctName === ctName && d.ctPhone === ctPhone)
+          this.duplicateInfo = dups.length > 0 ? dups : null
+        } else {
+          this.duplicateInfo = null
+        }
+      } catch (e) {
+        console.error('去重检测失败:', e)
+        this.duplicateInfo = null
+      } finally {
+        this.duplicateChecking = false
+      }
+    },
     async handleAdd() {
       if (!this.validate()) return
+
+      // 检测到重复时弹窗确认
+      if (this.duplicateInfo && this.duplicateInfo.length > 0) {
+        const names = this.duplicateInfo.map(d => d.ctName + '(' + d.ctPhone + ')').join('、')
+        if (!confirm(`已存在同名同电话的联系人：${names}\n\n确定要继续添加吗？`)) {
+          return
+        }
+      }
 
       this.loading = true
       try {
@@ -332,6 +395,66 @@ export default {
         this.loading = false
       }
     }
+  },
+  mounted() {
+    registerSaveShortcut(this.handleAdd)
+  },
+  beforeDestroy() {
+    unregisterSaveShortcut(this.handleAdd)
   }
 }
 </script>
+
+<style scoped>
+/* ===== 去重检测浮动提示 — 主题自适应 ===== */
+.phone-field-wrapper {
+  position: relative;
+}
+.duplicate-float-tip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border: 1px solid rgba(234, 67, 53, 0.35);
+  border-radius: 0;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+  font-size: 12px;
+  color: #ea4335;
+  line-height: 1.4;
+}
+.dup-alert-icon {
+  flex-shrink: 0;
+  color: #ea4335;
+}
+.dup-match {
+  font-weight: 500;
+}
+
+/* ── 液态玻璃 ── */
+:global(.theme-liquid-glass) .duplicate-float-tip {
+  background: rgba(255,255,255,0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 20px;
+  border-color: rgba(234, 67, 53, 0.25);
+  box-shadow:
+    0 8px 32px rgba(0,0,0,0.10),
+    0 2px 8px rgba(0,0,0,0.04),
+    inset 0 1px 0 rgba(255,255,255,0.7);
+}
+:global(.theme-liquid-glass.dark-mode) .duplicate-float-tip {
+  background: rgba(36,36,42,0.9);
+  box-shadow:
+    0 8px 32px rgba(0,0,0,0.45),
+    0 2px 8px rgba(0,0,0,0.2),
+    inset 0 1px 0 rgba(255,255,255,0.05);
+  border-color: rgba(234, 67, 53, 0.3);
+}
+</style>

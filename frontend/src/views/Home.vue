@@ -227,6 +227,7 @@
 import api from '../api'
 import { theme, getWeatherSettings, saveWeatherSettings } from '../store/theme'
 import { getWeatherIcon } from '../utils/weatherIcons'
+import { requestPermission, checkAndNotify, checkBirthdayNotify } from '../utils/notification'
 
 export default {
   name: 'HomeView',
@@ -278,6 +279,8 @@ export default {
       this.$router.push('/Login')
       return
     }
+    // 进入首页时请求通知权限（静默请求，用户可拒绝）
+    requestPermission()
     this.checkScreenSize()
     this.initWeather()
     this.loadStats()
@@ -359,9 +362,17 @@ export default {
     },
     async loadRecentContacts() {
       try {
-        const res = await api.getContactList(this.userId, 1, 4, 0)
+        // 获取较多联系人以便按最近访问排序，取前4条
+        const res = await api.getContactList(this.userId, 1, 50, 0)
         if (res.code === 200) {
-          this.recentContacts = res.data.list || []
+          let list = res.data.list || []
+          // 按 localStorage 中的最近访问时间降序排列
+          list.sort((a, b) => {
+            const ta = parseInt(localStorage.getItem('recentAccess_' + a.ctId) || '0')
+            const tb = parseInt(localStorage.getItem('recentAccess_' + b.ctId) || '0')
+            return tb - ta
+          })
+          this.recentContacts = list.slice(0, 4)
         }
       } catch (e) { /* ignore */ }
     },
@@ -369,10 +380,13 @@ export default {
       try {
         const res = await api.getUpcomingMatters(this.userId)
         if (res.code === 200) {
-          this.upcomingMatters = (res.data || []).map(m => ({
+          const matters = res.data || []
+          this.upcomingMatters = matters.map(m => ({
             ...m,
             _days: this.calcDaysUntil(m.matterTime)
           })).slice(0, 5)
+          // 首页加载时也检查今日事项并推送通知
+          checkAndNotify(matters, this.userId)
           return
         }
       } catch (e) { /* ignore */ }
@@ -385,6 +399,7 @@ export default {
             ...m,
             _days: this.calcDaysUntil(m.matterTime)
           })).slice(0, 5)
+          checkAndNotify(matters, this.userId)
         }
       } catch (e2) { /* ignore */ }
     },
@@ -418,10 +433,13 @@ export default {
       try {
         const res = await api.getUpcomingBirthdays(this.userId)
         if (res.code === 200) {
-          this.birthdayContacts = (res.data || []).map(b => ({
+          const birthdays = (res.data || []).map(b => ({
             ...b,
             _days: parseInt(b.ctAd) || 0
           }))
+          this.birthdayContacts = birthdays
+          // 加载时同时检查生日通知
+          checkBirthdayNotify(birthdays)
         }
       } catch (e) { /* ignore */ }
     },

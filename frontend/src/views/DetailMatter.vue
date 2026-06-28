@@ -79,6 +79,24 @@
         <span class="char-count">{{ matterContent.length }}/100</span>
       </div>
 
+      <!-- 重复规则 -->
+      <div class="form-group">
+        <label class="form-label">重复规则</label>
+        <div class="repeat-row">
+          <select v-model="repeatType" class="form-select repeat-select">
+            <option value="none">不重复</option>
+            <option value="daily">每天</option>
+            <option value="weekly">每周</option>
+            <option value="monthly">每月</option>
+            <option value="yearly">每年</option>
+          </select>
+          <template v-if="repeatType !== 'none'">
+            <span class="repeat-sep">至</span>
+            <input v-model="repeatEnd" class="form-input repeat-end-input" type="date" :min="matterDate" />
+          </template>
+        </div>
+      </div>
+
       <!-- 操作按钮 -->
       <div class="detail-matter-actions">
         <button class="btn btn-primary" @click="handleUpdate" :disabled="loading">
@@ -114,6 +132,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
 
 export default {
   name: 'DetailMatter',
@@ -132,6 +151,8 @@ export default {
       matterDate: '',
       matterTime: '',
       matterContent: '',
+      repeatType: 'none',
+      repeatEnd: '',
       loading: false
     }
   },
@@ -179,6 +200,14 @@ export default {
             this.matterTime = timeStr.substring(11, 16)
           }
           this.matterContent = this.matter.matter || ''
+          // 重复规则
+          if (this.matter.repeatType && this.matter.repeatType !== 'none' && this.matter.repeatType !== 'null') {
+            this.repeatType = this.matter.repeatType
+            this.repeatEnd = this.matter.repeatEnd || ''
+          } else {
+            this.repeatType = 'none'
+            this.repeatEnd = ''
+          }
           // 用事项自带数据立即显示联系人（无需等列表接口）
           if (this.matter.ctId && this.matter.ctName) {
             this.selectedCt = { ctId: this.matter.ctId, ctName: this.matter.ctName, ctPhone: '' }
@@ -259,11 +288,14 @@ export default {
       this.loading = true
       try {
         const fullTime = this.matterDate + ' ' + this.matterTime + ':00'
+        const repeatType = this.repeatType === 'none' ? '' : this.repeatType
         const res = await api.updateMatter(
           this.matterId,
           this.selectedCt.ctId,
           fullTime,
-          this.matterContent.trim()
+          this.matterContent.trim(),
+          repeatType,
+          this.repeatEnd || ''
         )
         if (res.code === 200) {
           toast.success('更新事项成功！')
@@ -310,6 +342,12 @@ export default {
     goBack() {
       this.$router.back()
     }
+  },
+  mounted() {
+    registerSaveShortcut(this.handleUpdate)
+  },
+  beforeDestroy() {
+    unregisterSaveShortcut(this.handleUpdate)
   }
 }
 </script>
@@ -505,5 +543,39 @@ export default {
   gap: 10px;
   margin-top: 20px;
   flex-wrap: wrap;
+}
+
+/* ===== 重复规则 ===== */
+.repeat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.repeat-select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 120px;
+}
+
+.repeat-sep {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.repeat-end-input {
+  flex: 1;
+  min-width: 160px;
+}
+
+@media (max-width: 480px) {
+  .repeat-row {
+    flex-wrap: wrap;
+  }
+  .repeat-end-input {
+    flex: 1;
+    min-width: 140px;
+  }
 }
 </style>

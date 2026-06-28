@@ -95,8 +95,21 @@ export default {
     return apiClient.get('/contact/search', { params: { userId, keyword, page, pageSize, ctDelete } })
   },
 
+  // 高级搜索：多条件组合查询（姓名+性别+分组+收藏+生日范围）
+  advancedSearchContact(params) {
+    return apiClient.post('/contact/advancedSearch', params)
+  },
+
   getContactDetail(ctId, ctDelete = 0) {
     return apiClient.get('/contact/detail', { params: { ctId, ctDelete } })
+  },
+
+  checkDuplicateContact(userId, ctName, ctPhone, excludeCtId) {
+    const params = { userId }
+    if (ctName) params.ctName = ctName
+    if (ctPhone) params.ctPhone = ctPhone
+    if (excludeCtId) params.excludeCtId = excludeCtId
+    return apiClient.get('/contact/checkDuplicate', { params })
   },
 
   addContact(contact) {
@@ -189,6 +202,10 @@ export default {
     return apiClient.get('/matter/contact', { params: { ctId, matterDelete } })
   },
 
+  searchMatters(userId, keyword = '') {
+    return apiClient.get('/matter/search', { params: { userId, keyword } })
+  },
+
   getStats(userId) {
     return apiClient.get('/stats', { params: { userId } })
   },
@@ -201,8 +218,8 @@ export default {
     return apiClient.get('/contact/birthdays', { params: { userId } })
   },
 
-  addMatter(ctId, matterTime, matter) {
-    return apiClient.post('/matter/add', { ctId, matterTime, matter })
+  addMatter(ctId, matterTime, matter, repeatType, repeatEnd) {
+    return apiClient.post('/matter/add', { ctId, matterTime, matter, repeatType, repeatEnd })
   },
 
   cancelMatter(matterId) {
@@ -217,8 +234,18 @@ export default {
     return apiClient.get('/matter/detail', { params: { matterId } })
   },
 
-  updateMatter(matterId, ctId, matterTime, matter) {
-    return apiClient.put('/matter/update', { matterId, ctId, matterTime, matter })
+  updateMatter(matterId, ctId, matterTime, matter, repeatType, repeatEnd) {
+    return apiClient.put('/matter/update', { matterId, ctId, matterTime, matter, repeatType, repeatEnd })
+  },
+
+  // 日历视图
+  getCalendarMatters(userId, year, month) {
+    return apiClient.get('/matter/calendar', { params: { userId, year, month } })
+  },
+
+  // 拖拽更新时间
+  updateMatterTime(matterId, matterTime) {
+    return apiClient.put('/matter/updateTime', { matterId, matterTime })
   },
 
   // 天气相关（高德IP定位，无需传参）

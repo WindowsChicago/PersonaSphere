@@ -71,6 +71,24 @@
         <span class="char-count">{{ matterContent.length }}/100</span>
       </div>
 
+      <!-- 重复规则 -->
+      <div class="form-group">
+        <label class="form-label">重复规则</label>
+        <div class="repeat-row">
+          <select v-model="repeatType" class="form-select repeat-select" @change="onRepeatTypeChange">
+            <option value="none">不重复</option>
+            <option value="daily">每天</option>
+            <option value="weekly">每周</option>
+            <option value="monthly">每月</option>
+            <option value="yearly">每年</option>
+          </select>
+          <template v-if="repeatType !== 'none'">
+            <span class="repeat-sep">至</span>
+            <input v-model="repeatEnd" class="form-input repeat-end-input" type="date" :min="matterDate" />
+          </template>
+        </div>
+      </div>
+
       <!-- 操作按钮 -->
       <div class="add-matter-actions">
         <button class="btn btn-primary" @click="handleAdd" :disabled="loading">
@@ -87,6 +105,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
 
 export default {
   name: 'AddMatter',
@@ -103,6 +122,8 @@ export default {
       matterDate: '',
       matterTime: '10:00',
       matterContent: '',
+      repeatType: 'none',
+      repeatEnd: '',
       loading: false
     }
   },
@@ -121,8 +142,14 @@ export default {
         this.selectContact(ct)
       }
     }
-    const today = new Date()
-    this.matterDate = today.toISOString().split('T')[0]
+    // 如果从日历点击跳转过来，预填日期
+    const dateFromQuery = this.$route.query.date
+    if (dateFromQuery) {
+      this.matterDate = dateFromQuery
+    } else {
+      const today = new Date()
+      this.matterDate = today.toISOString().split('T')[0]
+    }
   },
   methods: {
     async loadContacts() {
@@ -198,12 +225,16 @@ export default {
       }
       return true
     },
+    onRepeatTypeChange() {
+      // 切换重复类型时不清空已有截止日期，让用户自行决定
+    },
     async handleAdd() {
       if (!this.validate()) return
       this.loading = true
       try {
         const fullTime = this.matterDate + ' ' + this.matterTime + ':00'
-        const res = await api.addMatter(this.selectedCt.ctId, fullTime, this.matterContent.trim())
+        const repeatType = this.repeatType === 'none' ? '' : this.repeatType
+        const res = await api.addMatter(this.selectedCt.ctId, fullTime, this.matterContent.trim(), repeatType, this.repeatEnd || '')
         if (res.code === 200) {
           toast.success('添加事项成功！')
           setTimeout(() => {
@@ -218,6 +249,12 @@ export default {
         this.loading = false
       }
     }
+  },
+  mounted() {
+    registerSaveShortcut(this.handleAdd)
+  },
+  beforeDestroy() {
+    unregisterSaveShortcut(this.handleAdd)
   }
 }
 </script>
@@ -466,5 +503,38 @@ export default {
   .add-matter-textarea {
     min-height: 80px;
   }
+
+  .repeat-row {
+    flex-wrap: wrap;
+  }
+
+  .repeat-end-input {
+    flex: 1;
+    min-width: 140px;
+  }
+}
+
+/* ===== 重复规则 ===== */
+.repeat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.repeat-select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 120px;
+}
+
+.repeat-sep {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.repeat-end-input {
+  flex: 1;
+  min-width: 160px;
 }
 </style>

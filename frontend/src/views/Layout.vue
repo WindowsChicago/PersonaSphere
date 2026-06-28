@@ -13,9 +13,9 @@
       <nav v-if="isLiquidGlass" class="metro-nav">
         <div v-for="group in sidebarGroups" :key="group.label" class="sidebar-group">
           <div v-show="showLogoText" class="sidebar-group-label">{{ group.label }}</div>
-          <router-link v-for="item in group.items" :key="item.path" :to="item.path"
+          <router-link v-for="item in group.items" :key="item.path || item.title" :to="item.action ? '' : (item.path || '')"
             class="metro-nav-item" :class="{ active: isActive(item.path) }" :title="item.title"
-            @click="handleNavClick(item.path)">
+            @click="handleNavClick(item)">
             <span class="nav-icon">
               <svg v-if="item.icon==='home'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
               <svg v-else-if="item.icon==='contacts'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
@@ -25,6 +25,8 @@
               <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
               <svg v-else-if="item.icon==='weather'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+              <svg v-else-if="item.icon==='search'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.5"/><line x1="21" y1="21" x2="18" y2="18" stroke-linecap="round"/></svg>
+              <svg v-else-if="item.icon==='calendar'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             </span>
             <span v-show="showLogoText" class="nav-label">{{ item.title }}</span>
           </router-link>
@@ -32,9 +34,9 @@
       </nav>
       <!-- Metro：平铺导航 -->
       <nav v-else class="metro-nav">
-        <router-link v-for="item in menuItems" :key="item.path" :to="item.path"
+        <router-link v-for="item in menuItems" :key="item.path || item.title" :to="item.action ? '' : (item.path || '')"
           class="metro-nav-item" :class="{ active: isActive(item.path) }" :title="item.title"
-          @click="handleNavClick(item.path)">
+          @click="handleNavClick(item)">
           <span class="nav-icon">
             <svg v-if="item.icon==='home'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
             <svg v-else-if="item.icon==='contacts'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
@@ -43,7 +45,9 @@
             <svg v-else-if="item.icon==='bell'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
             <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
-              <svg v-else-if="item.icon==='weather'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg v-else-if="item.icon==='weather'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+            <svg v-else-if="item.icon==='search'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.5"/><line x1="21" y1="21" x2="18" y2="18" stroke-linecap="round"/></svg>
+            <svg v-else-if="item.icon==='calendar'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           </span>
           <span v-show="showLogoText" class="nav-label">{{ item.title }}</span>
           <span v-if="isActive(item.path)" class="nav-indicator"></span>
@@ -86,21 +90,10 @@
         </div>
         <div class="header-right">
           <!-- ─── 导航工具区 ─── -->
-          <!-- ① 快捷搜索 -->
-          <div class="header-tool quick-search-wrap" :class="{ expanded: searchOpen }" ref="searchWrap">
-            <button class="header-tool-btn" @click.stop="toggleSearch" title="搜索联系人">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            </button>
-            <div v-if="searchOpen" class="quick-search-drop">
-              <input ref="searchInput" v-model="searchKeyword" class="quick-search-input" placeholder="搜索联系人…" @input="onSearchInput" @keydown.escape="closeSearch" />
-              <div v-if="searchResults.length > 0" class="search-dropdown">
-                <div v-for="item in searchResults" :key="item.ctId" class="search-result-item" @mousedown.prevent="goToContact(item.ctId)">
-                  <img v-if="item.picName" :src="'/uploads/' + item.picName" class="result-avatar" alt="" />
-                  <div class="result-info"><span class="result-name">{{ item.ctName }}</span><span class="result-phone">{{ item.ctPhone || '' }}</span></div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <!-- ① Spotlight 搜索 -->
+          <button class="header-tool-btn" @click="openSpotlight" title="搜索 (Ctrl+K)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
 
           <!-- ② 天气小标签 -->
           <button class="header-tool-btn weather-tool" @click="$router.push('/Weather')" title="查看天气">
@@ -114,8 +107,8 @@
             <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           </button>
 
-          <!-- ④ 通知铃铛 -->
-          <button class="header-tool-btn notif-bell" :class="{ 'has-badge': upcomingCount > 0 }" @click="$router.push('/Matter')" title="待办事项">
+          <!-- ④ 通知铃铛 → 通知中心 -->
+          <button class="header-tool-btn notif-bell" :class="{ 'has-badge': upcomingCount > 0 }" @click="$router.push('/NotificationCenter')" title="通知中心">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
             <span v-if="upcomingCount > 0" class="notif-count">{{ upcomingCount > 99 ? '99+' : upcomingCount }}</span>
           </button>
@@ -202,7 +195,7 @@
           :to="item.path"
           class="bottom-tab-item"
           :class="{ active: isActive(item.path), 'drag-hover': dragIdx === idx }"
-          @click="handleNavClick(item.path)"
+          @click="handleNavClick(item)"
           ref="tabItems"
         >
           <span class="bottom-tab-icon" v-html="item.iconSvg"></span>
@@ -211,6 +204,7 @@
       </nav>
     </div>
     <ToastContainer />
+    <SpotlightSearch :visible="spotlightVisible" :userId="userId" @close="spotlightVisible = false" ref="spotlightRef" />
   </div>
 </template>
 
@@ -221,10 +215,13 @@ import { toast } from '../utils/toast'
 import ToastContainer from '../components/ToastContainer.vue'
 import { getWeatherIcon } from '../utils/weatherIcons'
 import { multiSelectState } from '../store/multiSelect'
+import SpotlightSearch from '../components/SpotlightSearch.vue'
+import { requestPermission, checkAndNotify, checkBirthdayNotify, cleanupNotifiedIds } from '../utils/notification'
+import { setupKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
 
 export default {
   name: 'LayoutView',
-  components: { ToastContainer },
+  components: { ToastContainer, SpotlightSearch },
   data() {
     return {
       userId: '',
@@ -236,15 +233,14 @@ export default {
       lastClickX: 0,
       lastClickY: 0,
       themeStore: theme,
-      // 快捷搜索
-      searchOpen: false,
-      searchKeyword: '',
-      searchResults: [],
-      searchTimer: null,
+      // Spotlight 高级搜索
+      spotlightVisible: false,
       // 天气
       weatherIcon: '',
       weatherTemp: '',
       weatherLoading: false,
+      // 通知轮询清理函数
+      _pollCleanup: null,
       // 待办事项计数
       upcomingCount: 0,
       // 底部栏胶囊动画
@@ -257,10 +253,13 @@ export default {
         { path: '/Home', title: '开始', icon: 'home' },
         { path: '/Weather', title: '天气', icon: 'weather' },
         { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
+        { path: '#spotlight', title: '搜索', icon: 'search', action: 'spotlight' },
         { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
         { path: '/BlackCtList', title: '黑名单', icon: 'block' },
-        { path: '/Matter', title: '事项提醒', icon: 'bell' },
-        { path: '/AddMatter', title: '添加事项', icon: 'edit' },
+        { path: '/Matter', title: '事项列表', icon: 'edit' },
+        { path: '/Calendar', title: '日历视图', icon: 'calendar' },
+        { path: '/AddMatter', title: '添加事项', icon: 'add' },
+        { path: '/NotificationCenter', title: '通知中心', icon: 'bell' },
         { path: '/Profile', title: '账户设置', icon: 'settings' }
       ],
       sidebarGroups: [
@@ -269,6 +268,7 @@ export default {
           items: [
             { path: '/Home', title: '开始', icon: 'home' },
             { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
+            { path: '#spotlight', title: '搜索', icon: 'search', action: 'spotlight' },
             { path: '/AddNewCt', title: '添加联系人', icon: 'add' }
           ]
         },
@@ -287,8 +287,10 @@ export default {
         {
           label: '事项',
           items: [
-            { path: '/Matter', title: '事项提醒', icon: 'bell' },
-            { path: '/AddMatter', title: '添加事项', icon: 'edit' }
+            { path: '/Calendar', title: '日历视图', icon: 'calendar' },
+            { path: '/Matter', title: '事项列表', icon: 'edit' },
+            { path: '/AddMatter', title: '添加事项', icon: 'add' },
+            { path: '/NotificationCenter', title: '通知中心', icon: 'bell' }
           ]
         },
         {
@@ -344,7 +346,8 @@ export default {
       const pageTitles = {
         '/DetailCt': '联系人详情',
         '/DetailMatter': '事项详情',
-        '/Weather': '天气'
+        '/Weather': '天气',
+        '/NotificationCenter': '通知中心'
       }
       return pageTitles[this.$route.path] || ''
     },
@@ -375,9 +378,11 @@ export default {
     if (this.userId) loadUserSettings(this.userId)
     this.fetchUpcoming()
     this.fetchWeather()
+    // 启动事项提醒轮询（每60秒检查一次）
+    this.startMatterPolling()
   },
   methods: {
-    isActive(path) { return this.$route.path === path },
+    isActive(path) { return path ? this.$route.path === path : false },
     updateCapsule() {
       if (!this.showBottomBar) return
       this.$nextTick(() => {
@@ -435,13 +440,13 @@ export default {
       if (this.dragIdx >= 0 && this.dragIdx < this.bottomTabItems.length) {
         const target = this.bottomTabItems[this.dragIdx]
         // 直接用拖拽目标按钮算位置，不等路由异步
-        const bar = this.$refs.tabBarRef
-        if (bar) {
-          const items = bar.querySelectorAll('.bottom-tab-item')
+        const bar2 = this.$refs.tabBarRef
+        if (bar2) {
+          const items = bar2.querySelectorAll('.bottom-tab-item')
           if (items[this.dragIdx]) {
-            const barRect = bar.getBoundingClientRect()
+            const barRect2 = bar2.getBoundingClientRect()
             const r = items[this.dragIdx].getBoundingClientRect()
-            this.capsuleLeft = r.left - barRect.left + r.width / 2 - 38
+            this.capsuleLeft = r.left - barRect2.left + r.width / 2 - 38
           }
         }
         this.$router.push(target.path)
@@ -483,7 +488,9 @@ export default {
       }
       this.$router.back()
     },
-    handleNavClick(path) {
+    handleNavClick(item) {
+      if (item.action === 'spotlight') { this.openSpotlight(); return }
+      const path = typeof item === 'string' ? item : item.path
       if (this._dragJustEnded) return
       if (this.isMobile) {
         this.sidebarVisible = false
@@ -499,6 +506,17 @@ export default {
     onGlobalMouseDown(e) {
       this.lastClickX = e.clientX
       this.lastClickY = e.clientY
+    },
+    onGlobalKeydown(e) {
+      // Ctrl+K / Cmd+K 打开 Spotlight 搜索
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault()
+        this.openSpotlight()
+      }
+      // Esc 关闭 Spotlight
+      if (e.key === 'Escape' && this.spotlightVisible) {
+        this.spotlightVisible = false
+      }
     },
     applyOriginFromLastClick() {
       const content = this.$el && this.$el.querySelector('.metro-content')
@@ -528,11 +546,6 @@ export default {
       if (menu && !menu.contains(e.target)) {
         this.showUserMenu = false
       }
-      // 点击外部关闭搜索
-      const sw = this.$refs.searchWrap
-      if (this.searchOpen && sw && !sw.contains(e.target)) {
-        this.closeSearch()
-      }
     },
     // ====== 待办事项 ======
     async fetchUpcoming() {
@@ -540,9 +553,44 @@ export default {
       try {
         const res = await api.getUpcomingMatters(this.userId)
         if (res.code === 200) {
-          this.upcomingCount = (res.data || []).length
+          const matters = res.data || []
+          this.upcomingCount = matters.length
+          // 每次获取后检查是否需要发送通知
+          checkAndNotify(matters, this.userId)
         }
       } catch (e) { /* ignore */ }
+    },
+    /** 获取近期生日的联系人和通知 */
+    async fetchBirthdays() {
+      if (!this.userId) return
+      try {
+        const res = await api.getUpcomingBirthdays(this.userId)
+        if (res.code === 200) {
+          const birthdays = (res.data || []).map(b => ({
+            ...b,
+            _days: parseInt(b.ctAd) || 0
+          }))
+          checkBirthdayNotify(birthdays)
+        }
+      } catch (e) { /* ignore */ }
+    },
+    /** 启动定时轮询：先请求通知权限，然后每60秒检查一次 */
+    startMatterPolling() {
+      // 请求通知权限
+      requestPermission()
+      // 清理过期记录
+      cleanupNotifiedIds()
+      // 立即执行一次事项 + 生日检查
+      this.fetchUpcoming()
+      this.fetchBirthdays()
+      // 每60秒轮询一次
+      const timer = setInterval(() => {
+        this.fetchUpcoming()
+        this.fetchBirthdays()
+      }, 60 * 1000)
+      this._pollCleanup = () => {
+        clearInterval(timer)
+      }
     },
 
     // ====== 天气小标签 ======
@@ -592,37 +640,12 @@ export default {
       this.weatherTemp = (today.dayTemp || '--') + '°'
     },
 
-    // ====== 快捷搜索 ======
-    toggleSearch() {
-      this.searchOpen = !this.searchOpen
-      if (this.searchOpen) {
-        this.$nextTick(() => { this.$refs.searchInput?.focus() })
-      } else {
-        this.searchKeyword = ''
-        this.searchResults = []
-      }
+    // ====== Spotlight 高级搜索 ======
+    openSpotlight() {
+      this.spotlightVisible = true
     },
-    closeSearch() {
-      this.searchOpen = false
-      this.searchKeyword = ''
-      this.searchResults = []
-    },
-    onSearchInput() {
-      if (this.searchTimer) clearTimeout(this.searchTimer)
-      const kw = this.searchKeyword.trim()
-      if (!kw) { this.searchResults = []; return }
-      this.searchTimer = setTimeout(() => this.doSearch(kw), 300)
-    },
-    async doSearch(keyword) {
-      try {
-        const res = await api.searchContact(this.userId, keyword, 1, 8, 0)
-        const list = res.data?.list || res.data || []
-        this.searchResults = Array.isArray(list) ? list : []
-      } catch (e) { this.searchResults = [] }
-    },
-    goToContact(ctId) {
-      this.closeSearch()
-      this.$router.push('/DetailCt?ctId=' + ctId)
+    closeSpotlight() {
+      this.spotlightVisible = false
     },
 
     // ====== 暗色模式 ======
@@ -676,14 +699,33 @@ export default {
   mounted() {
     document.addEventListener('click', this.onDocumentClick)
     document.addEventListener('mousedown', this.onGlobalMouseDown)
+    document.addEventListener('keydown', this.onGlobalKeydown)
     this.checkScreenSize()
     window.addEventListener('resize', this.checkScreenSize)
     this.$nextTick(() => this.updateCapsule())
+
+    // ── 初始化全局快捷键 ──
+    this._shortcutsCleanup = setupKeyboardShortcuts({
+      onNewContact: () => {
+        if (this.userId) this.$router.push('/AddNewCt')
+      },
+      onSearchFocus: () => this.openSpotlight()
+    })
   },
   beforeDestroy() {
     document.removeEventListener('click', this.onDocumentClick)
     document.removeEventListener('mousedown', this.onGlobalMouseDown)
+    document.removeEventListener('keydown', this.onGlobalKeydown)
     window.removeEventListener('resize', this.checkScreenSize)
+    // 停止事项提醒轮询
+    if (this._pollCleanup) {
+      this._pollCleanup()
+      this._pollCleanup = null
+    }
+    // 清理全局快捷键
+    if (this._shortcutsCleanup) {
+      this._shortcutsCleanup()
+    }
   }
 }
 </script>
@@ -769,8 +811,6 @@ export default {
   position: absolute; left: 0; top: 8px; bottom: 8px;
   width: 3px; background: var(--theme-primary);
 }
-
-
 
 /* 主区域 */
 .metro-main { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--bg-main); transition: background 0.3s; position: relative; }
@@ -1023,39 +1063,6 @@ export default {
 }
 @keyframes wt-spin { to { transform: rotate(360deg); } }
 
-/* 搜索下拉面板 */
-.quick-search-wrap { position: relative; }
-.quick-search-drop {
-  position: absolute; top: 100%; right: 0; margin-top: 6px;
-  width: 260px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  box-shadow: 0 8px 30px rgba(0,0,0,0.15);
-  overflow: hidden; z-index: 200;
-}
-.quick-search-input {
-  width: 100%; padding: 10px 14px; border: none;
-  background: transparent; color: var(--text-primary);
-  font-size: 13px; outline: none;
-  border-bottom: 1px solid var(--border-light);
-}
-.quick-search-input::placeholder { color: var(--text-muted); }
-.search-dropdown { max-height: 320px; overflow-y: auto; }
-.search-result-item {
-  display: flex; align-items: center; gap: 10px;
-  padding: 9px 14px; cursor: pointer;
-  transition: background 0.12s;
-}
-.search-result-item:hover { background: var(--bg-card-alt); }
-.result-avatar {
-  width: 28px; height: 28px; border-radius: 50%;
-  object-fit: cover; flex-shrink: 0; background: var(--border-color);
-}
-.result-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
-.result-name { font-size: 13px; color: var(--text-primary); font-weight: 500; }
-.result-phone { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
 /* 通知铃铛 */
 .notif-bell { position: relative; }
 .notif-count {
@@ -1069,16 +1076,14 @@ export default {
 }
 .notif-bell.has-badge { color: var(--theme-primary); }
 
-/* 小屏移动端：隐藏用户名 */
-@media (max-width: 480px) {
+/* 手机端：隐藏用户名和下拉箭头，只留头像 */
+@media (max-width: 767px) {
   .header-user-name { display: none; }
+  .menu-arrow { display: none; }
   .header-tool-btn { width: 30px; height: 30px; }
   .weather-tool { padding: 0 8px; height: 36px; }
-  /* 手机模式隐藏搜索按钮和深浅色切换按钮，太占地方 */
-  .quick-search-wrap,
   .dark-toggle-btn,
   .notif-bell { display: none !important; }
-  .quick-search-drop { width: 220px; }
 }
 
 /* 下拉菜单（浅色/深色自适应） */
@@ -1233,6 +1238,7 @@ export default {
   white-space: nowrap;
   transition: opacity 0.3s ease;
 }
+
 /* 有底部栏时内容区底部留白（避免内容被胶囊条遮挡） */
 .has-bottom-bar .metro-content {
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
