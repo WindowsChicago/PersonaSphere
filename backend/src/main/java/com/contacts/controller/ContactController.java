@@ -50,7 +50,7 @@ public class ContactController {
         if (groupId != null && !groupId.trim().isEmpty()) {
             contacts = dbUtil.getContactsByGroup(userId, groupId, page, pageSize, ctDelete);
             totalCount = dbUtil.getContactCountByGroup(userId, groupId, ctDelete);
-            totalPage = pageSize > 0 ? (int) Math.ceil((double) totalCount / pageSize) : 0;
+            totalPage = pageSize == -1 ? 1 : (pageSize > 0 ? (int) Math.ceil((double) totalCount / pageSize) : 0);
         } else {
             contacts = dbUtil.getContact(userId, page, pageSize, ctDelete);
             totalCount = dbUtil.getContactCount(userId, ctDelete);

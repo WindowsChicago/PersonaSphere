@@ -88,7 +88,7 @@
                   暂无事项数据
                 </td>
               </tr>
-              <tr v-for="item in filteredList" :key="item.matterId" class="clickable-row"
+              <tr v-for="item in pagedList" :key="item.matterId" class="clickable-row"
                 @click="onRowClick(item.matterId)"
                 @mousedown="startLongPress(item.matterId)"
                 @mouseup="cancelLongPress"
@@ -138,9 +138,9 @@
 
         <!-- 手机端：卡片列表视图（列表模式） -->
         <div v-if="isMobile && viewMode === 'list'" class="mobile-card-list">
-          <div v-if="filteredList.length === 0" class="mobile-empty">暂无事项数据</div>
+          <div v-if="pagedList.length === 0" class="mobile-empty">暂无事项数据</div>
           <div
-            v-for="item in filteredList"
+            v-for="item in pagedList"
             :key="item.matterId"
             class="mobile-matter-card"
             :class="{ selected: selectedIds.has(item.matterId), pending: item.matterDelete === 0, done: item.matterDelete === 2, cancelled: item.matterDelete === 1 }"
@@ -185,6 +185,29 @@
                 title="删除"
               ><span v-html="$icons.trash"></span></button>
             </div>
+          </div>
+        </div>
+        <!-- 分页（列表模式） -->
+        <div class="pagination" v-if="viewMode === 'list' && pagedList.length > 0">
+          <span class="pagination-info">共 {{ totalCount }} 条</span>
+          <div class="pagination-controls">
+            <select v-if="!searchKeyword.trim()" v-model="pageSize" class="pagination-select" @change="onPageSizeChange">
+              <option :value="10">10条/页</option>
+              <option :value="20">20条/页</option>
+              <option :value="50">50条/页</option>
+              <option :value="-1">全部</option>
+            </select>
+            <template v-if="!searchKeyword.trim() && pageSize !== -1">
+              <button :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
+              <button
+                v-for="p in pageNumbers"
+                :key="p"
+                :class="{ active: p === currentPage }"
+                @click="changePage(p)"
+              >{{ p }}</button>
+              <button :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
+              <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
+            </template>
           </div>
         </div>
       </div>
@@ -292,6 +315,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { confirm } from '../utils/confirm'
 import { hapticLongPress, hapticClear } from '../utils/haptic'
 import { setMultiSelectBar, hideMultiSelectBar } from '../store/multiSelect'
 
@@ -309,6 +333,10 @@ export default {
       searchTimer: null,
       searchResults: [],
       statusFilter: 0,
+      currentPage: 1,
+      pageSize: 10,
+      totalPage: 0,
+      totalCount: 0,
       sortKey: 'matterTime',
       sortAsc: true,
       selectedIds: new Set(),
@@ -352,7 +380,8 @@ export default {
       return this.timelineGroups.reduce((sum, g) => sum + g.items.length, 0)
     },
     allSelected() {
-      return this.filteredList.length > 0 && this.filteredList.every(m => this.selectedIds.has(m.matterId))
+      const visibleList = this.viewMode === 'timeline' ? this.filteredList : this.pagedList
+      return visibleList.length > 0 && visibleList.every(m => this.selectedIds.has(m.matterId))
     },
     selectedCount() { return this.selectedIds.size },
     hasSelectedPending() {
@@ -390,6 +419,33 @@ export default {
         return this.sortAsc ? cmp : -cmp
       })
       return list
+    },
+    /** 分页后的列表（列表模式使用，时间线模式不分页） */
+    pagedList() {
+      if (this.viewMode === 'timeline') return this.filteredList
+      const list = this.filteredList
+      this.totalCount = list.length
+      if (this.pageSize === -1) {
+        this.totalPage = 1
+        return list
+      }
+      this.totalPage = Math.ceil(list.length / this.pageSize) || 1
+      const start = (this.currentPage - 1) * this.pageSize
+      return list.slice(start, start + this.pageSize)
+    },
+    pageNumbers() {
+      if (this.pageSize === -1) return []
+      const pages = []
+      const maxShow = 5
+      let start = Math.max(1, this.currentPage - Math.floor(maxShow / 2))
+      let end = Math.min(this.totalPage, start + maxShow - 1)
+      if (end - start < maxShow - 1) {
+        start = Math.max(1, end - maxShow + 1)
+      }
+      for (let i = start; i <= end; i++) {
+        pages.push(i)
+      }
+      return pages
     }
   },
   created() {
@@ -398,6 +454,7 @@ export default {
       this.$router.push('/Login')
       return
     }
+    if (this.isMobile) this.pageSize = -1
     this.ctId = this.$route.query.ctId || ''
     this.viewMode = this.$route.query.viewMode === 'timeline' ? 'timeline' : 'list'
     this.loadMatters()
@@ -421,6 +478,7 @@ export default {
     async loadMatters() {
       this.searchKeyword = ''
       this.searchResults = []
+      this.currentPage = 1
       try {
         let res
         // 时间线模式：始终加载全部状态
@@ -508,8 +566,10 @@ export default {
       const kw = this.searchKeyword.trim()
       if (!kw) {
         this.searchResults = []
+        this.currentPage = 1
         return
       }
+      this.currentPage = 1
       clearTimeout(this.searchTimer)
       this.searchTimer = setTimeout(async () => {
         try {
@@ -533,13 +593,20 @@ export default {
       if (this.sortKey !== key) return ''
       return this.sortAsc ? ' ▲' : ' ▼'
     },
+    changePage(page) {
+      if (page < 1 || page > this.totalPage) return
+      this.currentPage = page
+    },
+    onPageSizeChange() {
+      this.currentPage = 1
+    },
     formatTime(timeStr) {
       if (!timeStr) return ''
       // "2024-01-15 10:30:00" → "2024-01-15 10:30"
       return timeStr.length >= 16 ? timeStr.substring(0, 16) : timeStr
     },
     async cancelMatter(matterId) {
-      if (!confirm('确定要取消此事项吗？')) return
+      if (!await confirm.show({ message: '确定要取消此事项吗？', type: 'warning' })) return
       try {
         const res = await api.cancelMatter(matterId)
         if (res.code === 200) {
@@ -559,7 +626,8 @@ export default {
       this.selectedIds = new Set(this.selectedIds)
     },
     toggleSelectAll(e) {
-      if (e.target.checked) this.filteredList.forEach(m => this.selectedIds.add(m.matterId))
+      const target = this.viewMode === 'timeline' ? this.filteredList : this.pagedList
+      if (e.target.checked) target.forEach(m => this.selectedIds.add(m.matterId))
       else this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
     },
@@ -570,7 +638,7 @@ export default {
         return m && m.matterDelete === 0
       })
       if (ids.length === 0) { toast.info('选中的事项中没有待完成的'); return }
-      if (!confirm(`确定批量完成 ${ids.length} 个事项吗？`)) return
+      if (!await confirm.show(`确定批量完成 ${ids.length} 个事项吗？`)) return
       try {
         const res = await api.batchCompleteMatter(ids)
         if (res.code === 200) { toast.success(res.message); this.selectedIds.clear(); this.loadMatters() }
@@ -584,7 +652,7 @@ export default {
         return m && m.matterDelete === 0
       })
       if (ids.length === 0) { toast.info('选中的事项中没有待完成的'); return }
-      if (!confirm(`确定批量取消 ${ids.length} 个事项吗？`)) return
+      if (!await confirm.show({ message: `确定批量取消 ${ids.length} 个事项吗？`, type: 'warning' })) return
       try {
         const res = await api.batchCancelMatter(ids)
         if (res.code === 200) { toast.success(res.message); this.selectedIds.clear(); this.loadMatters() }
@@ -598,7 +666,7 @@ export default {
         return m && m.matterDelete !== 0
       })
       if (ids.length === 0) { toast.info('选中的事项中没有已取消或已完成的'); return }
-      if (!confirm(`永久删除 ${ids.length} 个事项？不可恢复！`)) return
+      if (!await confirm.show({ message: `永久删除 ${ids.length} 个事项？不可恢复！`, type: 'danger' })) return
       try {
         const res = await api.batchHardDeleteMatter(ids)
         if (res.code === 200) { toast.success(res.message); this.selectedIds.clear(); this.loadMatters() }
@@ -606,7 +674,7 @@ export default {
       } catch (e) { toast.error('操作失败') }
     },
     async hardDeleteMatter(matterId) {
-      if (!confirm('永久删除后不可恢复，确定吗？')) return
+      if (!await confirm.show({ message: '永久删除后不可恢复，确定吗？', type: 'danger' })) return
       try {
         const res = await api.hardDeleteMatter(matterId)
         if (res.code === 200) { toast.success('已永久删除'); this.loadMatters() }
@@ -614,7 +682,7 @@ export default {
       } catch (e) { toast.error('操作失败') }
     },
     async completeMatter(matterId) {
-      if (!confirm('确定要将此事项标记为已完成吗？')) return
+      if (!await confirm.show('确定要将此事项标记为已完成吗？')) return
       try {
         const res = await api.completeMatter(matterId)
         if (res.code === 200) {

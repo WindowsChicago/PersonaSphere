@@ -6,15 +6,17 @@
       </transition>
     </router-view>
     <ToastContainer />
+    <ConfirmDialog />
   </div>
 </template>
 
 <script>
 import ToastContainer from './components/ToastContainer.vue'
+import ConfirmDialog from './components/ConfirmDialog.vue'
 
 export default {
   name: 'App',
-  components: { ToastContainer },
+  components: { ToastContainer, ConfirmDialog },
   mounted() {
     // 全局阻止 Android 长按图片弹出"保存图片"上下文菜单
     // （iOS 由 CSS -webkit-touch-callout 控制）

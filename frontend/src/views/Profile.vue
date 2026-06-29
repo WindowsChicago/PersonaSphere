@@ -339,6 +339,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { confirm } from '../utils/confirm'
 import { theme, PRESET_COLORS, resetTheme as resetThemeAction, setAccentColor as setColor, getEffectiveWallpaper, clearUserTheme, getWeatherSettings, loadUserSettings, getSunriseInfo, autoDetectLocation } from '../store/theme'
 
 export default {
@@ -475,7 +476,7 @@ export default {
       }
     },
     async resetAvatar() {
-      if (!confirm('确定重置为默认头像吗？')) return
+      if (!await confirm.show('确定重置为默认头像吗？')) return
       this.resetting = true
       try {
         const res = await api.resetUserAvatar(this.userId)
@@ -496,8 +497,8 @@ export default {
     },
     async handleDeleteAccount() {
       if (!this.deletePwd) { toast.error('请输入密码'); return }
-      if (!confirm('注销后所有数据将永久删除，不可恢复！确定继续吗？')) return
-      if (!confirm('最后一次确认：真的要注销账户吗？')) return
+      if (!await confirm.show({ message: '注销后所有数据将永久删除，不可恢复！确定继续吗？', type: 'danger' })) return
+      if (!await confirm.show({ message: '最后一次确认：真的要注销账户吗？', type: 'danger' })) return
       this.deleting = true
       try {
         const res = await api.deleteAccount(this.userId, this.deletePwd)
@@ -714,7 +715,7 @@ export default {
       if (hasSettings) msg += '• 个性设置\n'
       msg += '\n此操作不可撤销！'
 
-      if (!confirm(msg)) { e.target.value = ''; return }
+      if (!await confirm.show({ message: msg, type: 'danger' })) { e.target.value = ''; return }
 
       this.restoring = true
       try {
@@ -778,7 +779,7 @@ export default {
         e.target.value = ''; return
       }
 
-      if (!confirm('确定用备份中的个性设置覆盖当前设置吗？')) {
+      if (!await confirm.show('确定用备份中的个性设置覆盖当前设置吗？')) {
         e.target.value = ''; return
       }
 
@@ -838,7 +839,7 @@ export default {
       msg += `• ${m} 个事项\n`
       msg += '\n个性设置不会被修改。此操作不可撤销！'
 
-      if (!confirm(msg)) { e.target.value = ''; return }
+      if (!await confirm.show({ message: msg, type: 'danger' })) { e.target.value = ''; return }
 
       this.restoring = true
       try {
@@ -888,7 +889,7 @@ export default {
         toast.error('请选择 .vcf 格式的文件')
         return
       }
-      if (!confirm(`确定从 "${file.name}" 导入联系人吗？\n\n导入将跳过缺少姓名或电话的条目。`)) {
+      if (!await confirm.show({ message: `确定从 "${file.name}" 导入联系人吗？\n\n导入将跳过缺少姓名或电话的条目。`, type: 'info' })) {
         // 重置 input 以允许重复选同一文件
         e.target.value = ''
         return

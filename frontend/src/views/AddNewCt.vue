@@ -121,6 +121,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { confirm } from '../utils/confirm'
 import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
 
 export default {
@@ -294,7 +295,7 @@ export default {
       } catch (e) { toast.error('更新失败') }
     },
     async deleteGroup(groupId) {
-      if (!confirm('确定删除该分组吗？')) return
+      if (!await confirm.show({ message: '确定删除该分组吗？', type: 'warning' })) return
       try {
         const res = await api.deleteGroup(groupId)
         if (res.code === 200) {
@@ -344,7 +345,7 @@ export default {
       // 检测到重复时弹窗确认
       if (this.duplicateInfo && this.duplicateInfo.length > 0) {
         const names = this.duplicateInfo.map(d => d.ctName + '(' + d.ctPhone + ')').join('、')
-        if (!confirm(`已存在同名同电话的联系人：${names}\n\n确定要继续添加吗？`)) {
+        if (!await confirm.show(`已存在同名同电话的联系人：${names}\n\n确定要继续添加吗？`)) {
           return
         }
       }

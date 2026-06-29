@@ -169,6 +169,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { confirm } from '../utils/confirm'
 import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
 
 export default {
@@ -349,7 +350,7 @@ export default {
     },
     /** 删除分组 */
     async deleteGroup(groupId) {
-      if (!confirm('确定删除该分组吗？分组下的联系人不会被删除。')) return
+      if (!await confirm.show({ message: '确定删除该分组吗？分组下的联系人不会被删除。', type: 'warning' })) return
       try {
         const res = await api.deleteGroup(groupId)
         if (res.code === 200) {
@@ -439,7 +440,7 @@ export default {
       // 检测到重复时弹窗确认
       if (this.duplicateInfo && this.duplicateInfo.length > 0) {
         const names = this.duplicateInfo.map(d => d.ctName + '(' + d.ctPhone + ')').join('、')
-        if (!confirm(`已存在同名同电话的联系人：${names}\n\n确定要继续更新吗？`)) {
+        if (!await confirm.show(`已存在同名同电话的联系人：${names}\n\n确定要继续更新吗？`)) {
           return
         }
       }
@@ -481,7 +482,7 @@ export default {
     },
     /** 重置联系人头像为默认图标 */
     async resetContactAvatar() {
-      if (!confirm('确定重置为默认头像吗？')) return
+      if (!await confirm.show('确定重置为默认头像吗？')) return
       try {
         const res = await api.resetContactAvatar(this.ctId)
         if (res.code === 200) {

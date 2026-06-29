@@ -158,17 +158,19 @@
               <option :value="10">10条/页</option>
               <option :value="20">20条/页</option>
               <option :value="50">50条/页</option>
+              <option :value="-1">全部</option>
             </select>
-            <button v-if="!searchKeyword.trim()" :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
-            <button
-              v-if="!searchKeyword.trim()"
-              v-for="p in pageNumbers"
-              :key="p"
-              :class="{ active: p === currentPage }"
-              @click="changePage(p)"
-            >{{ p }}</button>
-            <button v-if="!searchKeyword.trim()" :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
-            <span v-if="!searchKeyword.trim()" class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
+            <template v-if="!searchKeyword.trim() && pageSize !== -1">
+              <button :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
+              <button
+                v-for="p in pageNumbers"
+                :key="p"
+                :class="{ active: p === currentPage }"
+                @click="changePage(p)"
+              >{{ p }}</button>
+              <button :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
+              <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
+            </template>
           </div>
         </div>
       </div>
@@ -180,6 +182,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { confirm } from '../utils/confirm'
 import { hapticLongPress, hapticClear } from '../utils/haptic'
 import { setMultiSelectBar, hideMultiSelectBar } from '../store/multiSelect'
 
@@ -292,6 +295,7 @@ export default {
       this.$router.push('/Login')
       return
     }
+    if (this.isMobile) this.pageSize = -1
     this.loadContacts()
     this.loadGroups()
     window.addEventListener('resize', this.handleResize)
@@ -437,7 +441,7 @@ export default {
       this.$router.push({ path: '/Matter', query: { ctId } })
     },
     async blockContact(ctId) {
-      if (!confirm('确定要将此联系人加入黑名单吗？')) return
+      if (!await confirm.show({ message: '确定要将此联系人加入黑名单吗？', type: 'warning' })) return
       try {
         const res = await api.blockContact(ctId)
         if (res.code === 200) {
@@ -470,7 +474,7 @@ export default {
     },
     async batchBlock() {
       if (this.selectedIds.size === 0) return
-      if (!confirm(`确定批量屏蔽 ${this.selectedIds.size} 个联系人吗？`)) return
+      if (!await confirm.show({ message: `确定批量屏蔽 ${this.selectedIds.size} 个联系人吗？`, type: 'warning' })) return
       try {
         const res = await api.batchBlock([...this.selectedIds])
         if (res.code === 200) {
@@ -483,7 +487,7 @@ export default {
     async batchFavorite(favorite) {
       if (this.selectedIds.size === 0) return
       const action = favorite ? '收藏' : '取消收藏'
-      if (!confirm(`确定批量${action} ${this.selectedIds.size} 个联系人吗？`)) return
+      if (!await confirm.show(`确定批量${action} ${this.selectedIds.size} 个联系人吗？`)) return
       try {
         const res = await api.batchFavorite([...this.selectedIds], favorite)
         if (res.code === 200) {

@@ -132,6 +132,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { confirm } from '../utils/confirm'
 import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
 
 export default {
@@ -312,7 +313,7 @@ export default {
       }
     },
     async completeMatter() {
-      if (!confirm('确定要将此事项标记为已完成吗？')) return
+      if (!await confirm.show('确定要将此事项标记为已完成吗？')) return
       try {
         const res = await api.completeMatter(this.matterId)
         if (res.code === 200) {
@@ -326,7 +327,7 @@ export default {
       }
     },
     async cancelMatter() {
-      if (!confirm('确定要取消此事项吗？')) return
+      if (!await confirm.show({ message: '确定要取消此事项吗？', type: 'warning' })) return
       try {
         const res = await api.cancelMatter(this.matterId)
         if (res.code === 200) {

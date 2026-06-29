@@ -180,6 +180,8 @@ public class DBUtil {
             LOGGER.warn("getTotalContactPage: userId参数为空");
             return 0;
         }
+        // "全部"模式：返回1页
+        if (pageSize == -1) return 1;
         if (pageSize <= 0) {
             pageSize = 6;
         }
@@ -223,6 +225,39 @@ public class DBUtil {
             return contactList;
         }
         if (page < 1) page = 1;
+        if (pageSize == -1) {
+            // "全部"模式：不分页，查询所有数据
+            Connection conn = null;
+            PreparedStatement ps = null;
+            ResultSet rs = null;
+            try {
+                conn = getConnection();
+                String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
+                             "FROM contact_info c " +
+                             "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
+                             "WHERE c.user_id = ? AND c.ct_delete = ? " +
+                             "ORDER BY c.ct_favorite DESC, c.ct_id";
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, userId.trim());
+                ps.setInt(2, ctDelete);
+                rs = ps.executeQuery();
+                while (rs.next()) {
+                    Contact contact = new Contact();
+                    contact.setCtId(rs.getString("ct_id"));
+                    contact.setCtName(rs.getString("ct_name"));
+                    contact.setCtMf(rs.getString("ct_mf"));
+                    contact.setCtPhone(rs.getString("ct_phone"));
+                    contact.setCtFavorite(rs.getInt("ct_favorite"));
+                    contact.setPicName(rs.getString("pic_name"));
+                    contactList.add(contact);
+                }
+            } catch (SQLException e) {
+                LOGGER.error("getContact查询异常, userId: {}", userId, e);
+            } finally {
+                closeResources(conn, ps, rs);
+            }
+            return contactList;
+        }
         if (pageSize <= 0) pageSize = 6;
         Connection conn = null;
         PreparedStatement ps = null;
@@ -2571,6 +2606,37 @@ public class DBUtil {
         if (userId == null || userId.trim().isEmpty() || groupId == null || groupId.trim().isEmpty()) return list;
         if (page < 1) page = 1;
         if (pageSize <= 0) pageSize = 6;
+        // "全部"模式：不分页
+        if (pageSize == -1) {
+            Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+            try {
+                conn = getConnection();
+                String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
+                             "FROM contact_info c " +
+                             "INNER JOIN contact_group cg ON c.ct_id = cg.ct_id " +
+                             "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
+                             "WHERE c.user_id = ? AND c.ct_delete = ? AND cg.group_id = ? " +
+                             "ORDER BY c.ct_favorite DESC, c.ct_id";
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, userId.trim());
+                ps.setInt(2, ctDelete);
+                ps.setString(3, groupId.trim());
+                rs = ps.executeQuery();
+                while (rs.next()) {
+                    Contact ct = new Contact();
+                    ct.setCtId(rs.getString("ct_id"));
+                    ct.setCtName(rs.getString("ct_name"));
+                    ct.setCtMf(rs.getString("ct_mf"));
+                    ct.setCtPhone(rs.getString("ct_phone"));
+                    ct.setCtFavorite(rs.getInt("ct_favorite"));
+                    ct.setPicName(rs.getString("pic_name"));
+                    list.add(ct);
+                }
+            } catch (SQLException e) {
+                LOGGER.error("getContactsByGroup查询异常", e);
+            } finally { closeResources(conn, ps, rs); }
+            return list;
+        }
         Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
         try {
             conn = getConnection();

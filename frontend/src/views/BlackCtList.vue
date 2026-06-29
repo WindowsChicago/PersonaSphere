@@ -137,17 +137,19 @@
               <option :value="10">10条/页</option>
               <option :value="20">20条/页</option>
               <option :value="50">50条/页</option>
+              <option :value="-1">全部</option>
             </select>
-            <button v-if="!searchKeyword.trim()" :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
-            <button
-              v-if="!searchKeyword.trim()"
-              v-for="p in pageNumbers"
-              :key="p"
-              :class="{ active: p === currentPage }"
-              @click="changePage(p)"
-            >{{ p }}</button>
-            <button v-if="!searchKeyword.trim()" :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
-            <span v-if="!searchKeyword.trim()" class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
+            <template v-if="!searchKeyword.trim() && pageSize !== -1">
+              <button :disabled="currentPage <= 1" @click="changePage(currentPage - 1)">上一页</button>
+              <button
+                v-for="p in pageNumbers"
+                :key="p"
+                :class="{ active: p === currentPage }"
+                @click="changePage(p)"
+              >{{ p }}</button>
+              <button :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
+              <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
+            </template>
           </div>
         </div>
       </div>
@@ -157,6 +159,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { confirm } from '../utils/confirm'
 import { hapticLongPress, hapticClear } from '../utils/haptic'
 import { setMultiSelectBar, hideMultiSelectBar } from '../store/multiSelect'
 
@@ -242,6 +245,7 @@ export default {
       this.$router.push('/Login')
       return
     }
+    if (this.isMobile) this.pageSize = -1
     this.loadBlackList()
     window.addEventListener('resize', this.handleResize)
   },
@@ -330,7 +334,7 @@ export default {
       this.$router.push({ path: '/DetailCt', query: { ctId, ctDelete: 1 } })
     },
     async restoreContact(ctId) {
-      if (!confirm('确定要还原此联系人吗？')) return
+      if (!await confirm.show('确定要还原此联系人吗？')) return
       try {
         const res = await api.restoreContact(ctId)
         if (res.code === 200) {
@@ -354,8 +358,8 @@ export default {
       this.selectedIds = new Set(this.selectedIds)
     },
     async hardDelete(ctId) {
-      if (!confirm('永久删除后不可恢复，确定吗？')) return
-      if (!confirm('再次确认：此操作不可撤销！')) return
+      if (!await confirm.show({ message: '永久删除后不可恢复，确定吗？', type: 'danger' })) return
+      if (!await confirm.show({ message: '再次确认：此操作不可撤销！', type: 'danger' })) return
       try {
         const res = await api.hardDeleteContact(ctId)
         if (res.code === 200) {
@@ -368,8 +372,8 @@ export default {
     },
     async batchHardDelete() {
       if (this.selectedIds.size === 0) return
-      if (!confirm(`永久删除 ${this.selectedIds.size} 个联系人？此操作不可恢复！`)) return
-      if (!confirm('再次确认：批量永久删除不可撤销！')) return
+      if (!await confirm.show({ message: `永久删除 ${this.selectedIds.size} 个联系人？此操作不可恢复！`, type: 'danger' })) return
+      if (!await confirm.show({ message: '再次确认：批量永久删除不可撤销！', type: 'danger' })) return
       try {
         const res = await api.batchHardDelete([...this.selectedIds])
         if (res.code === 200) {
@@ -381,7 +385,7 @@ export default {
     },
     async batchRestore() {
       if (this.selectedIds.size === 0) return
-      if (!confirm(`确定批量还原 ${this.selectedIds.size} 个联系人吗？`)) return
+      if (!await confirm.show(`确定批量还原 ${this.selectedIds.size} 个联系人吗？`)) return
       try {
         const res = await api.batchRestore([...this.selectedIds])
         if (res.code === 200) {
