@@ -25,4 +25,20 @@ const routes = [
 ]
 
 const router = createRouter({ history: createWebHistory(), routes })
+
+// =============================================
+// 路由守卫 — 未登录时自动跳转登录页
+// =============================================
+router.beforeEach((to, from, next) => {
+  const publicPages = ['/Login', '/Register']
+  const authRequired = !publicPages.includes(to.path) && to.path !== '/'
+  const token = sessionStorage.getItem('token')
+
+  if (authRequired && !token) {
+    next('/Login')
+  } else {
+    next()
+  }
+})
+
 export default router

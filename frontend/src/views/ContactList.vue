@@ -35,7 +35,7 @@
                 <option value="ctPhone">按电话</option>
                 <option value="ctMf">按性别</option>
               </select>
-              <button class="btn btn-sm btn-secondary" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑' : '↓' }}</button>
+              <button class="btn btn-sm btn-secondary" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
             </template>
           </div>
         </div>
@@ -180,6 +180,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { hapticLongPress, hapticClear } from '../utils/haptic'
 import { setMultiSelectBar, hideMultiSelectBar } from '../store/multiSelect'
 
 export default {
@@ -525,6 +526,8 @@ export default {
       this._lpTimer = setTimeout(() => {
         this.multiSelectMode = true
         this.toggleSelect(id)
+        // 触觉反馈：长按进入多选模式
+        hapticLongPress()
         this._fromPopState = false
         history.pushState({ multiSelect: true }, '')
         this._onPopState = () => {
@@ -542,6 +545,7 @@ export default {
       this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
       hideMultiSelectBar()
+      hapticClear()
       if (this._onPopState) {
         window.removeEventListener('popstate', this._onPopState)
         this._onPopState = null
@@ -919,7 +923,7 @@ td:nth-child(2) {
 /* 液态玻璃：大圆角胶囊卡片，与标题栏/底部栏风格一致 */
 .theme-liquid-glass .mobile-contact-card {
   background: transparent;
-  border: 1px solid rgba(255,255,255,0.18);
+  border: 1px solid rgba(0,0,0,0.16);
   border-radius: 999px;
   margin-bottom: 4px;
   position: relative;
@@ -948,7 +952,7 @@ td:nth-child(2) {
 }
 .theme-liquid-glass.dark-mode .mobile-contact-card {
   background: transparent;
-  border-color: rgba(255,255,255,0.06);
+  border-color: rgba(255,255,255,0.2);
 }
 .theme-liquid-glass.dark-mode .mobile-contact-card::after {
   background: rgba(255,255,255,0.08);
@@ -1045,9 +1049,6 @@ td:nth-child(2) {
     flex-shrink: 0;
     min-height: 34px;
   }
-
-  /* 手机端：搜索栏按钮隐藏文字，仅显示图标 */
-  .search-bar .btn-text { display: none; }
 
   /* 手机端：分页简化 */
   .pagination {

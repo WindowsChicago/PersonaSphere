@@ -23,6 +23,8 @@ public class Matter {
     private String repeatType;
     /** 重复结束日期 */
     private String repeatEnd;
+    /** 是否为重复规则展开的虚拟实例（仅前端展示用） */
+    private boolean recurringInstance;
 
     public Matter() {}
 
@@ -49,4 +51,7 @@ public class Matter {
 
     public String getRepeatEnd() { return repeatEnd; }
     public void setRepeatEnd(String repeatEnd) { this.repeatEnd = repeatEnd; }
+
+    public boolean isRecurringInstance() { return recurringInstance; }
+    public void setRecurringInstance(boolean recurringInstance) { this.recurringInstance = recurringInstance; }
 }

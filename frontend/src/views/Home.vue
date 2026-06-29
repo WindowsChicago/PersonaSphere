@@ -227,6 +227,7 @@
 import api from '../api'
 import { theme, getWeatherSettings, saveWeatherSettings } from '../store/theme'
 import { getWeatherIcon } from '../utils/weatherIcons'
+import { hapticLongPress, hapticLight } from '../utils/haptic'
 import { requestPermission, checkAndNotify, checkBirthdayNotify } from '../utils/notification'
 
 export default {
@@ -510,6 +511,8 @@ export default {
       this.longPressTriggered = false
       this.longPressTimer = setTimeout(() => {
         this.longPressTriggered = true
+        // 触觉反馈：长按打开城市管理
+        hapticLongPress()
         this.openCityPicker()
       }, 500)
     },

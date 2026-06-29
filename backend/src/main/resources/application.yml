@@ -30,3 +30,12 @@ page:
 # 高德开放平台
 amap:
   key: 508affd2c8593966b846ab1df76b02ba
+
+# =============================================
+# JWT 配置
+# =============================================
+jwt:
+  # JWT 签名密钥（生产环境请修改为足够长的随机字符串，至少 256 位 / 32 字符）
+  secret: MyContactsManagerSecretKey2024ForJWTTokenGeneration!
+  # Token 过期时间（毫秒），默认 24 小时
+  expiration: 86400000

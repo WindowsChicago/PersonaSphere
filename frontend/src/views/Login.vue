@@ -117,18 +117,31 @@
       </div>
     </transition>
 
+    <!-- 装饰性玻璃浮动元素 -->
+    <div class="lg-decoration">
+      <div class="lg-blob lg-blob-1"></div>
+      <div class="lg-blob lg-blob-2"></div>
+      <div class="lg-blob lg-blob-3"></div>
+      <div class="lg-blob lg-blob-4"></div>
+    </div>
+
     <div class="lg-login-bg">
       <div class="lg-login-card">
-        <!-- 应用图标 -->
-        <div class="lg-card-icon">
-          <svg viewBox="0 0 48 48" fill="none">
-            <circle cx="24" cy="15" r="8" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M10 40c0-8 6.3-14 14-14s14 6 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-          </svg>
+        <!-- 品牌标识区域 -->
+        <div class="lg-brand">
+          <div class="lg-brand-icon">
+            <svg viewBox="0 0 48 48" fill="none">
+              <circle cx="24" cy="15" r="9" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M9 40c0-9 6.7-15 15-15s15 6 15 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h1 class="lg-brand-title">联系人管理系统</h1>
+          <p class="lg-brand-subtitle">Contact Management System</p>
+
         </div>
 
-        <h1 class="lg-card-title">登录</h1>
-        <p class="lg-card-desc">欢迎回来</p>
+        <!-- 登录表单头部 -->
+        <h2 class="lg-card-title">登 录</h2>
 
         <div v-if="errorMsg" class="lg-error">{{ errorMsg }}</div>
 
@@ -206,7 +219,7 @@ export default {
     }
   },
   created() {
-    // 读取记住的登录信息
+    // 读取记住的登录信息，自动填充表单（仍需点击登录按钮）
     const savedId = localStorage.getItem('rememberedUserId')
     const savedPwd = localStorage.getItem('rememberedPassword')
     if (savedId) {
@@ -237,12 +250,11 @@ export default {
       try {
         const res = await api.login(this.userId.trim(), this.password.trim())
         if (res.code === 200) {
-          // 保存用户信息到sessionStorage
+          // 保存 JWT Token 与用户信息到 sessionStorage
+          sessionStorage.setItem('token', res.data.token)
           sessionStorage.setItem('userId', res.data.userId)
           sessionStorage.setItem('userPic', res.data.userPic || 'default.png')
-          // 从服务端加载当前账户的个性化设置（主题、天气城市等）
-          await loadUserSettings(res.data.userId)
-          // 记住登录
+          // 记住登录 — 自动填充表单，仍需点击登录按钮
           if (this.rememberMe) {
             localStorage.setItem('rememberedUserId', this.userId.trim())
             localStorage.setItem('rememberedPassword', this.password)
@@ -250,7 +262,23 @@ export default {
             localStorage.removeItem('rememberedUserId')
             localStorage.removeItem('rememberedPassword')
           }
-          // 播放登录成功动画，然后跳转
+          // 记录当前主题快照，用于检测是否发生了主题切换
+          const prevTheme = {
+            accentColor: theme.accentColor,
+            themeMode: theme.themeMode,
+            darkMode: theme.darkMode
+          }
+          // 先加载账户设置，主题切换在遮罩之前完成
+          await loadUserSettings(res.data.userId)
+          // 检测主题是否变化（切换了不同设置的账户）
+          const themeChanged =
+            theme.accentColor !== prevTheme.accentColor ||
+            theme.themeMode !== prevTheme.themeMode ||
+            theme.darkMode !== prevTheme.darkMode
+          // 若主题已变化，延长停留时间让用户感知不到切换过程
+          const settleDelay = themeChanged ? 600 : 0
+          await new Promise(r => setTimeout(r, settleDelay))
+          // 显示全屏登录成功遮罩
           this.loading = false
           this.loginSuccess = true
           setTimeout(() => {
@@ -1004,12 +1032,71 @@ export default {
   position: relative;
 }
 
+/* --- 装饰性玻璃浮动元素 --- */
+.lg-decoration {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.lg-blob {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.35;
+  filter: blur(calc(40px * var(--glass-blur-scale)));
+  will-change: transform;
+}
+
+.lg-blob-1 {
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle, var(--theme-primary) 0%, transparent 70%);
+  top: -80px;
+  left: -60px;
+  animation: lgBlobFloat1 18s ease-in-out infinite;
+  opacity: 0.25;
+}
+
+.lg-blob-2 {
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--theme-primary), #fff 30%) 0%, transparent 70%);
+  bottom: -40px;
+  right: -40px;
+  animation: lgBlobFloat2 22s ease-in-out infinite;
+  opacity: 0.2;
+}
+
+.lg-blob-3 {
+  width: 200px;
+  height: 200px;
+  background: radial-gradient(circle, var(--theme-primary) 0%, transparent 70%);
+  top: 40%;
+  left: -80px;
+  animation: lgBlobFloat3 20s ease-in-out infinite;
+  opacity: 0.15;
+}
+
+.lg-blob-4 {
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--theme-primary), #000 20%) 0%, transparent 70%);
+  top: 10%;
+  right: -50px;
+  animation: lgBlobFloat4 25s ease-in-out infinite;
+  opacity: 0.15;
+}
+
 .lg-login-bg {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
+  position: relative;
+  z-index: 1;
 }
 
 /* --- 玻璃卡片 --- */
@@ -1055,35 +1142,79 @@ export default {
   pointer-events: none;
 }
 
-/* --- 应用图标 --- */
-.lg-card-icon {
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 18px;
-  color: var(--theme-primary);
-  animation: lgIconFloat 4s ease-in-out infinite;
+/* ============================================
+   品牌区域
+   ============================================ */
+.lg-brand {
+  text-align: center;
+  margin-bottom: 8px;
 }
 
-.lg-card-icon svg {
+.lg-brand-icon {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 12px;
+  color: var(--theme-primary);
+  animation: lgIconFloat 5s ease-in-out infinite;
+  position: relative;
+}
+
+.lg-brand-icon::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--theme-primary-glass) 0%, transparent 70%);
+  animation: lgIconGlow 3s ease-in-out infinite alternate;
+}
+
+.lg-brand-icon svg {
   width: 100%;
   height: 100%;
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 2px 8px var(--theme-primary-glow));
+}
+
+.lg-brand-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 4px;
+  letter-spacing: 3px;
+}
+
+.lg-brand-subtitle {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0 0 16px;
+  letter-spacing: 1.5px;
+  font-weight: 300;
+}
+
+.lg-brand-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 20px;
 }
 
 /* --- 标题 --- */
 .lg-card-title {
   text-align: center;
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 500;
   color: var(--text-primary);
-  margin: 0 0 6px;
-  letter-spacing: 2px;
+  margin: 0 0 4px;
+  letter-spacing: 4px;
 }
 
 .lg-card-desc {
   text-align: center;
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-secondary);
-  margin: 0 0 28px;
+  margin: 0 0 24px;
 }
 
 /* --- 错误提示（玻璃风格） --- */
@@ -1396,6 +1527,39 @@ export default {
   50%      { transform: translateY(-4px); }
 }
 
+/* --- 图标光晕动画 --- */
+@keyframes lgIconGlow {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(1.2); opacity: 0.8; }
+}
+
+/* --- 玻璃浮动元素动画 --- */
+@keyframes lgBlobFloat1 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(60px, 40px) scale(1.1); }
+  50% { transform: translate(30px, 80px) scale(0.95); }
+  75% { transform: translate(80px, 20px) scale(1.05); }
+}
+
+@keyframes lgBlobFloat2 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  25% { transform: translate(-50px, -30px) scale(1.08); }
+  50% { transform: translate(-80px, -60px) scale(0.92); }
+  75% { transform: translate(-30px, -50px) scale(1.05); }
+}
+
+@keyframes lgBlobFloat3 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(40px, -30px) scale(1.12); }
+  66% { transform: translate(-20px, 40px) scale(0.9); }
+}
+
+@keyframes lgBlobFloat4 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(-40px, 30px) scale(0.95); }
+  66% { transform: translate(-60px, -20px) scale(1.1); }
+}
+
 /* --- 导航离开 --- */
 .lg-login.nav-out .lg-login-card {
   animation: lgCardOut 0.35s cubic-bezier(0.55, 0, 1, 0.45) both;
@@ -1427,11 +1591,11 @@ export default {
   .lg-login-bg {
     padding: 16px;
     align-items: flex-start;
-    padding-top: 60px;
+    padding-top: 50px;
   }
 
   .lg-login-card {
-    padding: 32px 22px 28px;
+    padding: 28px 20px 24px;
     border-radius: 28px;
   }
 
@@ -1439,12 +1603,52 @@ export default {
     border-radius: 28px;
   }
 
+  /* 手机端缩小装饰 blob */
+  .lg-blob-1 {
+    width: 200px;
+    height: 200px;
+    top: -40px;
+    left: -40px;
+  }
+
+  .lg-blob-2 {
+    width: 160px;
+    height: 160px;
+    bottom: -20px;
+    right: -20px;
+  }
+
+  .lg-blob-3,
+  .lg-blob-4 {
+    display: none;
+  }
+
+  /* 品牌区域微调 */
+  .lg-brand-icon {
+    width: 48px;
+    height: 48px;
+  }
+
+  .lg-brand-title {
+    font-size: 18px;
+    letter-spacing: 2px;
+  }
+
+  .lg-brand-subtitle {
+    font-size: 11px;
+    margin-bottom: 12px;
+  }
+
+  .lg-brand-divider {
+    margin-bottom: 16px;
+  }
+
   .lg-card-title {
-    font-size: 23px;
+    font-size: 20px;
   }
 
   .lg-card-desc {
-    margin-bottom: 22px;
+    margin-bottom: 20px;
   }
 
   .lg-input {
@@ -1492,6 +1696,27 @@ export default {
   background: rgba(255,255,255,0.06);
   border-color: rgba(255,255,255,0.08);
 }
+
+/* 深色模式下的玻璃装饰 blob */
+.dark-mode .lg-blob-1 {
+  opacity: 0.3;
+}
+
+.dark-mode .lg-blob-2 {
+  opacity: 0.25;
+}
+
+.dark-mode .lg-blob-3,
+.dark-mode .lg-blob-4 {
+  opacity: 0.2;
+}
+
+/* 深色模式品牌图标光晕 */
+.dark-mode .lg-brand-icon::after {
+  background: radial-gradient(circle, var(--theme-primary-glass-heavy) 0%, transparent 70%);
+}
+
+
 
 .dark-mode .lg-input-wrap:focus-within {
   background: rgba(255,255,255,0.1);

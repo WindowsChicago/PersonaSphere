@@ -4,10 +4,13 @@ import com.contacts.model.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 import java.sql.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +29,9 @@ public class DBUtil {
 
     @Autowired
     private SqlDialect dialect;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     /**
      * 获取数据库连接
@@ -1410,10 +1416,11 @@ public class DBUtil {
     // =============================================
     /**
      * 获取指定用户某年某月的所有事项（含联系人姓名），用于日历展示
+     * 自动展开重复事项（daily/weekly/monthly/yearly），生成虚拟实例
      * @param userId 用户ID
      * @param year 年份
      * @param month 月份（1-12）
-     * @return 当月事项列表
+     * @return 当月事项列表（含展开的重复事项虚拟实例）
      */
     public List<Matter> getMattersByMonth(String userId, int year, int month) {
         List<Matter> matterList = new ArrayList<>();
@@ -1423,27 +1430,43 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            // matter_time 格式为 YYYY-MM-DD HH:MM:SS，用字符串前缀匹配
             String prefix = String.format("%04d-%02d", year, month);
-            String sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
-                         "FROM matter_info m " +
-                         "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
-                         "WHERE c.user_id = ? AND m.matter_time LIKE ? " +
-                         "ORDER BY m.matter_time";
-            ps = conn.prepareStatement(sql);
+            String firstDay = prefix + "-01";
+            String lastDay = prefix + "-" + String.format("%02d", getDaysInMonth(year, month));
+
+            // ── 1. 查询当月原始事项（matter_time 在本月） ──
+            String sql1 = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
+                          "FROM matter_info m " +
+                          "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                          "WHERE c.user_id = ? AND m.matter_time LIKE ? " +
+                          "ORDER BY m.matter_time";
+            ps = conn.prepareStatement(sql1);
             ps.setString(1, userId.trim());
             ps.setString(2, prefix + "%");
             rs = ps.executeQuery();
             while (rs.next()) {
-                Matter matter = new Matter();
-                matter.setMatterId(rs.getString("matter_id"));
-                matter.setCtId(rs.getString("ct_id"));
-                matter.setMatterTime(rs.getString("matter_time"));
-                matter.setMatter(rs.getString("matter"));
-                matter.setMatterDelete(rs.getInt("matter_delete"));
-                matter.setCtName(rs.getString("ct_name"));
-                matter.setRepeatType(rs.getString("repeat_type"));
-                matter.setRepeatEnd(rs.getString("repeat_end"));
+                Matter matter = mapMatter(rs);
+                matterList.add(matter);
+            }
+            closeResources(null, ps, rs);
+
+            // ── 2. 查询当月之前开始、在本月仍有重复的事项 ──
+            String sql2 = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
+                          "FROM matter_info m " +
+                          "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
+                          "WHERE c.user_id = ? " +
+                          "  AND m.repeat_type IS NOT NULL AND m.repeat_type != '' AND m.repeat_type != 'none' " +
+                          "  AND (m.repeat_end IS NULL OR m.repeat_end >= ?) " +
+                          "  AND m.matter_time < ? " +
+                          "ORDER BY m.matter_time";
+            ps = conn.prepareStatement(sql2);
+            ps.setString(1, userId.trim());
+            ps.setString(2, firstDay);
+            ps.setString(3, firstDay);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Matter matter = mapMatter(rs);
+                // 避免与第一批次重复（理论上不会，因为 matter_time < firstDay）
                 matterList.add(matter);
             }
         } catch (SQLException e) {
@@ -1451,7 +1474,136 @@ public class DBUtil {
         } finally {
             closeResources(conn, ps, rs);
         }
-        return matterList;
+        // ── 3. 展开重复事项，生成当月虚拟实例 ──
+        return expandRecurringMatters(matterList, year, month);
+    }
+
+    /** 从 ResultSet 映射 Matter 对象 */
+    private Matter mapMatter(ResultSet rs) throws SQLException {
+        Matter matter = new Matter();
+        matter.setMatterId(rs.getString("matter_id"));
+        matter.setCtId(rs.getString("ct_id"));
+        matter.setMatterTime(rs.getString("matter_time"));
+        matter.setMatter(rs.getString("matter"));
+        matter.setMatterDelete(rs.getInt("matter_delete"));
+        matter.setCtName(rs.getString("ct_name"));
+        matter.setRepeatType(rs.getString("repeat_type"));
+        matter.setRepeatEnd(rs.getString("repeat_end"));
+        return matter;
+    }
+
+    /** 获取某月天数 */
+    private int getDaysInMonth(int year, int month) {
+        switch (month) {
+            case 1: case 3: case 5: case 7: case 8: case 10: case 12: return 31;
+            case 4: case 6: case 9: case 11: return 30;
+            case 2: return (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) ? 29 : 28;
+            default: return 30;
+        }
+    }
+
+    /**
+     * 展开重复事项：对有 repeatType 的事项生成当月所有重复日期的虚拟实例
+     */
+    private List<Matter> expandRecurringMatters(List<Matter> matters, int year, int month) {
+        List<Matter> result = new ArrayList<>();
+        LocalDate monthStart = LocalDate.of(year, month, 1);
+        LocalDate monthEnd = monthStart.withDayOfMonth(monthStart.lengthOfMonth());
+
+        for (Matter m : matters) {
+            // 保留原始事项
+            result.add(m);
+
+            String repeatType = m.getRepeatType();
+            if (repeatType == null || repeatType.isEmpty() || "none".equals(repeatType)) continue;
+            if (m.getMatterTime() == null || m.getMatterTime().length() < 10) continue;
+
+            LocalDate startDate;
+            try {
+                startDate = LocalDate.parse(m.getMatterTime().substring(0, 10), DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+            } catch (Exception e) {
+                continue;
+            }
+
+            LocalDate repeatEndDate = null;
+            if (m.getRepeatEnd() != null && !m.getRepeatEnd().trim().isEmpty()) {
+                try {
+                    String re = m.getRepeatEnd().trim();
+                    repeatEndDate = LocalDate.parse(re.length() >= 10 ? re.substring(0, 10) : re, DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+                } catch (Exception e) {
+                    // ignore
+                }
+            }
+
+            // 如果原始日期在月末之后则跳过（还不需要显示）
+            if (startDate.isAfter(monthEnd)) continue;
+            // 如果重复结束日在月初之前则跳过（已过期）
+            if (repeatEndDate != null && repeatEndDate.isBefore(monthStart)) continue;
+
+            String timePart = m.getMatterTime().length() >= 11 ? m.getMatterTime().substring(11) : "00:00:00";
+
+            // 根据 repeatType 生成当月所有匹配日期
+            List<LocalDate> recurDates = generateRecurDates(startDate, repeatType, repeatEndDate, monthStart, monthEnd);
+
+            for (LocalDate rd : recurDates) {
+                if (rd.equals(startDate)) continue; // 原始日期已存在，跳过
+
+                Matter v = new Matter();
+                v.setMatterId(m.getMatterId());
+                v.setCtId(m.getCtId());
+                v.setMatter(m.getMatter());
+                v.setMatterDelete(m.getMatterDelete());
+                v.setCtName(m.getCtName());
+                v.setRepeatType(m.getRepeatType());
+                v.setRepeatEnd(m.getRepeatEnd());
+                v.setMatterTime(rd.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")) + " " + timePart);
+                v.setRecurringInstance(true);
+                result.add(v);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 根据重复类型生成某月内所有匹配的重复日期
+     */
+    private List<LocalDate> generateRecurDates(LocalDate startDate, String repeatType,
+                                                LocalDate repeatEndDate, LocalDate monthStart, LocalDate monthEnd) {
+        List<LocalDate> dates = new ArrayList<>();
+        LocalDate effectiveEnd = (repeatEndDate != null && repeatEndDate.isBefore(monthEnd)) ? repeatEndDate : monthEnd;
+        // 从 startDate 和 monthStart 中取较晚者作为起始
+        LocalDate cursor = startDate.isAfter(monthStart) ? startDate : monthStart;
+        int maxIterations = 500; // 安全上限
+
+        switch (repeatType) {
+            case "daily":
+                while (!cursor.isAfter(effectiveEnd) && maxIterations-- > 0) {
+                    dates.add(cursor);
+                    cursor = cursor.plusDays(1);
+                }
+                break;
+            case "weekly":
+                while (!cursor.isAfter(effectiveEnd) && maxIterations-- > 0) {
+                    dates.add(cursor);
+                    cursor = cursor.plusWeeks(1);
+                }
+                break;
+            case "monthly":
+                while (!cursor.isAfter(effectiveEnd) && maxIterations-- > 0) {
+                    dates.add(cursor);
+                    cursor = cursor.plusMonths(1);
+                }
+                break;
+            case "yearly":
+                while (!cursor.isAfter(effectiveEnd) && maxIterations-- > 0) {
+                    dates.add(cursor);
+                    cursor = cursor.plusYears(1);
+                }
+                break;
+            default:
+                dates.add(startDate);
+        }
+        return dates;
     }
 
     // =============================================
@@ -1490,7 +1642,7 @@ public class DBUtil {
     // =============================================
     // 扩展：注册新用户
     // =============================================
-    /** 注册新用户 */
+    /** 注册新用户（密码使用 BCrypt 加密存储） */
     public boolean addUser(String userId, String password) {
         if (userId == null || userId.trim().isEmpty() || password == null || password.trim().isEmpty()) {
             LOGGER.warn("addUser: 参数为空");
@@ -1503,7 +1655,8 @@ public class DBUtil {
             String sql = "INSERT INTO user_info (user_id, user_password) VALUES (?, ?)";
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
-            ps.setString(2, password.trim());
+            // 使用 BCrypt 对密码进行加密存储
+            ps.setString(2, passwordEncoder.encode(password.trim()));
             int rows = ps.executeUpdate();
             LOGGER.info("addUser: userId={}, 影响行数={}", userId, rows);
             return rows > 0;
@@ -1842,7 +1995,7 @@ public class DBUtil {
         return false;
     }
 
-    /** 修改用户密码 */
+    /** 修改用户密码（新密码使用 BCrypt 加密存储） */
     public boolean updatePassword(String userId, String newPassword) {
         if (userId == null || userId.trim().isEmpty() || newPassword == null) return false;
         Connection conn = null; PreparedStatement ps = null;
@@ -1850,12 +2003,83 @@ public class DBUtil {
             conn = getConnection();
             String sql = "UPDATE user_info SET user_password = ? WHERE user_id = ?";
             ps = conn.prepareStatement(sql);
-            ps.setString(1, newPassword);
+            // 使用 BCrypt 对新密码进行加密
+            ps.setString(1, passwordEncoder.encode(newPassword));
             ps.setString(2, userId.trim());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
             LOGGER.error("updatePassword异常, userId: {}", userId, e);
         } finally { closeResources(conn, ps, null); }
+        return false;
+    }
+
+    // =============================================
+    // 安全增强：密码验证与用户存在性检查
+    // =============================================
+
+    /**
+     * 验证用户密码（兼容 BCrypt 哈希与旧版明文）
+     * 对于旧版明文密码，验证成功后自动升级为 BCrypt 哈希存储
+     *
+     * @param userId      用户ID
+     * @param rawPassword 用户输入的明文密码
+     * @return true 密码正确，false 密码错误
+     */
+    public boolean checkPassword(String userId, String rawPassword) {
+        if (userId == null || userId.trim().isEmpty() || rawPassword == null) {
+            return false;
+        }
+        String storedPassword = getUser(userId);
+        if (storedPassword == null) {
+            return false;
+        }
+
+        // 判断是否为 BCrypt 哈希（BCrypt 哈希以 $2a$、$2b$ 或 $2y$ 开头）
+        if (storedPassword.startsWith("$2a$") || storedPassword.startsWith("$2b$") || storedPassword.startsWith("$2y$")) {
+            // BCrypt 哈希 — 使用匹配器验证
+            boolean matched = passwordEncoder.matches(rawPassword, storedPassword);
+            if (!matched) {
+                LOGGER.warn("checkPassword: 密码验证失败（BCrypt）, userId: {}", userId);
+            }
+            return matched;
+        } else {
+            // 旧版明文密码 — 兼容处理
+            boolean matched = storedPassword.equals(rawPassword);
+            if (matched) {
+                LOGGER.info("checkPassword: 检测到旧版明文密码，自动升级为 BCrypt 哈希, userId: {}", userId);
+                // 自动升级为 BCrypt 哈希
+                updatePassword(userId, rawPassword);
+            } else {
+                LOGGER.warn("checkPassword: 密码验证失败（明文）, userId: {}", userId);
+            }
+            return matched;
+        }
+    }
+
+    /**
+     * 检查用户是否存在
+     * 仅检查用户记录是否存在（不返回密码），用于替代 getUser() 仅做存在性判断的场景
+     *
+     * @param userId 用户ID
+     * @return true 用户存在，false 不存在
+     */
+    public boolean userExists(String userId) {
+        if (userId == null || userId.trim().isEmpty()) return false;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT 1 FROM user_info WHERE user_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            return rs.next();
+        } catch (SQLException e) {
+            LOGGER.error("userExists查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
         return false;
     }
 

@@ -12,7 +12,7 @@ USE ContactsDB;
 -- =============================================
 CREATE TABLE IF NOT EXISTS user_info (
     user_id CHAR(10) NOT NULL PRIMARY KEY,
-    user_password VARCHAR(20) NOT NULL
+    user_password VARCHAR(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- =============================================

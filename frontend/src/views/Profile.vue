@@ -70,18 +70,20 @@
               </div>
             </div>
 
-            <!-- 配色模式 -->
-            <div style="margin-bottom:10px;">
+            <!-- 配色模式（仅 Metro 主题下可选） -->
+            <div v-if="themeStore.themeMode !== 'liquidGlass'" style="margin-bottom:10px;">
               <label class="form-label">配色模式</label>
               <div style="display:flex;gap:8px;">
-                <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;">
-                  <input type="radio" value="colorful" :checked="themeStore.colorMode === 'colorful'" @change="themeStore.colorMode = 'colorful'" />
-                  多彩
-                </label>
-                <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;">
-                  <input type="radio" value="custom" :checked="themeStore.colorMode === 'custom'" @change="themeStore.colorMode = 'custom'" />
-                  自定义
-                </label>
+                <button class="btn btn-sm"
+                  :class="themeStore.colorMode === 'colorful' ? 'btn-primary' : 'btn-secondary'"
+                  @click="themeStore.colorMode = 'colorful'"
+                  style="flex:1;"
+                >多彩</button>
+                <button class="btn btn-sm"
+                  :class="themeStore.colorMode === 'custom' ? 'btn-primary' : 'btn-secondary'"
+                  @click="themeStore.colorMode = 'custom'"
+                  style="flex:1;"
+                >自定义</button>
               </div>
             </div>
 
@@ -94,7 +96,7 @@
                   :style="{ background: c.value, border: themeStore.accentColor === c.value ? '2px solid #fff' : '2px solid transparent', outline: themeStore.accentColor === c.value ? '2px solid '+c.value : 'none', width: '28px', height: '28px', cursor: 'pointer', outlineOffset: '1px', borderRadius: colorBtnRadius }"
                   :title="c.name"
                 ></button>
-                <input type="color" :value="themeStore.accentColor" @input="setAccentColor($event.target.value)"
+                <input type="color" class="profile-custom-color" :value="themeStore.accentColor" @input="setAccentColor($event.target.value)"
                   :style="{ width: '28px', height: '28px', border: 'none', cursor: 'pointer', padding: '0', background: 'none', borderRadius: colorBtnRadius }" title="自定义颜色" />
               </div>
             </div>
@@ -194,13 +196,89 @@
                   <span class="toggle-thumb"></span>
                 </span>
               </label>
-              <div v-if="themeStore.darkModeAuto" style="display:flex;gap:8px;align-items:center;">
+
+              <!-- 自动模式选择 -->
+              <div v-if="themeStore.darkModeAuto" style="margin-top:8px;margin-bottom:10px;">
+                <div style="display:flex;gap:6px;">
+                  <button
+                    class="btn btn-sm"
+                    :class="themeStore.darkModeAutoMode === 'time' ? 'btn-primary' : 'btn-secondary'"
+                    @click="setAutoMode('time')"
+                    style="flex:1;font-size:11px;padding:5px 4px;"
+                  >自定义时间</button>
+                  <button
+                    class="btn btn-sm"
+                    :class="themeStore.darkModeAutoMode === 'sunrise' ? 'btn-primary' : 'btn-secondary'"
+                    @click="setAutoMode('sunrise')"
+                    style="flex:1;font-size:11px;padding:5px 4px;"
+                  >日出日落</button>
+                  <button
+                    class="btn btn-sm"
+                    :class="themeStore.darkModeAutoMode === 'system' ? 'btn-primary' : 'btn-secondary'"
+                    @click="setAutoMode('system')"
+                    style="flex:1;font-size:11px;padding:5px 4px;"
+                  >跟随系统</button>
+                </div>
+              </div>
+
+              <!-- 自定义时间模式 -->
+              <div v-if="themeStore.darkModeAuto && themeStore.darkModeAutoMode === 'time'" style="display:flex;gap:8px;align-items:center;margin-top:6px;">
                 <input type="time" :value="themeStore.darkModeStart" @change="themeStore.darkModeStart = $event.target.value"
                   class="form-input" style="flex:1;padding:6px 10px;font-size:13px;" />
                 <span style="font-size:13px;color:var(--text-muted);">至</span>
                 <input type="time" :value="themeStore.darkModeEnd" @change="themeStore.darkModeEnd = $event.target.value"
                   class="form-input" style="flex:1;padding:6px 10px;font-size:13px;" />
               </div>
+
+              <!-- 日出日落模式 -->
+              <div v-if="themeStore.darkModeAuto && themeStore.darkModeAutoMode === 'sunrise'" style="margin-top:10px;">
+                <div style="display:flex;gap:10px;margin-bottom:10px;">
+                  <div class="sunrise-card">
+                    <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">日出</div>
+                    <div style="font-size:16px;font-weight:600;">{{ sunriseStr }}</div>
+                  </div>
+                  <div class="sunrise-card">
+                    <div style="font-size:11px;color:var(--text-muted);margin-bottom:2px;">日落</div>
+                    <div style="font-size:16px;font-weight:600;">{{ sunsetStr }}</div>
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px;">
+                  <label style="font-size:12px;color:var(--text-muted);white-space:nowrap;"><span v-html="$icons.pin" style="vertical-align:middle;margin-right:2px;"></span> 位置</label>
+                  <input type="number" :value="themeStore.darkModeLat" @change="themeStore.darkModeLat = +$event.target.value"
+                    class="form-input" style="flex:1;padding:5px 8px;font-size:12px;" placeholder="纬度" step="0.0001" />
+                  <input type="number" :value="themeStore.darkModeLng" @change="themeStore.darkModeLng = +$event.target.value"
+                    class="form-input" style="flex:1;padding:5px 8px;font-size:12px;" placeholder="经度" step="0.0001" />
+                  <button class="btn btn-secondary btn-sm" @click="detectLocation" :disabled="locating" style="padding:5px 8px;font-size:11px;">
+                    {{ locating ? '定位中...' : '重新定位' }}
+                  </button>
+                </div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">
+                  夜间时自动切换深色模式
+                </div>
+              </div>
+
+              <!-- 跟随系统模式 -->
+              <div v-if="themeStore.darkModeAuto && themeStore.darkModeAutoMode === 'system'" style="margin-top:8px;">
+                <div style="font-size:12px;color:var(--text-muted);">
+                  深色模式将自动跟随操作系统设置
+                </div>
+              </div>
+            </div>
+
+            <!-- 触控振动反馈（仅手机端显示） -->
+            <div v-if="themeStore.isMobile" style="margin-bottom:14px;">
+              <label class="toggle-switch-label" @click="themeStore.hapticFeedback = !themeStore.hapticFeedback">
+                <span class="toggle-text">
+                  触控振动反馈
+                  <span style="font-size:11px;color:var(--text-muted);font-weight:400;margin-left:4px;">长按/点击振动</span>
+                </span>
+                <span
+                  :class="['toggle-track', themeStore.themeMode === 'metro' ? 'toggle-metro' : 'toggle-ios', { active: themeStore.hapticFeedback }]"
+                  role="switch" :aria-checked="themeStore.hapticFeedback"
+                >
+                  <span class="toggle-thumb"></span>
+                </span>
+              </label>
             </div>
 
             <button class="btn btn-secondary btn-sm" @click="resetTheme">恢复默认主题</button>
@@ -261,7 +339,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
-import { theme, PRESET_COLORS, resetTheme as resetThemeAction, setAccentColor as setColor, getEffectiveWallpaper, clearUserTheme, getWeatherSettings, loadUserSettings } from '../store/theme'
+import { theme, PRESET_COLORS, resetTheme as resetThemeAction, setAccentColor as setColor, getEffectiveWallpaper, clearUserTheme, getWeatherSettings, loadUserSettings, getSunriseInfo, autoDetectLocation } from '../store/theme'
 
 export default {
   name: 'Profile',
@@ -290,6 +368,10 @@ export default {
       exportingVcf: false,
       importingVcf: false,
       wallpaperUploading: false,
+      sunriseStr: '--:--',
+      sunsetStr: '--:--',
+      locating: false,
+      _sunriseTimer: null,
       blurLevelOptions: [
         { value: 'auto', label: '自动', desc: '根据屏幕大小自动选择模糊等级' },
         { value: 'high', label: '高', desc: '强模糊 (卡片 blur 44px)，磨砂质感最佳' },
@@ -338,8 +420,26 @@ export default {
     this.avatarUrl = this.userPic ? `/uploads/${this.userPic}` : (this.defaultAvatar || '')
   },
   mounted() {
+    this._updateSunriseInfo()
+    // 定时刷新
+    this._mountedTimer = setInterval(() => {
+      this._updateSunriseInfo()
+    }, 60000)
+    // 监听经纬度变化，更新日出日落显示
+    this._watchLat = this.$watch(() => theme.darkModeLat, () => this._updateSunriseInfo())
+    this._watchLng = this.$watch(() => theme.darkModeLng, () => this._updateSunriseInfo())
+    this._watchAutoMode = this.$watch(() => theme.darkModeAutoMode, () => {
+      this._updateSunriseInfo()
+    })
   },
   beforeUnmount() {
+    if (this._mountedTimer) {
+      clearInterval(this._mountedTimer)
+      this._mountedTimer = null
+    }
+    if (this._watchLat) this._watchLat()
+    if (this._watchLng) this._watchLng()
+    if (this._watchAutoMode) this._watchAutoMode()
   },
   methods: {
     handleAvatarChange(e) {
@@ -357,9 +457,8 @@ export default {
       this.savingAvatar = true
       try {
         const res = await api.uploadUserPic(this.avatarFile, this.userId)
-        const data = res.data || res
-        if (data.code === 200) {
-          this.userPic = data.data.picName
+        if (res.code === 200) {
+          this.userPic = res.data.picName
           this.avatarUrl = `/uploads/${this.userPic}`
           this.avatarPreview = ''
           this.avatarFile = null
@@ -367,7 +466,7 @@ export default {
           toast.success('头像已更新')
           setTimeout(() => location.reload(), 800)
         } else {
-          toast.error(data.message || '保存失败')
+          toast.error(res.message || '保存失败')
         }
       } catch (e) {
         toast.error('头像保存失败')
@@ -444,6 +543,33 @@ export default {
     toggleAutoDarkModeDirect() {
       theme.darkModeAuto = !theme.darkModeAuto
     },
+    setAutoMode(mode) {
+      theme.darkModeAutoMode = mode
+      if (mode === 'sunrise') {
+        this._updateSunriseInfo()
+      }
+    },
+    async detectLocation() {
+      this.locating = true
+      try {
+        const { lat, lng } = await autoDetectLocation()
+        theme.darkModeLat = lat
+        theme.darkModeLng = lng
+        this._updateSunriseInfo()
+        toast.success('已自动定位到当前位置')
+      } catch (e) {
+        toast.error(e.message || '定位失败，请手动输入坐标')
+      } finally {
+        this.locating = false
+      }
+    },
+    _updateSunriseInfo() {
+      if (theme.darkModeAutoMode === 'sunrise') {
+        const info = getSunriseInfo()
+        this.sunriseStr = info.sunriseStr
+        this.sunsetStr = info.sunsetStr
+      }
+    },
     resetTheme() {
       resetThemeAction()
       toast.success('主题已恢复默认')
@@ -460,13 +586,12 @@ export default {
       this.wallpaperUploading = true
       try {
         const res = await api.uploadWallpaper(file, this.userId)
-        const data = res.data || res
-        if (data.code === 200) {
-          theme.wallpaper = data.data.url
+        if (res.code === 200) {
+          theme.wallpaper = res.data.url
           theme.wallpaperMode = 'custom'
           toast.success('壁纸已应用')
         } else {
-          toast.error(data.message || '上传失败')
+          toast.error(res.message || '上传失败')
         }
       } catch (e) {
         toast.error('壁纸上传统失败')
@@ -992,5 +1117,17 @@ export default {
   .backup-divider {
     margin: 12px 0;
   }
+}
+
+/* 日出日落卡片 — Metro 直角 / 液态玻璃圆角 */
+.sunrise-card {
+  flex: 1;
+  text-align: center;
+  padding: 8px 6px;
+  background: var(--bg-card-alt);
+  border-radius: 0;
+}
+:root.theme-liquid-glass .sunrise-card {
+  border-radius: 14px;
 }
 </style>

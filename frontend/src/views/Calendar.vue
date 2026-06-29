@@ -1,5 +1,5 @@
 <template>
-  <div class="page-container calendar-page">
+  <div class="page-container calendar-page" :class="{ 'is-liquid': isLiquid }">
     <div class="card calendar-card">
 
       <!-- ══════ 顶部工具栏 ══════ -->
@@ -89,10 +89,10 @@
             <!-- 桌面端事项列表 -->
             <div v-if="!isMobile" class="cell-matters">
               <div
-                v-for="matter in day.matters.slice(0, maxVisible)"
-                :key="matter.matterId"
+                v-for="(matter, mi) in day.matters.slice(0, maxVisible)"
+                :key="matter.matterId + '-' + (matter.recurringInstance ? mi : '')"
                 class="cell-matter"
-                :class="'status-' + matter.matterDelete"
+                :class="['status-' + matter.matterDelete, { 'is-recurring': matter.recurringInstance }]"
                 :title="matter.matter + ' - ' + matter.ctName"
                 draggable="true"
                 @dragstart="onDragStart($event, matter)"
@@ -100,6 +100,7 @@
               >
                 <span class="matter-dot"></span>
                 <span class="matter-text">{{ matter.matter }}</span>
+                <span v-if="matter.recurringInstance" class="recurring-icon" title="重复事项">↻</span>
               </div>
               <div v-if="day.matters.length > maxVisible" class="cell-more">
                 +{{ day.matters.length - maxVisible }} 更多
@@ -127,17 +128,17 @@
             </div>
             <div class="week-cell-matters" v-if="day.matters.length > 0">
               <div
-                v-for="matter in day.matters"
-                :key="matter.matterId"
+                v-for="(matter, mi) in day.matters"
+                :key="matter.matterId + '-' + (matter.recurringInstance ? mi : '')"
                 class="week-matter"
-                :class="'status-' + matter.matterDelete"
+                :class="['status-' + matter.matterDelete, { 'is-recurring': matter.recurringInstance }]"
                 :title="matter.matter + ' - ' + matter.ctName"
                 draggable="true"
                 @dragstart="onDragStart($event, matter)"
                 @click.stop="onMatterClick(matter)"
               >
                 <span class="wm-time">{{ formatTime(matter.matterTime) }}</span>
-                <span class="wm-text">{{ matter.matter }}</span>
+                <span class="wm-text">{{ matter.matter }}<span v-if="matter.recurringInstance" class="recurring-icon" title="重复事项">↻</span></span>
                 <span class="wm-contact">{{ matter.ctName }}</span>
               </div>
             </div>
@@ -544,7 +545,7 @@ export default {
   align-items: center;
   justify-content: center;
   background: rgba(128,128,128,0.08);
-  border-radius: inherit;
+  border-radius: 0;
   z-index: 5;
 }
 .loading-spinner {
@@ -586,7 +587,7 @@ export default {
 .view-toggle {
   display: flex;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: 0;
   overflow: hidden;
   background: var(--bg-card);
 }
@@ -613,7 +614,7 @@ export default {
 .toggle-btn.active {
   background: var(--theme-primary);
   color: #fff;
-  border-radius: 6px;
+  border-radius: 0;
 }
 .toggle-btn.active::after { display: none; }
 .toggle-btn:not(.active):hover {
@@ -644,7 +645,7 @@ export default {
   min-height: 90px;
   padding: 4px 5px;
   border: 1px solid var(--border-light);
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
   transition: all 0.15s ease;
   background: var(--bg-card);
@@ -676,7 +677,7 @@ export default {
   width: 26px;
   height: 26px;
   margin-bottom: 2px;
-  border-radius: 50%;
+  border-radius: 0;
   color: var(--text-primary);
 }
 .is-today .cell-date {
@@ -695,7 +696,7 @@ export default {
 .cell-dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--theme-primary);
 }
 .cell-dot.dot-1 { background: #e53935; }
@@ -712,7 +713,7 @@ export default {
   align-items: center;
   gap: 4px;
   padding: 2px 5px;
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 11px;
   cursor: grab;
   white-space: nowrap;
@@ -743,7 +744,7 @@ export default {
 .matter-dot {
   width: 5px;
   height: 5px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--theme-primary);
   flex-shrink: 0;
 }
@@ -752,6 +753,29 @@ export default {
 .matter-text {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 重复事项图标 */
+.recurring-icon {
+  font-size: 11px;
+  margin-left: 2px;
+  color: var(--theme-primary);
+  opacity: 0.85;
+  flex-shrink: 0;
+  transition: transform 0.3s ease, opacity 0.2s;
+}
+.recurring-icon:hover {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+.cell-matter.is-recurring,
+.week-matter.is-recurring {
+  border-left-color: var(--theme-primary) !important;
+  background: var(--theme-primary-glass);
+}
+:root.theme-liquid-glass .cell-matter.is-recurring,
+:root.theme-liquid-glass .week-matter.is-recurring {
+  background: rgba(255,255,255,0.15);
+  border-left-width: 3px;
 }
 .cell-more {
   font-size: 11px;
@@ -772,7 +796,7 @@ export default {
 .year-month-card {
   background: var(--bg-card);
   border: 1px solid var(--border-light);
-  border-radius: 10px;
+  border-radius: 0;
   padding: 12px;
   cursor: pointer;
   transition: all 0.2s ease;
@@ -804,7 +828,7 @@ export default {
   color: var(--text-muted);
   background: var(--bg-card-alt);
   padding: 1px 8px;
-  border-radius: 10px;
+  border-radius: 0;
 }
 .ym-grid {
   display: grid;
@@ -817,12 +841,12 @@ export default {
   align-items: center;
   justify-content: center;
   font-size: 10px;
-  border-radius: 3px;
+  border-radius: 0;
   color: var(--text-muted);
 }
 .ym-cell.ym-weekend { color: var(--text-muted); opacity: 0.6; }
 .ym-num { font-size: 10px; font-weight: 400; }
-.ym-today { background: var(--theme-primary); color: #fff !important; border-radius: 50%; font-weight: 600; }
+.ym-today { background: var(--theme-primary); color: #fff !important; border-radius: 0; font-weight: 600; }
 .ym-has .ym-dot { color: var(--theme-primary); font-weight: 700; font-size: 12px; line-height: 1; }
 .ym-today.ym-has .ym-dot { color: #fff; }
 
@@ -836,7 +860,7 @@ export default {
 }
 .week-cell {
   border: 1px solid var(--border-light);
-  border-radius: 8px;
+  border-radius: 0;
   padding: 8px 6px;
   cursor: pointer;
   background: var(--bg-card);
@@ -868,7 +892,7 @@ export default {
   font-weight: 600;
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: 0;
   color: var(--text-primary);
 }
 .week-date-num.today-badge {
@@ -882,7 +906,7 @@ export default {
 }
 .week-matter {
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: 0;
   font-size: 12px;
   cursor: grab;
   background: var(--theme-primary-glass);
@@ -947,7 +971,7 @@ export default {
 .modal-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: 0;
   width: 400px;
   max-width: 92vw;
   box-shadow: 0 8px 40px rgba(0,0,0,0.2);
@@ -970,7 +994,7 @@ export default {
 }
 .modal-status-dot {
   width: 8px; height: 8px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--theme-primary);
 }
 .modal-status-dot.dot-1 { background: #e53935; }
@@ -1000,7 +1024,7 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 0;
   background: var(--theme-primary-glass);
   color: var(--theme-primary);
 }
@@ -1019,7 +1043,7 @@ export default {
 .status-badge {
   display: inline-block;
   padding: 2px 10px;
-  border-radius: 100px;
+  border-radius: 0;
   font-size: 12px;
   font-weight: 500;
 }
@@ -1072,5 +1096,61 @@ export default {
   .ym-grid { gap: 0; }
   .week-grid { gap: 2px; }
   .week-cell { min-height: 120px; }
+}
+
+/* ══════ 液态玻璃模式：恢复圆角（不影响 Metro 直角） ══════ */
+.is-liquid .view-toggle {
+  border-radius: 8px;
+}
+.is-liquid .toggle-btn.active {
+  border-radius: 6px;
+}
+.is-liquid .calendar-cell {
+  border-radius: 6px;
+}
+.is-liquid .cell-date {
+  border-radius: 50%;
+}
+.is-liquid .cell-dot {
+  border-radius: 50%;
+}
+.is-liquid .cell-matter {
+  border-radius: 4px;
+}
+.is-liquid .matter-dot {
+  border-radius: 50%;
+}
+.is-liquid .year-month-card {
+  border-radius: 10px;
+}
+.is-liquid .ym-count {
+  border-radius: 10px;
+}
+.is-liquid .ym-cell {
+  border-radius: 3px;
+}
+.is-liquid .ym-today {
+  border-radius: 50%;
+}
+.is-liquid .week-cell {
+  border-radius: 8px;
+}
+.is-liquid .week-date-num {
+  border-radius: 50%;
+}
+.is-liquid .week-matter {
+  border-radius: 6px;
+}
+.is-liquid .modal-card {
+  border-radius: 14px;
+}
+.is-liquid .modal-status-dot {
+  border-radius: 50%;
+}
+.is-liquid .detail-icon {
+  border-radius: 8px;
+}
+.is-liquid .status-badge {
+  border-radius: 100px;
 }
 </style>

@@ -48,9 +48,10 @@ export default {
   },
   methods: {
     async fetchUpcoming() {
-      if (!this.userId) return
+      const currentUserId = sessionStorage.getItem('userId')
+      if (!currentUserId) return
       try {
-        const res = await api.getUpcomingMatters(this.userId)
+        const res = await api.getUpcomingMatters(currentUserId)
         if (res.code === 200) {
           this.upcomingCount = (res.data || []).length
         }
@@ -58,7 +59,7 @@ export default {
     },
     handleLogout() {
       sessionStorage.clear()
-      this.$router.push('/Login')
+      window.location.href = '/Login'
     },
     async handleUserPicUpload(e) {
       const file = e.target.files[0]
@@ -67,12 +68,11 @@ export default {
       if (file.size > 5 * 1024 * 1024) { toast.error('图片不能超过5MB'); return }
       try {
         const res = await api.uploadUserPic(file, this.userId)
-        const data = res.data || res
-        if (data.code === 200) {
-          this.userPic = data.data.picName
-          sessionStorage.setItem('userPic', data.data.picName)
+        if (res.code === 200) {
+          this.userPic = res.data.picName
+          sessionStorage.setItem('userPic', res.data.picName)
         } else {
-          toast.error(data.message || '上传失败')
+          toast.error(res.message || '上传失败')
         }
       } catch (e) {
         toast.error('上传失败')

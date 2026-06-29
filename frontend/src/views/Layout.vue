@@ -114,14 +114,17 @@
           </button>
 
           <!-- 用户菜单 -->
-          <div class="header-user-menu">
+          <div class="header-user-menu" ref="userMenuRef">
             <div class="header-user-info" @click="toggleUserMenu">
               <img :src="userAvatar" class="avatar avatar-sm" alt="头像" @error="e => e.target.src = defaultAvatar" />
               <span class="header-user-name">{{ userId }}</span>
               <svg class="menu-arrow" :class="{ open: showUserMenu }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
             </div>
+          </div>
+          <!-- Teleport 到 body，避免顶栏 backdrop-filter 嵌套导致的下拉菜单 blur 被 Chrome 合成层吞掉 -->
+          <Teleport to="body">
             <transition name="menu-drop">
-              <div v-if="showUserMenu" class="user-dropdown" @click.stop>
+              <div v-if="showUserMenu" class="user-dropdown" @click.stop :style="dropdownPosition">
                 <div class="dropdown-item" @click="triggerAvatarUpload">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
                   <span>修改头像</span>
@@ -137,7 +140,7 @@
                 </div>
               </div>
             </transition>
-          </div>
+          </Teleport>
           <input ref="userFileInput" type="file" accept="image/*" style="display:none;" @change="handleUserPicUpload" />
         </div>
       </header>
@@ -217,6 +220,7 @@ import { getWeatherIcon } from '../utils/weatherIcons'
 import { multiSelectState } from '../store/multiSelect'
 import SpotlightSearch from '../components/SpotlightSearch.vue'
 import { requestPermission, checkAndNotify, checkBirthdayNotify, cleanupNotifiedIds } from '../utils/notification'
+import { hapticLight, hapticMedium, hapticClear } from '../utils/haptic'
 import { setupKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
 
 export default {
@@ -228,6 +232,7 @@ export default {
       userPic: '',
       isCollapse: false,
       showUserMenu: false,
+      dropdownPosition: {},
       isMobile: false,
       sidebarVisible: false,
       lastClickX: 0,
@@ -243,6 +248,8 @@ export default {
       _pollCleanup: null,
       // 待办事项计数
       upcomingCount: 0,
+      // 组件是否已销毁（防止定时器在销毁后继续执行）
+      _isDestroyed: false,
       // 底部栏胶囊动画
       capsuleLeft: 0,
       capsulePop: false,
@@ -492,6 +499,8 @@ export default {
       if (item.action === 'spotlight') { this.openSpotlight(); return }
       const path = typeof item === 'string' ? item : item.path
       if (this._dragJustEnded) return
+      // 触觉反馈：底部标签切换
+      if (this.isMobile && this.showBottomBar) hapticLight()
       if (this.isMobile) {
         this.sidebarVisible = false
       }
@@ -529,42 +538,64 @@ export default {
       content.style.setProperty('--lg-origin-y', oy + '%')
     },
     toggleUserMenu() {
-      this.showUserMenu = !this.showUserMenu
+      if (!this.showUserMenu) {
+        // 先算位置再显示，避免菜单从 (0,0) 飞上来
+        const menuEl = this.$refs?.userMenuRef
+        if (menuEl) {
+          const rect = menuEl.getBoundingClientRect()
+          this.dropdownPosition = {
+            position: 'fixed',
+            top: (rect.bottom + 10) + 'px',
+            right: (window.innerWidth - rect.right) + 'px',
+            zIndex: 1001
+          }
+        }
+        this.showUserMenu = true
+      } else {
+        this.showUserMenu = false
+        this.dropdownPosition = {}
+      }
     },
     triggerAvatarUpload() {
       this.showUserMenu = false
+      this.dropdownPosition = {}
       this.$nextTick(() => { this.$refs.userFileInput.click() })
     },
     goToProfile() {
       this.showUserMenu = false
+      this.dropdownPosition = {}
       if (this.$route.path !== '/Profile') {
         this.$router.push('/Profile')
       }
     },
     onDocumentClick(e) {
-      const menu = this.$el.querySelector('.header-user-menu')
-      if (menu && !menu.contains(e.target)) {
+      const trigger = this.$refs?.userMenuRef
+      const dropdown = document.querySelector('.user-dropdown')
+      if (trigger && !trigger.contains(e.target) && dropdown && !dropdown.contains(e.target)) {
         this.showUserMenu = false
+        this.dropdownPosition = {}
       }
     },
     // ====== 待办事项 ======
     async fetchUpcoming() {
-      if (!this.userId) return
+      const currentUserId = sessionStorage.getItem('userId')
+      if (!currentUserId || this._isDestroyed) return
       try {
-        const res = await api.getUpcomingMatters(this.userId)
+        const res = await api.getUpcomingMatters(currentUserId)
         if (res.code === 200) {
           const matters = res.data || []
           this.upcomingCount = matters.length
           // 每次获取后检查是否需要发送通知
-          checkAndNotify(matters, this.userId)
+          checkAndNotify(matters, currentUserId)
         }
       } catch (e) { /* ignore */ }
     },
     /** 获取近期生日的联系人和通知 */
     async fetchBirthdays() {
-      if (!this.userId) return
+      const currentUserId = sessionStorage.getItem('userId')
+      if (!currentUserId || this._isDestroyed) return
       try {
-        const res = await api.getUpcomingBirthdays(this.userId)
+        const res = await api.getUpcomingBirthdays(currentUserId)
         if (res.code === 200) {
           const birthdays = (res.data || []).map(b => ({
             ...b,
@@ -595,7 +626,8 @@ export default {
 
     // ====== 天气小标签 ======
     async fetchWeather() {
-      if (!this.userId) return
+      const currentUserId = sessionStorage.getItem('userId')
+      if (!currentUserId) return
       this.weatherLoading = true
       try {
         // 使用与 Home/Weather 页面相同的缓存键，避免重复API调用
@@ -656,7 +688,8 @@ export default {
     handleLogout() {
       clearUserTheme()
       sessionStorage.clear()
-      this.$router.push('/Login')
+      // 使用硬跳转，彻底销毁 JS 运行状态（包括所有残留的 setInterval 定时器）
+      window.location.href = '/Login'
     },
     refreshContactList() {
       // 点击当前联系人列表时刷新
@@ -671,10 +704,9 @@ export default {
       if (file.size > 5 * 1024 * 1024) { toast.error('图片不能超过5MB'); return }
       try {
         const res = await api.uploadUserPic(file, this.userId)
-        const data = res.data || res
-        if (data.code === 200) {
-          this.userPic = data.data.picName
-          sessionStorage.setItem('userPic', data.data.picName)
+        if (res.code === 200) {
+          this.userPic = res.data.picName
+          sessionStorage.setItem('userPic', res.data.picName)
         }
       } catch (e) { toast.error('上传失败') }
     }
@@ -712,7 +744,8 @@ export default {
       onSearchFocus: () => this.openSpotlight()
     })
   },
-  beforeDestroy() {
+  beforeUnmount() {
+    this._isDestroyed = true
     document.removeEventListener('click', this.onDocumentClick)
     document.removeEventListener('mousedown', this.onGlobalMouseDown)
     document.removeEventListener('keydown', this.onGlobalKeydown)
@@ -1049,7 +1082,7 @@ export default {
 .header-tool-btn:active { transform: scale(0.92); }
 
 /* 天气标签 */
-.weather-tool { width: auto; gap: 4px; padding: 0 12px; font-size: 14px; height: 40px; border-radius: 999px; }
+.weather-tool { width: auto; gap: 4px; padding: 0 12px; font-size: 14px; height: 34px; border-radius: 999px; }
 .metro-layout:not(.is-liquid-glass) .weather-tool { border-radius: 4px; }
 .wt-icon { font-size: 18px; line-height: 1; display: inline-flex; align-items: center; color: var(--text-secondary); }
 :global(.dark-mode) .wt-icon { color: inherit; }
@@ -1076,12 +1109,22 @@ export default {
 }
 .notif-bell.has-badge { color: var(--theme-primary); }
 
-/* 手机端：隐藏用户名和下拉箭头，只留头像 */
+/* 手机端：只留头像圆形，去除多余间距和效果 */
 @media (max-width: 767px) {
   .header-user-name { display: none; }
   .menu-arrow { display: none; }
-  .header-tool-btn { width: 30px; height: 30px; }
+  .header-tool-btn { width: 36px; height: 36px; }
   .weather-tool { padding: 0 8px; height: 36px; }
+  .header-user-info {
+    padding: 0 !important;
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    background: none !important;
+    border-radius: 50%;
+  }
+  .header-user-info .avatar-sm {
+    width: 32px; height: 32px;
+  }
   .dark-toggle-btn,
   .notif-bell { display: none !important; }
 }

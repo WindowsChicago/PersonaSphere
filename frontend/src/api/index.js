@@ -1,4 +1,5 @@
 import axios from 'axios'
+import router from '../router'
 
 const apiClient = axios.create({
   baseURL: '/api',
@@ -8,10 +9,40 @@ const apiClient = axios.create({
   }
 })
 
-// 响应拦截器
+// =============================================
+// 请求拦截器 — 自动附加 JWT Token
+// =============================================
+apiClient.interceptors.request.use(
+  config => {
+    const token = sessionStorage.getItem('token')
+    if (token) {
+      config.headers['Authorization'] = `Bearer ${token}`
+    }
+    return config
+  },
+  error => Promise.reject(error)
+)
+
+// =============================================
+// 响应拦截器 — Token 过期/越权自动跳转登录页
+// =============================================
 apiClient.interceptors.response.use(
   response => response.data,
   error => {
+    if (error.response && (error.response.status === 401 || error.response.status === 403)) {
+      // 已在登录/注册页时不重复跳转（防止旧页面遗留请求干扰导航）
+      const currentPath = window.location.pathname
+      if (currentPath === '/Login' || currentPath === '/Register') {
+        return Promise.reject(error)
+      }
+      console.warn('认证失败，跳转至登录页, status:', error.response.status)
+      // 清除本地认证信息
+      sessionStorage.removeItem('token')
+      sessionStorage.removeItem('userId')
+      sessionStorage.removeItem('userPic')
+      // 硬跳转登录页（强制刷新页面，彻底销毁所有遗留的JS定时器和状态）
+      window.location.href = '/Login'
+    }
     console.error('API请求错误:', error)
     return Promise.reject(error)
   }
@@ -151,10 +182,11 @@ export default {
 
   // 导出联系人为 VCF 文件
   exportVcf(userId) {
-    // 直接使用 axios 以触发浏览器文件下载
+    const token = sessionStorage.getItem('token')
     return axios.get('/api/contact/exportVcf', {
       params: { userId },
-      responseType: 'blob'
+      responseType: 'blob',
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
     })
   },
 
@@ -164,7 +196,7 @@ export default {
     formData.append('userId', userId)
     formData.append('file', file)
     return apiClient.post('/contact/importVcf', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+      headers: { 'Content-Type': undefined }
     })
   },
 
@@ -264,13 +296,14 @@ export default {
     return apiClient.get('/weather/searchCity', { params: { keywords } })
   },
 
-  // 文件上传
+  // 文件上传（使用 apiClient 自动携带 JWT Token）
+  // 注意：清除 Content-Type 让 axios 自动设为 multipart/form-data（含 boundary）
   uploadContactPic(file, ctId) {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('ctId', ctId)
-    return axios.post('/api/file/uploadContactPic', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+    return apiClient.post('/file/uploadContactPic', formData, {
+      headers: { 'Content-Type': undefined }
     })
   },
 
@@ -278,8 +311,8 @@ export default {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('userId', userId)
-    return axios.post('/api/file/uploadUserPic', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+    return apiClient.post('/file/uploadUserPic', formData, {
+      headers: { 'Content-Type': undefined }
     })
   },
 
@@ -288,8 +321,8 @@ export default {
     const formData = new FormData()
     formData.append('file', file)
     formData.append('userId', userId)
-    return axios.post('/api/file/uploadWallpaper', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
+    return apiClient.post('/file/uploadWallpaper', formData, {
+      headers: { 'Content-Type': undefined }
     })
   },
 

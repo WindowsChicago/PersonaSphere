@@ -20,7 +20,7 @@ IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='user_info' AND xtype='U')
 BEGIN
     CREATE TABLE user_info (
         user_id CHAR(10) NOT NULL PRIMARY KEY,
-        user_password VARCHAR(20) NOT NULL
+        user_password VARCHAR(255) NOT NULL
     );
 END
 GO

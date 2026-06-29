@@ -4,6 +4,7 @@
 // ============================================
 import { reactive, watch } from 'vue'
 import api from '../api'
+import * as SunCalc from 'suncalc'
 
 const STORAGE_KEY = 'app-theme'
 
@@ -48,11 +49,15 @@ const defaults = {
   themeMode: 'metro',       // 'metro' | 'liquidGlass'
   darkMode: false,
   darkModeAuto: false,
+  darkModeAutoMode: 'time',     // 'time' | 'sunrise' | 'system'
   darkModeStart: '20:00',
   darkModeEnd: '06:00',
+  darkModeLat: 39.9042,         // 默认北京纬度
+  darkModeLng: 116.4074,        // 默认北京经度
   wallpaper: '',            // 自定义壁纸 URL（用户上传的）
   wallpaperMode: 'default', // 'default' | 'custom'
-  liquidGlassBlurLevel: 'auto'  // 'auto' | 'high' | 'medium' | 'low'
+  liquidGlassBlurLevel: 'auto',  // 'auto' | 'high' | 'medium' | 'low'
+  hapticFeedback: true      // 触控振动反馈（仅手机端有效）
 }
 
 function loadSettings() {
@@ -170,8 +175,8 @@ function applyCSSVariables() {
   const effWallpaper = getEffectiveWallpaper()
   root.style.setProperty('--sidebar-bg-image', isLiquid ? `url(${effWallpaper})` : 'none')
 
-  // 多彩/自定义模式
-  if (theme.colorMode === 'custom') {
+  // 多彩/自定义模式（仅 Metro 主题下生效）
+  if (!isLiquid && theme.colorMode === 'custom') {
     root.classList.add('color-mode-custom')
   } else {
     root.classList.remove('color-mode-custom')
@@ -198,7 +203,7 @@ function applyCSSVariables() {
   root.style.setProperty('--input-bg', isDark ? '#1e1e1e' : '#fafafa')
 
   // 侧边栏配色
-  if (theme.colorMode === 'custom') {
+  if (!isLiquid && theme.colorMode === 'custom') {
     // 自定义颜色模式：基底使用主题色，文字/hover/分割线跟随深色/浅色
     const accentRgb = hexToRgbString(theme.accentColor)
     root.style.setProperty('--sidebar-acrylic-base', accentRgb)
@@ -352,12 +357,71 @@ function hexToRgbString(hex) {
 }
 
 // ============================================
+// 日出日落计算
+// ============================================
+
+/**
+ * 获取当天日出和日落时间（本地时区）
+ * @returns {{ sunrise: Date|null, sunset: Date|null, solarNoon: Date|null }}
+ */
+export function getSunTimes(lat, lng) {
+  const now = new Date()
+  const times = SunCalc.getTimes(now, lat, lng)
+  return {
+    sunrise: times.sunrise,
+    sunset: times.sunset,
+    solarNoon: times.solarNoon
+  }
+}
+
+/** 根据太阳时间判断当前是否为夜间 */
+function isNightBySun(lat, lng) {
+  const { sunrise, sunset } = getSunTimes(lat, lng)
+  if (!sunrise || !sunset) return false
+  const now = Date.now()
+  // 夜间 = 当前时间在日落之后 或 在日出之前
+  return now >= sunset.getTime() || now < sunrise.getTime()
+}
+
+/** 格式化 Date 为 HH:MM 字符串 */
+function formatTime(date) {
+  if (!date) return '--:--'
+  const h = String(date.getHours()).padStart(2, '0')
+  const m = String(date.getMinutes()).padStart(2, '0')
+  return `${h}:${m}`
+}
+
+// ============================================
 // 深色模式自动切换
 // ============================================
 let autoTimer = null
+let _systemMediaQuery = null
+
+/** 根据操作系统 prefers-color-scheme 判断当前是否为深色 */
+function isSystemDark() {
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches
+  } catch (e) {
+    return false
+  }
+}
 
 function checkAutoDarkMode() {
   if (!theme.darkModeAuto) return
+
+  if (theme.darkModeAutoMode === 'sunrise') {
+    // 日出日落模式
+    theme.darkMode = isNightBySun(theme.darkModeLat, theme.darkModeLng)
+    return
+  }
+
+  if (theme.darkModeAutoMode === 'system') {
+    // 跟随系统模式
+    theme.darkMode = isSystemDark()
+    return
+  }
+
+  // 自定义时间模式（原逻辑）
   const now = new Date()
   const [sh, sm] = theme.darkModeStart.split(':').map(Number)
   const [eh, em] = theme.darkModeEnd.split(':').map(Number)
@@ -375,9 +439,55 @@ function checkAutoDarkMode() {
   theme.darkMode = shouldDark
 }
 
+/**
+ * 获取日出日落模式的显示信息
+ * @returns {{ sunriseStr: string, sunsetStr: string, isNight: boolean }}
+ */
+export function getSunriseInfo() {
+  const { sunrise, sunset } = getSunTimes(theme.darkModeLat, theme.darkModeLng)
+  return {
+    sunriseStr: formatTime(sunrise),
+    sunsetStr: formatTime(sunset),
+    isNight: isNightBySun(theme.darkModeLat, theme.darkModeLng)
+  }
+}
+
+/**
+ * 使用浏览器定位自动获取坐标
+ * @returns {Promise<{lat: number, lng: number}>}
+ */
+export function autoDetectLocation() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error('浏览器不支持地理定位'))
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude })
+      },
+      (err) => {
+        reject(new Error('定位失败: ' + err.message))
+      },
+      { enableHighAccuracy: false, timeout: 10000 }
+    )
+  })
+}
+
 function startAutoSwitch() {
   stopAutoSwitch()
   if (!theme.darkModeAuto) return
+
+  // 跟随系统模式：添加 matchMedia 监听，OS 切换时即时响应
+  if (theme.darkModeAutoMode === 'system') {
+    try {
+      _systemMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+      const handler = () => { checkAutoDarkMode() }
+      _systemMediaQuery.addEventListener('change', handler)
+      _systemMediaQuery._handler = handler
+    } catch (e) { /* ignore */ }
+  }
+
   checkAutoDarkMode()
   autoTimer = setInterval(checkAutoDarkMode, 30000)
 }
@@ -386,6 +496,13 @@ function stopAutoSwitch() {
   if (autoTimer) {
     clearInterval(autoTimer)
     autoTimer = null
+  }
+  // 清理 matchMedia 监听
+  if (_systemMediaQuery) {
+    if (_systemMediaQuery._handler) {
+      _systemMediaQuery.removeEventListener('change', _systemMediaQuery._handler)
+    }
+    _systemMediaQuery = null
   }
 }
 
@@ -405,6 +522,15 @@ watch(() => theme.isUltraSmall, applyCSSVariables)
 watch(() => theme.darkModeAuto, (val) => {
   if (val) startAutoSwitch()
   else { stopAutoSwitch(); theme.darkMode = false }
+})
+watch(() => theme.darkModeAutoMode, () => {
+  if (theme.darkModeAuto) startAutoSwitch()
+})
+watch(() => theme.darkModeLat, () => {
+  if (theme.darkModeAuto && theme.darkModeAutoMode === 'sunrise') startAutoSwitch()
+})
+watch(() => theme.darkModeLng, () => {
+  if (theme.darkModeAuto && theme.darkModeAutoMode === 'sunrise') startAutoSwitch()
 })
 
 // ============================================
@@ -454,9 +580,11 @@ export async function loadUserSettings(userId) {
     if (res.code === 200 && res.data && res.data.settings) {
       const serverSettings = JSON.parse(res.data.settings)
       if (serverSettings) {
-        // 应用主题设置
+        // 应用主题设置：有则加载，无则恢复默认（防止新用户继承上一个用户的主题）
         if (serverSettings.theme) {
           Object.assign(theme, defaults, serverSettings.theme)
+        } else {
+          Object.assign(theme, defaults)
         }
         // 加载天气设置
         if (serverSettings.weather) {

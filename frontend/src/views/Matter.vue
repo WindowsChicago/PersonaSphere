@@ -26,6 +26,10 @@
               <span class="btn-text">时间线</span>
             </button>
           </div>
+          <button class="btn btn-sm btn-outline" @click="$router.push('/Calendar')" title="日历视图">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span class="btn-text">日历</span>
+          </button>
           <select v-if="viewMode === 'list'" v-model="statusFilter" class="form-select" @change="loadMatters">
             <option :value="0">待完成</option>
             <option :value="1">已取消</option>
@@ -245,7 +249,7 @@
                     <span v-else-if="item.matterDelete === 2" class="badge badge-done">已完成</span>
                   </div>
                   <div class="tl-card-body">
-                    <p class="tl-matter-text">{{ item.matter }}</p>
+                    <p class="tl-matter-text">{{ item.matter }}<span v-if="item.recurringInstance" class="recurring-icon" title="重复展开">↻</span></p>
                   </div>
                   <div class="tl-card-actions" @click.stop>
                     <button class="btn btn-sm btn-outline" @click="viewDetail(item.matterId)" title="查看详情">
@@ -288,6 +292,7 @@
 <script>
 import api from '../api'
 import { toast } from '../utils/toast'
+import { hapticLongPress, hapticClear } from '../utils/haptic'
 import { setMultiSelectBar, hideMultiSelectBar } from '../store/multiSelect'
 
 export default {
@@ -440,9 +445,64 @@ export default {
             this.matterList = res.data || []
           }
         }
+        // 时间线模式：展开重复事项
+        if (this.viewMode === 'timeline') {
+          this.matterList = this.expandRecurringMatters(this.matterList)
+        }
       } catch (e) {
         console.error('加载事项失败:', e)
       }
+    },
+
+    /**
+     * 展开重复事项，为待完成的重复事项生成虚拟实例
+     * 展开范围：从原始日期到今日+30天，受 repeatEnd 限制
+     */
+    expandRecurringMatters(list) {
+      const result = []
+      const now = new Date()
+      const maxEnd = new Date(now)
+      maxEnd.setDate(maxEnd.getDate() + 30) // 最多展开到未来30天
+
+      for (const m of list) {
+        result.push(m) // 保留原始事项
+        const repeatType = m.repeatType
+        if (!repeatType || repeatType === 'none' || repeatType === 'null') continue
+        // 仅展开待完成事项
+        if (m.matterDelete !== 0) continue
+        if (!m.matterTime || m.matterTime.length < 10) continue
+
+        const startDate = new Date(m.matterTime.substring(0, 10))
+        const repeatEnd = m.repeatEnd ? new Date(m.repeatEnd.substring(0, 10)) : null
+        const effectiveEnd = repeatEnd && repeatEnd < maxEnd ? repeatEnd : maxEnd
+
+        const timePart = m.matterTime.length >= 11 ? m.matterTime.substring(11) : '00:00:00'
+        let cursor = new Date(startDate)
+        let step = 0
+        const maxSteps = 400
+
+        while (step++ < maxSteps) {
+          let next = null
+          switch (repeatType) {
+            case 'daily': next = new Date(cursor); next.setDate(next.getDate() + 1); break
+            case 'weekly': next = new Date(cursor); next.setDate(next.getDate() + 7); break
+            case 'monthly': next = new Date(cursor); next.setMonth(next.getMonth() + 1); break
+            case 'yearly': next = new Date(cursor); next.setFullYear(next.getFullYear() + 1); break
+            default: next = null
+          }
+          if (!next || next > effectiveEnd) break
+          cursor = next
+          const y = cursor.getFullYear()
+          const mo = String(cursor.getMonth() + 1).padStart(2, '0')
+          const d = String(cursor.getDate()).padStart(2, '0')
+          result.push({
+            ...m,
+            matterTime: `${y}-${mo}-${d} ${timePart}`,
+            recurringInstance: true
+          })
+        }
+      }
+      return result
     },
     filterMatters() {
       const kw = this.searchKeyword.trim()
@@ -593,6 +653,8 @@ export default {
       this._lpTimer = setTimeout(() => {
         this.multiSelectMode = true
         this.toggleSelect(id)
+        // 触觉反馈：长按进入多选模式
+        hapticLongPress()
         this._fromPopState = false
         history.pushState({ multiSelect: true }, '')
         this._onPopState = () => {
@@ -657,6 +719,7 @@ export default {
       this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
       hideMultiSelectBar()
+      hapticClear()
       if (this._onPopState) {
         window.removeEventListener('popstate', this._onPopState)
         this._onPopState = null
@@ -928,7 +991,7 @@ export default {
 /* 液态玻璃：大圆角胶囊卡片，与标题栏/底部栏风格一致 */
 .theme-liquid-glass .mobile-matter-card {
   background: transparent;
-  border: 1px solid rgba(255,255,255,0.18);
+  border: 1px solid rgba(0,0,0,0.16);
   border-left: 3px solid transparent;
   border-radius: 999px;
   margin-bottom: 4px;
@@ -966,9 +1029,9 @@ export default {
 .theme-liquid-glass.dark-mode .mobile-matter-card {
   background: transparent;
   /* ⚠️ 只覆盖上/右/下边框，保留左边框（状态色）不被覆盖 */
-  border-top-color: rgba(255,255,255,0.06);
-  border-right-color: rgba(255,255,255,0.06);
-  border-bottom-color: rgba(255,255,255,0.06);
+  border-top-color: rgba(255,255,255,0.2);
+  border-right-color: rgba(255,255,255,0.2);
+  border-bottom-color: rgba(255,255,255,0.2);
 }
 .theme-liquid-glass.dark-mode .mobile-matter-card::after {
   background: rgba(255,255,255,0.08);
@@ -1090,18 +1153,50 @@ export default {
   display: inline;
 }
 
-/* ===== 重复标记 ===== */
+/* ===== 重复标记（适配 Metro / Liquid Glass + 深浅色） ===== */
 .repeat-badge {
   display: inline-block;
   font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 8px;
-  background: var(--accent);
+  padding: 2px 8px;
+  border-radius: 0;
+  background: var(--theme-primary);
   color: #fff;
   margin-left: 6px;
   vertical-align: middle;
   line-height: 1.5;
   white-space: nowrap;
+  font-weight: 500;
+  box-shadow: 0 0 8px var(--theme-primary-glow);
+}
+
+/* 液态玻璃 — 半透明毛玻璃重复标签（圆角） */
+:root.theme-liquid-glass .repeat-badge {
+  border-radius: 12px;
+  background: rgba(255,255,255,0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text-primary);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+}
+:root.theme-liquid-glass.dark-mode .repeat-badge {
+  background: rgba(255,255,255,0.12);
+  color: #fff;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.3);
+}
+
+/* 重复展开图标 */
+.recurring-icon {
+  display: inline-block;
+  font-size: 12px;
+  margin-left: 4px;
+  color: var(--theme-primary);
+  opacity: 0.8;
+  vertical-align: middle;
+  transition: transform 0.3s ease, opacity 0.2s;
+}
+.recurring-icon:hover {
+  transform: rotate(180deg);
+  opacity: 1;
 }
 
 .mm-body .repeat-badge {
@@ -1275,20 +1370,6 @@ export default {
 .badge-pending { background: var(--theme-primary, #0078D4); color: #fff; }
 .badge-cancelled { background: #f39c12; color: #fff; }
 .badge-done { background: #27ae60; color: #fff; }
-
-/* 主题适配 */
-:global(.theme-liquid-glass) .tl-card {
-  background: rgba(255,255,255,0.75);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-color: rgba(255,255,255,0.3);
-}
-:global(.theme-liquid-glass.dark-mode) .tl-card {
-  background: rgba(36,36,42,0.9);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-color: rgba(255,255,255,0.06);
-}
 
 /* 移动端适配 */
 @media (max-width: 768px) {

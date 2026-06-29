@@ -415,7 +415,7 @@ export default {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 16px;
+  padding: 13px 17px;
   min-height: 48px;
   position: relative;
 }

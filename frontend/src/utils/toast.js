@@ -3,6 +3,7 @@
 // 替换 alert() 和页面顶部 alert 横幅
 // ============================================
 import { reactive } from 'vue'
+import { hapticSuccess, hapticError } from './haptic'
 
 const toasts = reactive([])
 let _id = 0
@@ -21,6 +22,9 @@ export const toast = {
     if (duration > 0) {
       setTimeout(() => remove(id), duration)
     }
+    // 触觉反馈
+    if (type === 'success') hapticSuccess()
+    else if (type === 'error') hapticError()
     return id
   },
 

@@ -3,10 +3,15 @@ import App from './App.vue'
 import router from './router'
 import metroIcons from './utils/metroIcons'
 import { initTheme, theme } from './store/theme'
+import { hapticLight } from './utils/haptic'
+import longpress from './directives/longpress'
 import './assets/global.css'
 
 const app = createApp(App)
 app.use(router)
+
+// 注册全局长按指令
+app.directive('longpress', longpress)
 
 // 初始化主题系统
 initTheme()
@@ -28,6 +33,14 @@ document.addEventListener('touchmove', (e) => {
   if (row) row.classList.remove('touch-pressed')
 }, { passive: true })
 
+// ─── 全局触控反馈：按钮点击轻振动 ───
+// 对移动端 .btn、.mc-btn、.header-tool-btn 等可点击元素提供触觉反馈
+document.addEventListener('touchstart', (e) => {
+  if (window.innerWidth >= 768) return // 仅移动端
+  const btn = e.target.closest('.btn, .mc-btn, .header-tool-btn, .btn-fav, .bottom-tab-item, .sp-result, .city-picker-item, .weather-card')
+  if (btn) hapticLight()
+}, { passive: true })
+
 // 全局 Metro 图标
 app.config.globalProperties.$icons = metroIcons
 
@@ -47,7 +60,7 @@ function getLetterAvatar(name) {
   if (!name) name = '?'
   const first = name.trim().charAt(0)
   let color
-  if (theme.colorMode === 'custom') {
+  if (theme.themeMode !== 'liquidGlass' && theme.colorMode === 'custom') {
     color = theme.accentColor
   } else {
     const hash = name.split('').reduce((h, c) => (h * 31 + c.charCodeAt(0)) & 0x7fffffff, 0)
