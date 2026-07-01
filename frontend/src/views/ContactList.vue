@@ -3,17 +3,22 @@
       <!-- 操作栏 -->
       <div class="card">
         <div class="search-bar">
-          <div class="metro-search search-row-main">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input
-              ref="searchInput"
-              v-model="searchKeyword"
-              class="form-input metro-search-input"
-              :placeholder="searchPlaceholder"
-              data-full-placeholder="搜索姓名、电话、邮箱、地址..."
-              @input="onSearchInput"
-            />
-            <button v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</button>
+          <div class="lg-search-area">
+            <div class="metro-search search-row-main">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input
+                ref="searchInput"
+                v-model="searchKeyword"
+                class="form-input metro-search-input"
+                :placeholder="searchPlaceholder"
+                data-full-placeholder="搜索姓名、电话、邮箱、地址..."
+                @input="onSearchInput"
+                @focus="onSearchFocus"
+                @blur="onSearchBlur"
+              />
+              <button v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</button>
+            </div>
+            <button class="lg-search-cancel" :class="{ visible: searchFocused }" @click="clearSearch" tabindex="-1"><span>✕</span></button>
           </div>
           <div class="search-controls-row">
             <select v-model="genderFilter" class="form-select" @change="onFilterChange">
@@ -40,16 +45,7 @@
           </div>
         </div>
 
-        <!-- 桌面端批量操作栏 -->
-        <Transition name="batch-slide">
-          <div v-if="!isMobile && selectedCount > 0" class="batch-bar">
-            <span>已选 <b>{{ selectedCount }}</b> 个</span>
-            <button v-if="canBatchFavorite" class="btn btn-warning btn-sm" @click="batchFavorite(true)"><span v-html="$icons.starFilled"></span> 批量收藏</button>
-            <button v-if="canBatchUnfavorite" class="btn btn-secondary btn-sm" @click="batchFavorite(false)"><span v-html="$icons.star"></span> 取消收藏</button>
-            <button class="btn btn-danger btn-sm" @click="batchBlock"><span v-html="$icons.block"></span> 批量屏蔽</button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()"><span v-html="$icons.deselect"></span> 取消选择</button>
-          </div>
-        </Transition>
+        <!-- 桌面端/手机端统一使用 Layout.vue 的浮动多选栏 -->
 
         <!-- 桌面端：表格视图 -->
         <div v-if="!isMobile" class="table-container">
@@ -136,14 +132,14 @@
               <span class="mc-phone">{{ ct.ctPhone }}</span>
             </div>
             <!-- 操作按钮 -->
-            <div class="mc-actions" @click.stop>
-              <button class="mc-btn mc-btn-fav" :class="{ active: ct.ctFavorite }" @click="toggleFavorite(ct)" :title="ct.ctFavorite ? '取消收藏' : '收藏'">
+            <div class="mc-actions" @click.stop="multiSelectMode && isMobile ? toggleSelect(ct.ctId) : undefined">
+              <button class="mc-btn mc-btn-fav" :class="{ active: ct.ctFavorite }" @click.stop="multiSelectMode && isMobile ? toggleSelect(ct.ctId) : toggleFavorite(ct)" :title="ct.ctFavorite ? '取消收藏' : '收藏'">
                 <span v-html="ct.ctFavorite ? $icons.starFilled : $icons.star"></span>
               </button>
-              <button class="mc-btn mc-btn-matter" @click="goMatter(ct.ctId)" title="事项">
+              <button class="mc-btn mc-btn-matter" @click.stop="multiSelectMode && isMobile ? toggleSelect(ct.ctId) : goMatter(ct.ctId)" title="事项">
                 <span v-html="$icons.list"></span>
               </button>
-              <button class="mc-btn mc-btn-block" @click="blockContact(ct.ctId)" title="屏蔽">
+              <button class="mc-btn mc-btn-block" @click.stop="multiSelectMode && isMobile ? toggleSelect(ct.ctId) : blockContact(ct.ctId)" title="屏蔽">
                 <span v-html="$icons.block"></span>
               </button>
             </div>
@@ -197,6 +193,7 @@ export default {
       totalPage: 0,
       totalCount: 0,
       searchKeyword: '',
+      searchFocused: false,
       searchPlaceholder: '搜索姓名、电话、邮箱、地址...',
       genderFilter: '',
       groupFilter: '',
@@ -296,6 +293,10 @@ export default {
       return
     }
     if (this.isMobile) this.pageSize = -1
+    // 从路由参数读取分组筛选
+    if (this.$route.query.groupId) {
+      this.groupFilter = this.$route.query.groupId
+    }
     this.loadContacts()
     this.loadGroups()
     window.addEventListener('resize', this.handleResize)
@@ -339,6 +340,13 @@ export default {
       } catch (e) {
         console.error('加载分组列表失败:', e)
       }
+    },
+    onSearchFocus() {
+      this.searchFocused = true
+    },
+    onSearchBlur() {
+      // 延迟隐藏取消按钮，允许点击事件先触发
+      setTimeout(() => { this.searchFocused = false }, 200)
     },
     onSearchInput() {
       if (this.searchTimer) clearTimeout(this.searchTimer)
@@ -405,6 +413,7 @@ export default {
       this.searchTotalCount = 0
       this.searchTotalPage = 0
       this.currentPage = 1
+      this.searchFocused = false
       this.loadContacts()
     },
     changePage(page) {
@@ -463,6 +472,10 @@ export default {
       if (this.selectedIds.has(ctId)) this.selectedIds.delete(ctId)
       else this.selectedIds.add(ctId)
       this.selectedIds = new Set(this.selectedIds) // 触发响应式
+      // 桌面端：选中时自动进入多选模式
+      if (!this.isMobile && this.selectedIds.size > 0 && !this.multiSelectMode) {
+        this.multiSelectMode = true
+      }
     },
     toggleSelectAll(e) {
       if (e.target.checked) {
@@ -471,6 +484,10 @@ export default {
         this.selectedIds.clear()
       }
       this.selectedIds = new Set(this.selectedIds)
+      // 桌面端：全选时自动进入多选模式
+      if (!this.isMobile && this.selectedIds.size > 0 && !this.multiSelectMode) {
+        this.multiSelectMode = true
+      }
     },
     async batchBlock() {
       if (this.selectedIds.size === 0) return
@@ -559,7 +576,6 @@ export default {
       }
     },
     syncMultiSelectBar() {
-      if (!this.isMobile) { hideMultiSelectBar(); return }
       if (this.multiSelectMode && this.selectedCount > 0) {
         setMultiSelectBar({
           visible: true,
@@ -570,7 +586,8 @@ export default {
           actions: [
             { label: '批量收藏', icon: this.$icons.starFilled, variant: 'btn-warning', handler: () => this.batchFavorite(true), condition: this.canBatchFavorite },
             { label: '取消收藏', icon: this.$icons.star, variant: 'btn-secondary', handler: () => this.batchFavorite(false), condition: this.canBatchUnfavorite },
-            { label: '批量屏蔽', icon: this.$icons.block, variant: 'btn-danger', handler: () => this.batchBlock() }
+            { label: '批量屏蔽', icon: this.$icons.block, variant: 'btn-danger', handler: () => this.batchBlock() },
+            { label: '取消选择', icon: this.$icons.deselect, variant: 'btn-secondary', handler: () => this.exitMultiSelect(), desktopOnly: true }
           ]
         })
       } else {
@@ -588,6 +605,11 @@ export default {
     },
     multiSelectMode() {
       this.syncMultiSelectBar()
+    },
+    '$route.query.groupId'(val) {
+      this.groupFilter = val || ''
+      this.currentPage = 1
+      this.loadContacts()
     }
   }
 }
@@ -1019,6 +1041,9 @@ td:nth-child(2) {
     gap: 6px;
   }
 
+  .search-bar .lg-search-area {
+    width: 100%;
+  }
   .search-bar .search-row-main {
     width: 100%;
     flex: none;

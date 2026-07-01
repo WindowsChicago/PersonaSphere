@@ -3,17 +3,22 @@
       <div class="card">
         <!-- 操作栏 -->
         <div class="search-bar">
-          <div class="metro-search">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input
-              ref="searchInput"
-              v-model="searchKeyword"
-              class="form-input metro-search-input"
-              :placeholder="searchPlaceholder"
-              data-full-placeholder="搜索事项..."
-              @input="filterMatters"
-            />
-            <button v-if="searchKeyword" class="search-clear" @click="searchKeyword=''">✕</button>
+          <div class="lg-search-area">
+            <div class="metro-search">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input
+                ref="searchInput"
+                v-model="searchKeyword"
+                class="form-input metro-search-input"
+                :placeholder="searchPlaceholder"
+                data-full-placeholder="搜索事项..."
+                @input="filterMatters"
+                @focus="onSearchFocus"
+                @blur="onSearchBlur"
+              />
+              <button v-if="searchKeyword" class="search-clear" @click="searchKeyword=''">✕</button>
+            </div>
+            <button class="lg-search-cancel" :class="{ visible: searchFocused }" @click="clearSearch" tabindex="-1"><span>✕</span></button>
           </div>
           <!-- 视图切换 -->
           <div class="view-mode-toggle">
@@ -50,16 +55,7 @@
           <button class="btn btn-sm btn-secondary" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
         </div>
 
-        <!-- 桌面端批量操作栏 -->
-        <Transition name="batch-slide">
-          <div v-if="!isMobile && selectedCount > 0" class="batch-bar">
-            <span>已选 <b>{{ selectedCount }}</b> 个</span>
-            <button v-if="hasSelectedPending" class="btn btn-success btn-sm" @click="batchComplete"><span v-html="$icons.complete"></span> 批量完成</button>
-            <button v-if="hasSelectedPending" class="btn btn-warning btn-sm" @click="batchCancel"><span v-html="$icons.cancel"></span> 批量取消</button>
-            <button v-if="hasSelectedDone" class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()"><span v-html="$icons.deselect"></span> 取消选择</button>
-          </div>
-        </Transition>
+        <!-- 桌面端/手机端统一使用 Layout.vue 的浮动多选栏 -->
 
         <!-- 桌面端：表格视图（列表模式） -->
         <div v-if="!isMobile && viewMode === 'list'" class="table-container">
@@ -165,23 +161,23 @@
                 <span v-else-if="item.matterDelete === 2" class="badge badge-done">已完成</span>
               </div>
             </div>
-            <div class="mc-actions" @click.stop>
+            <div class="mc-actions" @click.stop="multiSelectMode && isMobile ? toggleSelect(item.matterId) : undefined">
               <button
                 v-if="item.matterDelete === 0"
                 class="mc-btn mc-btn-complete"
-                @click="completeMatter(item.matterId)"
+                @click.stop="multiSelectMode && isMobile ? toggleSelect(item.matterId) : completeMatter(item.matterId)"
                 title="完成"
               ><span v-html="$icons.complete"></span></button>
               <button
                 v-if="item.matterDelete === 0"
                 class="mc-btn mc-btn-cancel"
-                @click="cancelMatter(item.matterId)"
+                @click.stop="multiSelectMode && isMobile ? toggleSelect(item.matterId) : cancelMatter(item.matterId)"
                 title="取消"
               ><span v-html="$icons.cancel"></span></button>
               <button
                 v-if="item.matterDelete !== 0"
                 class="mc-btn mc-btn-delete"
-                @click="hardDeleteMatter(item.matterId)"
+                @click.stop="multiSelectMode && isMobile ? toggleSelect(item.matterId) : hardDeleteMatter(item.matterId)"
                 title="删除"
               ><span v-html="$icons.trash"></span></button>
             </div>
@@ -327,6 +323,7 @@ export default {
       ctId: '',
       matterList: [],
       searchKeyword: '',
+      searchFocused: false,
       searchPlaceholder: '搜索事项内容、联系人、时间...',
       /** 搜索框占位提示实时切换 */
       searchPlaceholderFull: '搜索事项内容、联系人、时间...',
@@ -562,6 +559,18 @@ export default {
       }
       return result
     },
+    onSearchFocus() {
+      this.searchFocused = true
+    },
+    onSearchBlur() {
+      setTimeout(() => { this.searchFocused = false }, 200)
+    },
+    clearSearch() {
+      this.searchKeyword = ''
+      this.searchResults = []
+      this.currentPage = 1
+      this.searchFocused = false
+    },
     filterMatters() {
       const kw = this.searchKeyword.trim()
       if (!kw) {
@@ -624,12 +633,20 @@ export default {
       if (this.selectedIds.has(id)) this.selectedIds.delete(id)
       else this.selectedIds.add(id)
       this.selectedIds = new Set(this.selectedIds)
+      // 桌面端：选中时自动进入多选模式
+      if (!this.isMobile && this.selectedIds.size > 0 && !this.multiSelectMode) {
+        this.multiSelectMode = true
+      }
     },
     toggleSelectAll(e) {
       const target = this.viewMode === 'timeline' ? this.filteredList : this.pagedList
       if (e.target.checked) target.forEach(m => this.selectedIds.add(m.matterId))
       else this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
+      // 桌面端：全选时自动进入多选模式
+      if (!this.isMobile && this.selectedIds.size > 0 && !this.multiSelectMode) {
+        this.multiSelectMode = true
+      }
     },
     /** 批量完成：仅对待完成事项生效，自动过滤已取消/已完成 */
     async batchComplete() {
@@ -711,7 +728,7 @@ export default {
       this.searchPlaceholder = (input.offsetWidth - padding) * 0.7 < ctx.measureText(fullText).width ? '搜索' : fullText
     },
     onRowClick(id) {
-      if (this.isMobile && this.multiSelectMode) {
+      if (this.multiSelectMode) {
         this.toggleSelect(id)
       } else {
         this.viewDetail(id)
@@ -797,7 +814,6 @@ export default {
       }
     },
     syncMultiSelectBar() {
-      if (!this.isMobile) { hideMultiSelectBar(); return }
       if (this.multiSelectMode && this.selectedCount > 0) {
         setMultiSelectBar({
           visible: true,
@@ -808,7 +824,8 @@ export default {
           actions: [
             { label: '批量完成', icon: this.$icons.complete, variant: 'btn-success', handler: () => this.batchComplete(), condition: this.hasSelectedPending },
             { label: '批量取消', icon: this.$icons.cancel, variant: 'btn-warning', handler: () => this.batchCancel(), condition: this.hasSelectedPending },
-            { label: '批量删除', icon: this.$icons.trash, variant: 'btn-danger', handler: () => this.batchHardDelete(), condition: this.hasSelectedDone }
+            { label: '批量删除', icon: this.$icons.trash, variant: 'btn-danger', handler: () => this.batchHardDelete(), condition: this.hasSelectedDone },
+            { label: '取消选择', icon: this.$icons.deselect, variant: 'btn-secondary', handler: () => this.exitMultiSelect(), desktopOnly: true }
           ]
         })
       } else {
@@ -818,7 +835,7 @@ export default {
   },
   watch: {
     selectedCount(val) {
-      if (this.isMobile && this.multiSelectMode && val === 0) {
+      if (this.multiSelectMode && val === 0) {
         this.exitMultiSelect()
       } else {
         this.syncMultiSelectBar()

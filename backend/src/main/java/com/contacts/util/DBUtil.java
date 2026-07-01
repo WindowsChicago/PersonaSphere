@@ -2691,4 +2691,85 @@ public class DBUtil {
         } finally { closeResources(conn, ps, rs); }
         return 0;
     }
+
+    // =============================================
+    // 21. updateContactAccessTime - 记录联系人访问时间
+    // =============================================
+    /**
+     * 更新联系人的最近访问时间为当前时间
+     * 用于首页「最近联系人」功能
+     * @param ctId 联系人ID
+     * @return 更新是否成功
+     */
+    public boolean updateContactAccessTime(String ctId) {
+        if (ctId == null || ctId.trim().isEmpty()) {
+            LOGGER.warn("updateContactAccessTime: ctId参数为空");
+            return false;
+        }
+        Connection conn = null;
+        PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            String sql = "UPDATE contact_info SET ct_access_time = " + dialect.currentTimestamp() +
+                         " WHERE ct_id = ?";
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, ctId.trim());
+            int rows = ps.executeUpdate();
+            return rows > 0;
+        } catch (SQLException e) {
+            LOGGER.error("updateContactAccessTime更新异常, ctId: {}", ctId, e);
+        } finally {
+            closeResources(conn, ps, null);
+        }
+        return false;
+    }
+
+    // =============================================
+    // 22. getRecentContacts - 获取最近访问的联系人
+    // =============================================
+    /**
+     * 获取当前用户最近访问过的联系人列表（按访问时间降序）
+     * 用于首页「最近联系人」Widget
+     * @param userId 用户ID
+     * @param limit  返回的最大条数
+     * @return 最近访问的联系人列表
+     */
+    public List<Contact> getRecentContacts(String userId, int limit) {
+        List<Contact> contactList = new ArrayList<>();
+        if (userId == null || userId.trim().isEmpty()) {
+            LOGGER.warn("getRecentContacts: userId参数为空");
+            return contactList;
+        }
+        if (limit <= 0) limit = 10;
+        Connection conn = null;
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            conn = getConnection();
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, c.ct_access_time, p.pic_name " +
+                         "FROM contact_info c " +
+                         "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
+                         "WHERE c.user_id = ? AND c.ct_delete = 0 AND c.ct_access_time IS NOT NULL " +
+                         "ORDER BY c.ct_access_time DESC " +
+                         dialect.paginate(0, limit);
+            ps = conn.prepareStatement(sql);
+            ps.setString(1, userId.trim());
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                Contact contact = new Contact();
+                contact.setCtId(rs.getString("ct_id"));
+                contact.setCtName(rs.getString("ct_name"));
+                contact.setCtMf(rs.getString("ct_mf"));
+                contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtFavorite(rs.getInt("ct_favorite"));
+                contact.setPicName(rs.getString("pic_name"));
+                contactList.add(contact);
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getRecentContacts查询异常, userId: {}", userId, e);
+        } finally {
+            closeResources(conn, ps, rs);
+        }
+        return contactList;
+    }
 }

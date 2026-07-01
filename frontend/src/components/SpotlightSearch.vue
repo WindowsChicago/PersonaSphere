@@ -311,7 +311,7 @@ export default {
             _title:this.hl(ct.ctName||'无名称'),
             _sub:this.hl([ct.ctPhone,ct.ctEm].filter(Boolean).join(' · ')||'无联系方式'),
             _avatar:ct.picName?`/uploads/${ct.picName}`:'',_color:clr(ct.ctName||'?'),_char:(ct.ctName||'?')[0].toUpperCase(),
-            _hint:'已屏蔽',route:'/DetailCt?ctId='+ct.ctId+'&from=blacklist'
+            _hint:'已屏蔽',route:'/DetailCt?ctId='+ct.ctId+'&ctDelete=1'
           })
         })
       }

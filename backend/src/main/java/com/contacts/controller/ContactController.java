@@ -248,6 +248,26 @@ public class ContactController {
         return ApiResponse.success(msg + count + "个联系人", null);
     }
 
+    /** 记录联系人访问时间（首页最近联系人功能） */
+    @PutMapping("/access")
+    public ApiResponse recordAccess(@RequestBody Map<String, String> data) {
+        String ctId = data.get("ctId");
+        if (ctId == null || ctId.trim().isEmpty()) return ApiResponse.error("联系人ID不能为空");
+        boolean ok = dbUtil.updateContactAccessTime(ctId.trim());
+        return ok ? ApiResponse.success("ok", null) : ApiResponse.error("记录失败");
+    }
+
+    /** 获取最近访问的联系人列表（首页Widget使用） */
+    @GetMapping("/recent")
+    public ApiResponse getRecentContacts(
+            @RequestParam String userId,
+            @RequestParam(defaultValue = "10") int limit) {
+        if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        if (limit <= 0) limit = 10;
+        List<Contact> contacts = dbUtil.getRecentContacts(userId.trim(), limit);
+        return ApiResponse.success(contacts);
+    }
+
     /** 获取当前最大联系人ID，用于前端生成新ID */
     @GetMapping("/maxId")
     public ApiResponse getMaxContactId() {

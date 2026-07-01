@@ -22,7 +22,8 @@
               <svg v-else-if="item.icon==='add'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/><line x1="19" y1="2" x2="19" y2="8" /><line x1="16" y1="5" x2="22" y2="5" /></svg>
               <svg v-else-if="item.icon==='block'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/></svg>
               <svg v-else-if="item.icon==='bell'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
-              <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <svg v-else-if="item.icon==='list'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+              <svg v-else-if="item.icon==='add-doc'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
               <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
               <svg v-else-if="item.icon==='weather'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
               <svg v-else-if="item.icon==='search'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.5"/><line x1="21" y1="21" x2="18" y2="18" stroke-linecap="round"/></svg>
@@ -43,7 +44,8 @@
             <svg v-else-if="item.icon==='add'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/><line x1="19" y1="2" x2="19" y2="8" /><line x1="16" y1="5" x2="22" y2="5" /></svg>
             <svg v-else-if="item.icon==='block'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/></svg>
             <svg v-else-if="item.icon==='bell'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>
-            <svg v-else-if="item.icon==='edit'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <svg v-else-if="item.icon==='list'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+            <svg v-else-if="item.icon==='add-doc'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
             <svg v-else-if="item.icon==='settings'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1.08-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1.08 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001.08 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1.08z"/></svg>
             <svg v-else-if="item.icon==='weather'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
             <svg v-else-if="item.icon==='search'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.5"/><line x1="21" y1="21" x2="18" y2="18" stroke-linecap="round"/></svg>
@@ -59,90 +61,105 @@
     <!-- 主区域 -->
     <div class="metro-main">
       <header class="metro-header">
-        <div class="header-left">
-          <button v-if="!isHomePage && isLiquidGlass" class="hamburger-btn back-btn" @click="goBack" title="返回">
-            <svg class="back-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="16 20 8 12 16 4"/>
-            </svg>
-          </button>
-          <button v-else-if="!isHomePage" class="hamburger-btn" @click="goBack" title="返回">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="19" y1="12" x2="5" y2="12"/>
-              <polyline points="12 19 5 12 12 5"/>
-            </svg>
-          </button>
-          <button v-if="!showBottomBar" class="hamburger-btn" @click="toggleSidebar" :title="isCollapse ? '展开侧边栏' : '折叠侧边栏'">
-            <!-- macOS 26 sidebar.left 图标 (液态玻璃) -->
-            <svg v-if="isLiquidGlass" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3"/>
-              <line x1="10" y1="3" x2="10" y2="21"/>
-              <line x1="4" y1="9" x2="9" y2="9"/>
-              <line x1="4" y1="15" x2="9" y2="15"/>
-            </svg>
-            <!-- Metro 汉堡菜单 -->
-            <svg v-else width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-              <line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-              <line x1="3" y1="15" x2="17" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-          </button>
-          <h1 class="header-title">{{ currentTitle }}</h1>
-        </div>
-        <div class="header-right">
-          <!-- ─── 导航工具区 ─── -->
-          <!-- ① Spotlight 搜索 -->
-          <button class="header-tool-btn" @click="openSpotlight" title="搜索 (Ctrl+K)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          </button>
-
-          <!-- ② 天气小标签 -->
-          <button class="header-tool-btn weather-tool" @click="$router.push('/Weather')" title="查看天气">
-            <span v-if="weatherLoading" class="weather-dot"></span>
-            <template v-else><span class="wt-icon" v-html="weatherIcon"></span><span class="wt-temp">{{ weatherTemp }}</span></template>
-          </button>
-
-          <!-- ③ 暗色模式开关 -->
-          <button class="header-tool-btn dark-toggle-btn" @click="toggleDarkMode" :title="isDark ? '切换亮色模式' : '切换暗色模式'">
-            <svg v-if="isDark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          </button>
-
-          <!-- ④ 通知铃铛 → 通知中心 -->
-          <button class="header-tool-btn notif-bell" :class="{ 'has-badge': upcomingCount > 0 }" @click="$router.push('/NotificationCenter')" title="通知中心">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            <span v-if="upcomingCount > 0" class="notif-count">{{ upcomingCount > 99 ? '99+' : upcomingCount }}</span>
-          </button>
-
-          <!-- 用户菜单 -->
-          <div class="header-user-menu" ref="userMenuRef">
-            <div class="header-user-info" @click="toggleUserMenu">
-              <img :src="userAvatar" class="avatar avatar-sm" alt="头像" @error="e => e.target.src = defaultAvatar" />
-              <span class="header-user-name">{{ userId }}</span>
-              <svg class="menu-arrow" :class="{ open: showUserMenu }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+        <!-- 标题栏与编辑栏交换动画容器 -->
+        <Transition name="header-content" mode="out-in">
+          <!-- 正常标题栏 -->
+          <div v-if="!(isHomePage && homeEditState.editMode)" key="normal" class="header-inner">
+            <div class="header-left">
+              <button v-if="!isHomePage && isLiquidGlass" class="hamburger-btn back-btn" @click="goBack" title="返回">
+                <svg class="back-arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="16 20 8 12 16 4"/>
+                </svg>
+              </button>
+              <button v-else-if="!isHomePage" class="hamburger-btn" @click="goBack" title="返回">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="19" y1="12" x2="5" y2="12"/>
+                  <polyline points="12 19 5 12 12 5"/>
+                </svg>
+              </button>
+              <button v-if="!showBottomBar" class="hamburger-btn" @click="toggleSidebar" :title="isCollapse ? '展开侧边栏' : '折叠侧边栏'">
+                <svg v-if="isLiquidGlass" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="3"/>
+                  <line x1="10" y1="3" x2="10" y2="21"/>
+                  <line x1="4" y1="9" x2="9" y2="9"/>
+                  <line x1="4" y1="15" x2="9" y2="15"/>
+                </svg>
+                <svg v-else width="20" height="20" viewBox="0 0 20 20" fill="none">
+                  <line x1="3" y1="5" x2="17" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <line x1="3" y1="10" x2="17" y2="10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <line x1="3" y1="15" x2="17" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+              </button>
+              <h1 class="header-title">{{ currentTitle }}</h1>
             </div>
-          </div>
-          <!-- Teleport 到 body，避免顶栏 backdrop-filter 嵌套导致的下拉菜单 blur 被 Chrome 合成层吞掉 -->
-          <Teleport to="body">
-            <transition name="menu-drop">
-              <div v-if="showUserMenu" class="user-dropdown" @click.stop :style="dropdownPosition">
-                <div class="dropdown-item" @click="triggerAvatarUpload">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
-                  <span>修改头像</span>
-                </div>
-                <div class="dropdown-item" @click="goToProfile">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>
-                  <span>账户设置</span>
-                </div>
-                <div class="dropdown-divider"></div>
-                <div class="dropdown-item logout-item" @click="handleLogout">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                  <span>退出登录</span>
+            <div class="header-right">
+              <!-- ① Spotlight 搜索 -->
+              <button class="header-tool-btn" @click="openSpotlight" title="搜索 (Ctrl+K)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </button>
+              <!-- ② 天气小标签 -->
+              <button class="header-tool-btn weather-tool" @click="$router.push('/Weather')" title="查看天气">
+                <span v-if="weatherLoading" class="weather-dot"></span>
+                <template v-else><span class="wt-icon" v-html="weatherIcon"></span><span class="wt-temp">{{ weatherTemp }}</span></template>
+              </button>
+              <!-- ③ 暗色模式开关 -->
+              <button class="header-tool-btn dark-toggle-btn" @click="toggleDarkMode" :title="isDark ? '切换亮色模式' : '切换暗色模式'">
+                <svg v-if="isDark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+              </button>
+              <!-- ④ 通知铃铛 -->
+              <button class="header-tool-btn notif-bell" :class="{ 'has-badge': upcomingCount > 0 }" @click="$router.push('/NotificationCenter')" title="通知中心">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span v-if="upcomingCount > 0" class="notif-count">{{ upcomingCount > 99 ? '99+' : upcomingCount }}</span>
+              </button>
+              <!-- 用户菜单 -->
+              <div class="header-user-menu" ref="userMenuRef">
+                <div class="header-user-info" @click="toggleUserMenu">
+                  <img :src="userAvatar" class="avatar avatar-sm" alt="头像" @error="e => e.target.src = defaultAvatar" />
+                  <span class="header-user-name">{{ userId }}</span>
+                  <svg class="menu-arrow" :class="{ open: showUserMenu }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
                 </div>
               </div>
-            </transition>
-          </Teleport>
-          <input ref="userFileInput" type="file" accept="image/*" style="display:none;" @change="handleUserPicUpload" />
-        </div>
+              <Teleport to="body">
+                <transition name="menu-drop">
+                  <div v-if="showUserMenu" class="user-dropdown" @click.stop :style="dropdownPosition">
+                    <div class="dropdown-item" @click="triggerAvatarUpload">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
+                      <span>修改头像</span>
+                    </div>
+                    <div class="dropdown-item" @click="goToProfile">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>
+                      <span>账户设置</span>
+                    </div>
+                    <div class="dropdown-divider"></div>
+                    <div class="dropdown-item logout-item" @click="handleLogout">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                      <span>退出登录</span>
+                    </div>
+                  </div>
+                </transition>
+              </Teleport>
+              <input ref="userFileInput" type="file" accept="image/*" style="display:none;" @change="handleUserPicUpload" />
+            </div>
+          </div>
+          <!-- 编辑模式工具栏（替换标题栏） -->
+          <div v-else key="edit" class="header-inner header-edit-bar">
+            <div class="heb-left">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <span>编辑模式</span>
+            </div>
+            <div class="heb-actions">
+              <button class="btn btn-sm heb-btn" @click="homeEditState.showAddPanel = !homeEditState.showAddPanel">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                <span>添加</span>
+              </button>
+              <button class="btn btn-sm heb-btn heb-done" @click="homeEditState.editMode = false; homeEditState.showAddPanel = false; homeEditState.activeSettingsId = null">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>完成</span>
+              </button>
+            </div>
+          </div>
+        </Transition>
       </header>
 
       <!-- 手机端浮动多选操作栏（从大标题栏下方弹出，悬浮覆盖） -->
@@ -160,7 +177,7 @@
             <template v-for="(action, idx) in multiSelectBar.actions" :key="idx">
               <button
                 v-if="action.condition !== false"
-                :class="['btn', 'btn-sm', action.variant || 'btn-secondary']"
+                :class="['btn', 'btn-sm', action.variant || 'btn-secondary', { 'action-desktop-only': action.desktopOnly }]"
                 @click="action.handler"
               ><span v-if="action.icon" v-html="action.icon"></span> {{ action.label }}</button>
             </template>
@@ -218,6 +235,7 @@ import { toast } from '../utils/toast'
 import ToastContainer from '../components/ToastContainer.vue'
 import { getWeatherIcon } from '../utils/weatherIcons'
 import { multiSelectState } from '../store/multiSelect'
+import { widgets as ws } from '../store/widgets'
 import SpotlightSearch from '../components/SpotlightSearch.vue'
 import { requestPermission, checkAndNotify, checkBirthdayNotify, cleanupNotifiedIds } from '../utils/notification'
 import { hapticLight, hapticMedium, hapticClear } from '../utils/haptic'
@@ -258,15 +276,15 @@ export default {
       dragStartX: 0,
       menuItems: [
         { path: '/Home', title: '开始', icon: 'home' },
-        { path: '/Weather', title: '天气', icon: 'weather' },
-        { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
         { path: '#spotlight', title: '搜索', icon: 'search', action: 'spotlight' },
+        { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
         { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
         { path: '/BlackCtList', title: '黑名单', icon: 'block' },
-        { path: '/Matter', title: '事项列表', icon: 'edit' },
+        { path: '/Matter', title: '事项列表', icon: 'list' },
+        { path: '/AddMatter', title: '添加事项', icon: 'add-doc' },
         { path: '/Calendar', title: '日历视图', icon: 'calendar' },
-        { path: '/AddMatter', title: '添加事项', icon: 'add' },
         { path: '/NotificationCenter', title: '通知中心', icon: 'bell' },
+        { path: '/Weather', title: '天气', icon: 'weather' },
         { path: '/Profile', title: '账户设置', icon: 'settings' }
       ],
       sidebarGroups: [
@@ -274,35 +292,30 @@ export default {
           label: '常用',
           items: [
             { path: '/Home', title: '开始', icon: 'home' },
+            { path: '#spotlight', title: '搜索', icon: 'search', action: 'spotlight' }
+          ]
+        },
+        {
+          label: '联系人',
+          items: [
             { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
-            { path: '#spotlight', title: '搜索', icon: 'search', action: 'spotlight' },
-            { path: '/AddNewCt', title: '添加联系人', icon: 'add' }
-          ]
-        },
-        {
-          label: '天气',
-          items: [
-            { path: '/Weather', title: '天气', icon: 'weather' }
-          ]
-        },
-        {
-          label: '管理',
-          items: [
+            { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
             { path: '/BlackCtList', title: '黑名单', icon: 'block' }
           ]
         },
         {
           label: '事项',
           items: [
-            { path: '/Calendar', title: '日历视图', icon: 'calendar' },
-            { path: '/Matter', title: '事项列表', icon: 'edit' },
-            { path: '/AddMatter', title: '添加事项', icon: 'add' },
-            { path: '/NotificationCenter', title: '通知中心', icon: 'bell' }
+            { path: '/Matter', title: '事项列表', icon: 'list' },
+            { path: '/AddMatter', title: '添加事项', icon: 'add-doc' },
+            { path: '/Calendar', title: '日历视图', icon: 'calendar' }
           ]
         },
         {
-          label: '账户',
+          label: '其他',
           items: [
+            { path: '/NotificationCenter', title: '通知中心', icon: 'bell' },
+            { path: '/Weather', title: '天气', icon: 'weather' },
             { path: '/Profile', title: '账户设置', icon: 'settings' }
           ]
         }
@@ -336,6 +349,9 @@ export default {
     },
     multiSelectBar() {
       return multiSelectState
+    },
+    homeEditState() {
+      return ws
     },
     sidebarClasses() {
       if (this.isMobile) {
@@ -884,6 +900,61 @@ export default {
 .header-title { font-size: 18px; font-weight: 300; color: var(--text-primary); margin: 0; }
 .header-right { display: flex; align-items: center; gap: 12px; position: relative; }
 
+/* ── 标题栏内部容器（正常内容 / 编辑栏共用） ── */
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+}
+/* 编辑模式工具栏（嵌入标题栏内，与标题栏同高同宽同圆角） */
+.header-edit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+}
+/* ── 标题栏内容交换动画 ── */
+/* 旧内容向上收缩消失 → 新内容从顶部释放展开（全在 header 52px 框内完成） */
+.header-content-enter-active,
+.header-content-leave-active {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  max-height: 52px;
+  overflow: hidden;
+}
+.header-content-leave-to {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.header-content-enter-from {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.header-content-enter-to {
+  max-height: 52px;
+  opacity: 1;
+}
+/* 移动端标题栏内边距适配 */
+@media (max-width: 767px) {
+  .header-content-enter-active,
+  .header-content-leave-active {
+    padding: 0 12px;
+  }
+}
+
 /* ============================================
    手机端浮动多选操作栏 — 从大标题栏下方弹出
    ============================================ */
@@ -904,6 +975,28 @@ export default {
     background: var(--bg-card);
     border-bottom: 1px solid var(--border-color);
     box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+  }
+}
+/* 桌面端：浮动多选栏，脱离文档流，按钮左排列 */
+@media (min-width: 768px) {
+  .layout-batch-float {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    top: 52px;
+    left: 0;
+    right: 0;
+    z-index: 90;
+    padding: 10px 16px;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border-color);
+    box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+  }
+  .layout-batch-float .lbf-left {
+    flex-shrink: 0;
+    min-width: 80px;
   }
 }
 .lbf-left {
@@ -936,116 +1029,227 @@ export default {
   align-items: center;
   justify-content: center;
 }
-/* 液态玻璃适配 */
-.theme-liquid-glass .layout-batch-float {
-  top: 66px !important;
-  left: 14px;
-  right: 14px;
-  border-radius: 999px;
-  background: rgba(255,255,255,calc(0.35 * var(--glass-opacity-scale))) !important;
-  backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(200%);
-  -webkit-backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(200%);
-  border: 1px solid transparent;
-  background-clip: padding-box;
-  box-shadow:
-    0 6px 28px rgba(0,0,0,0.07),
-    0 2px 6px rgba(0,0,0,0.035),
-    inset 0 1px 0 rgba(255,255,255,0.75),
-    inset 0 -1px 0 rgba(0,0,0,0.02);
-  padding: 10px 16px;
-  margin: 0 0 8px 0;
-  will-change: transform;
+/* 电脑模式隐藏 ✕，显示"取消选择"按钮；手机模式相反 */
+@media (min-width: 768px) {
+  .lbf-close { display: none; }
+  .action-desktop-only { display: inline-flex; }
 }
-/* 渐变边框 */
-.theme-liquid-glass .layout-batch-float::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    150deg,
-    rgba(255,255,255,0.85) 0%,
-    rgba(255,255,255,0.4) 25%,
-    rgba(255,255,255,0.06) 50%,
-    rgba(0,0,0,0.05) 75%,
-    rgba(0,0,0,0.12) 100%
-  );
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  pointer-events: none;
-  z-index: 1;
+@media (max-width: 767px) {
+  .action-desktop-only { display: none; }
 }
-/* 顶部镜面反射光 */
-.theme-liquid-glass .layout-batch-float::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 16px;
-  right: 16px;
-  height: 11px;
-  border-radius: 50%;
-  background: radial-gradient(
-    ellipse at 50% 0%,
-    rgba(255,255,255,0.45) 0%,
-    rgba(255,255,255,0.1) 40%,
-    transparent 65%
-  );
-  pointer-events: none;
-  z-index: 2;
+/* 液态玻璃适配 - 桌面端 */
+@media (min-width: 768px) {
+  .theme-liquid-glass .layout-batch-float {
+    top: 72px;
+    left: 14px;
+    right: 14px;
+    border-radius: 999px;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: rgba(255,255,255,calc(0.35 * var(--glass-opacity-scale))) !important;
+    backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(200%);
+    -webkit-backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(200%);
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    box-shadow:
+      0 6px 28px rgba(0,0,0,0.07),
+      0 2px 6px rgba(0,0,0,0.035),
+      inset 0 1px 0 rgba(255,255,255,0.75),
+      inset 0 -1px 0 rgba(0,0,0,0.02);
+    padding: 10px 16px;
+    margin: 0;
+    will-change: transform;
+  }
+  /* 渐变边框 */
+  .theme-liquid-glass .layout-batch-float::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      150deg,
+      rgba(255,255,255,0.85) 0%,
+      rgba(255,255,255,0.4) 25%,
+      rgba(255,255,255,0.06) 50%,
+      rgba(0,0,0,0.05) 75%,
+      rgba(0,0,0,0.12) 100%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 1;
+  }
+  /* 顶部镜面反射光 */
+  .theme-liquid-glass .layout-batch-float::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 16px;
+    right: 16px;
+    height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(255,255,255,0.45) 0%,
+      rgba(255,255,255,0.1) 40%,
+      transparent 65%
+    );
+    pointer-events: none;
+    z-index: 2;
+  }
+  /* 内容需要高于伪元素 */
+  .theme-liquid-glass .layout-batch-float > * {
+    position: relative;
+    z-index: 3;
+  }
+  .theme-liquid-glass.dark-mode .layout-batch-float {
+    background: rgba(24,24,28,0.55) !important;
+    box-shadow:
+      0 4px 20px rgba(0,0,0,0.2),
+      0 1px 3px rgba(0,0,0,0.1),
+      inset 0 1px 0 rgba(255,255,255,0.03),
+      inset 0 -1px 0 rgba(0,0,0,0.2);
+  }
+  .theme-liquid-glass.dark-mode .layout-batch-float::before {
+    background: linear-gradient(
+      150deg,
+      rgba(255,255,255,0.08) 0%,
+      rgba(255,255,255,0.03) 25%,
+      rgba(255,255,255,0.005) 50%,
+      rgba(0,0,0,0.15) 75%,
+      rgba(0,0,0,0.35) 100%
+    );
+  }
+  .theme-liquid-glass.dark-mode .layout-batch-float::after {
+    background: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(255,255,255,0.04) 0%,
+      transparent 65%
+    );
+  }
+  /* 多选栏内的按钮风格 */
+  .theme-liquid-glass .layout-batch-float .btn-sm {
+    padding: 6px 14px;
+    font-size: 12px;
+    min-height: 32px;
+  }
 }
-/* 内容需要高于伪元素 */
-.theme-liquid-glass .layout-batch-float > * {
-  position: relative;
-  z-index: 3;
-}
-.theme-liquid-glass.dark-mode .layout-batch-float {
-  background: rgba(24,24,28,0.55) !important;
-  box-shadow:
-    0 4px 20px rgba(0,0,0,0.2),
-    0 1px 3px rgba(0,0,0,0.1),
-    inset 0 1px 0 rgba(255,255,255,0.03),
-    inset 0 -1px 0 rgba(0,0,0,0.2);
-}
-.theme-liquid-glass.dark-mode .layout-batch-float::before {
-  background: linear-gradient(
-    150deg,
-    rgba(255,255,255,0.08) 0%,
-    rgba(255,255,255,0.03) 25%,
-    rgba(255,255,255,0.005) 50%,
-    rgba(0,0,0,0.15) 75%,
-    rgba(0,0,0,0.35) 100%
-  );
-}
-.theme-liquid-glass.dark-mode .layout-batch-float::after {
-  background: radial-gradient(
-    ellipse at 50% 0%,
-    rgba(255,255,255,0.04) 0%,
-    transparent 65%
-  );
-}
-@media (max-width: 480px) {
+
+/* 液态玻璃适配（仅移动端） */
+@media (max-width: 767px) {
   .theme-liquid-glass .layout-batch-float {
     top: 66px !important;
     left: 14px;
     right: 14px;
     border-radius: 999px;
+    background: rgba(255,255,255,calc(0.35 * var(--glass-opacity-scale))) !important;
+    backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(200%);
+    -webkit-backdrop-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(200%);
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    box-shadow:
+      0 6px 28px rgba(0,0,0,0.07),
+      0 2px 6px rgba(0,0,0,0.035),
+      inset 0 1px 0 rgba(255,255,255,0.75),
+      inset 0 -1px 0 rgba(0,0,0,0.02);
+    padding: 10px 16px;
+    margin: 0 0 8px 0;
+    will-change: transform;
   }
-}
+  /* 渐变边框 */
+  .theme-liquid-glass .layout-batch-float::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      150deg,
+      rgba(255,255,255,0.85) 0%,
+      rgba(255,255,255,0.4) 25%,
+      rgba(255,255,255,0.06) 50%,
+      rgba(0,0,0,0.05) 75%,
+      rgba(0,0,0,0.12) 100%
+    );
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 1;
+  }
+  /* 顶部镜面反射光 */
+  .theme-liquid-glass .layout-batch-float::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 16px;
+    right: 16px;
+    height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(255,255,255,0.45) 0%,
+      rgba(255,255,255,0.1) 40%,
+      transparent 65%
+    );
+    pointer-events: none;
+    z-index: 2;
+  }
+  /* 内容需要高于伪元素 */
+  .theme-liquid-glass .layout-batch-float > * {
+    position: relative;
+    z-index: 3;
+  }
+  .theme-liquid-glass.dark-mode .layout-batch-float {
+    background: rgba(24,24,28,0.55) !important;
+    box-shadow:
+      0 4px 20px rgba(0,0,0,0.2),
+      0 1px 3px rgba(0,0,0,0.1),
+      inset 0 1px 0 rgba(255,255,255,0.03),
+      inset 0 -1px 0 rgba(0,0,0,0.2);
+  }
+  .theme-liquid-glass.dark-mode .layout-batch-float::before {
+    background: linear-gradient(
+      150deg,
+      rgba(255,255,255,0.08) 0%,
+      rgba(255,255,255,0.03) 25%,
+      rgba(255,255,255,0.005) 50%,
+      rgba(0,0,0,0.15) 75%,
+      rgba(0,0,0,0.35) 100%
+    );
+  }
+  .theme-liquid-glass.dark-mode .layout-batch-float::after {
+    background: radial-gradient(
+      ellipse at 50% 0%,
+      rgba(255,255,255,0.04) 0%,
+      transparent 65%
+    );
+  }
+  @media (max-width: 480px) {
+    .theme-liquid-glass .layout-batch-float {
+      top: 66px !important;
+      left: 14px;
+      right: 14px;
+      border-radius: 999px;
+    }
+  }
 
-/* 多选栏内的按钮大小与 Metro 主题一致 */
-.theme-liquid-glass .layout-batch-float .btn-sm {
-  padding: 6px 14px;
-  font-size: 12px;
-  min-height: 32px;
-}
-@media (max-width: 480px) {
+  /* 多选栏内的按钮大小与 Metro 主题一致 */
   .theme-liquid-glass .layout-batch-float .btn-sm {
-    padding: 4px 10px;
-    font-size: 11px;
-    min-height: 28px;
+    padding: 6px 14px;
+    font-size: 12px;
+    min-height: 32px;
+  }
+  @media (max-width: 480px) {
+    .theme-liquid-glass .layout-batch-float .btn-sm {
+      padding: 4px 10px;
+      font-size: 11px;
+      min-height: 28px;
+    }
   }
 }
 
@@ -1350,4 +1554,43 @@ export default {
  *
  * 如需标题栏玻璃效果，只能通过 background 半透明度 + body 渐变背景实现。
  */
+
+/* ===== 首页编辑模式工具栏（嵌入标题栏内） ===== */
+.heb-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.heb-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.heb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border-light);
+  color: var(--text-secondary);
+  font-size: 13px;
+  transition: all 0.2s;
+}
+.heb-btn:hover {
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+  background: var(--theme-primary-glass);
+}
+.heb-btn.heb-done {
+  background: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: #fff;
+}
+.heb-btn.heb-done:hover {
+  background: var(--theme-primary-hover);
+}
 </style>

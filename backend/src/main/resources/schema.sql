@@ -58,6 +58,7 @@ BEGIN
         ct_phone CHAR(11) NOT NULL,
         ct_delete INT DEFAULT 0,
         ct_favorite INT DEFAULT 0,
+        ct_access_time DATETIME DEFAULT NULL,
         CONSTRAINT FK_contact_user FOREIGN KEY (user_id) REFERENCES user_info(user_id)
     );
 END

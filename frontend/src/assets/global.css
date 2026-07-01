@@ -202,6 +202,8 @@ img.img-save-allowed {
 .btn-warning:hover  { background: #e3a800; }
 .btn-secondary{ background: #5f6368; color: #fff; }
 .btn-secondary:hover{ background: #494c50; }
+.btn-accent { background: #7c3aed; color: #fff; }
+.btn-accent:hover { background: #6d28d9; }
 
 .btn-outline {
   background: transparent;
@@ -567,19 +569,18 @@ tr.clickable-row.touch-pressed {
 .theme-liquid-glass table tr.touch-pressed td {
   background: var(--theme-primary-glass);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
-  transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .theme-liquid-glass table tr:hover td:first-child,
 .theme-liquid-glass table tr.touch-pressed td:first-child {
-  border-top-left-radius: 12px;
-  border-bottom-left-radius: 12px;
+  border-top-left-radius: 20px;
+  border-bottom-left-radius: 20px;
 }
 
 .theme-liquid-glass table tr:hover td:last-child,
 .theme-liquid-glass table tr.touch-pressed td:last-child {
-  border-top-right-radius: 12px;
-  border-bottom-right-radius: 12px;
+  border-top-right-radius: 20px;
+  border-bottom-right-radius: 20px;
 }
 
 .theme-liquid-glass tr.clickable-row:hover,
@@ -591,19 +592,18 @@ tr.clickable-row.touch-pressed {
 .theme-liquid-glass tr.clickable-row.touch-pressed td {
   background: var(--theme-primary-glass);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
-  transition: background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .theme-liquid-glass tr.clickable-row:hover td:first-child,
 .theme-liquid-glass tr.clickable-row.touch-pressed td:first-child {
-  border-top-left-radius: 12px;
-  border-bottom-left-radius: 12px;
+  border-top-left-radius: 20px;
+  border-bottom-left-radius: 20px;
 }
 
 .theme-liquid-glass tr.clickable-row:hover td:last-child,
 .theme-liquid-glass tr.clickable-row.touch-pressed td:last-child {
-  border-top-right-radius: 12px;
-  border-bottom-right-radius: 12px;
+  border-top-right-radius: 20px;
+  border-bottom-right-radius: 20px;
 }
 
 /* 液态玻璃深色模式：悬浮效果微调 */
@@ -626,13 +626,13 @@ tr.clickable-row.touch-pressed {
 }
 
 .theme-liquid-glass table th:first-child {
-  border-top-left-radius: 12px;
-  border-bottom-left-radius: 12px;
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
 }
 
 .theme-liquid-glass table th:last-child {
-  border-top-right-radius: 12px;
-  border-bottom-right-radius: 12px;
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
 }
 
 /* 表头之间添加分隔线（非首尾） */
@@ -1558,6 +1558,7 @@ html.dark-mode {
     background 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
   position: relative;
   color: var(--text-primary);
+  font-weight: 600;
 }
 .theme-liquid-glass .form-input,
 .theme-liquid-glass .form-select {
@@ -1631,7 +1632,7 @@ html.dark-mode {
     inset 0 1px 0 rgba(255,255,255,0.05),
     inset 0 -1px 0 rgba(0,0,0,0.4),
     0 2px 6px rgba(0,0,0,0.25);
-  color: #e8e8e8;
+  color: #fff;
 }
 .theme-liquid-glass.dark-mode .form-textarea::before {
   background: linear-gradient(
@@ -1768,9 +1769,9 @@ html.dark-mode {
   overflow: hidden;
   border: 1px solid transparent;
   background-clip: padding-box;
-  transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
-              box-shadow 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
-              background 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
   cursor: pointer;
 }
 /* 按钮顶部高光线（模拟玻璃棱镜折射） */
@@ -1798,8 +1799,7 @@ html.dark-mode {
   opacity: 1;
 }
 .theme-liquid-glass .btn:active {
-  transform: scale(0.96);
-  transition: transform 0.1s ease;
+  animation: lg-btn-press 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
 /* --- 主要按钮：主题色液态玻璃 --- */
@@ -2024,7 +2024,6 @@ html.theme-liquid-glass .btn-accent:hover {
 .theme-liquid-glass table td {
   padding: 14px 18px;
   border-bottom: 1px solid rgba(0,0,0,0.035);
-  transition: background 0.2s ease;
 }
 .theme-liquid-glass table tr:hover td {
   background: rgba(255,255,255,calc(0.35 * var(--glass-opacity-scale)));
@@ -2353,6 +2352,10 @@ html.theme-liquid-glass .btn-accent:hover {
 }
 
 /* 清除按钮 */
+/* 液态玻璃：外部取消按钮可见时隐藏内部清除按钮（避免点击时的闪烁） */
+.theme-liquid-glass .lg-search-area:has(.lg-search-cancel.visible) .metro-search .search-clear {
+  display: none !important;
+}
 .theme-liquid-glass .search-clear {
   position: absolute;
   right: 6px;
@@ -2361,9 +2364,9 @@ html.theme-liquid-glass .btn-accent:hover {
   border-radius: 50%;
   border: 1px solid rgba(0,0,0,0.06);
   background: rgba(255,255,255,0.5);
-  color: #888;
+  color: #333;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2416,7 +2419,7 @@ html.theme-liquid-glass .btn-accent:hover {
     0 4px 16px rgba(0,0,0,0.4);
 }
 .theme-liquid-glass.dark-mode .metro-search-input {
-  color: #e8e8e8;
+  color: #fff;
 }
 .theme-liquid-glass.dark-mode .search-icon {
   color: #888;
@@ -2424,15 +2427,18 @@ html.theme-liquid-glass .btn-accent:hover {
 .theme-liquid-glass.dark-mode .metro-search:focus-within .search-icon {
   color: var(--theme-primary-light);
 }
+.theme-liquid-glass.dark-mode .lg-search-area:has(.lg-search-cancel.visible) .metro-search .search-clear {
+  display: none !important;
+}
 .theme-liquid-glass.dark-mode .search-clear {
   background: rgba(255,255,255,0.08);
   border-color: rgba(255,255,255,0.06);
-  color: #aaa;
+  color: #ddd;
   box-shadow: 0 1px 3px rgba(0,0,0,0.3);
 }
 .theme-liquid-glass.dark-mode .search-clear:hover {
   background: rgba(255,255,255,0.15);
-  color: #eee;
+  color: #ddd;
 }
 
 /* ── 性能分级 ── */
@@ -2444,6 +2450,159 @@ html.theme-liquid-glass .btn-accent:hover {
 .lg-blur-medium .theme-liquid-glass .metro-search-input {
   height: 38px;
   line-height: 38px;
+}
+
+/* ============================================
+   液态玻璃 — 搜索栏胶囊 + 外部取消按钮
+   三种状态：
+   1. 普通态：胶囊占满空间，取消按钮隐藏（width:0）
+   2. 聚焦未输入：胶囊收缩，取消按钮渐入显示
+   3. 输入态：保持收缩，取消按钮可见
+   总宽度不变，不影响同行其他组件
+   ============================================ */
+
+/* ── 搜索栏容器（液态玻璃）：容纳胶囊和取消按钮 ── */
+.theme-liquid-glass .lg-search-area {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+}
+
+/* ── 搜索栏容器全局默认（双主题兼容） ── */
+.lg-search-area {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── 取消按钮全局默认：Metro 主题下隐藏 ── */
+.lg-search-cancel {
+  display: none;
+}
+
+/* ── 取消按钮（胶囊外部）─ 与搜索栏本体一致的透明效果 ── */
+.theme-liquid-glass .lg-search-cancel {
+  width: 0;
+  overflow: hidden;
+  flex-shrink: 0;
+  cursor: pointer;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+  opacity: 0;
+  border-radius: 50%;
+  /* 与搜索栏本体一致的透明度和玻璃质感 */
+  background: rgba(255,255,255,0.3);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  color: #333;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    inset 0 -1px 0 rgba(0,0,0,0.06),
+    0 2px 8px rgba(0,0,0,0.05);
+  transition:
+    width 0.35s cubic-bezier(0.22, 0.61, 0.36, 1),
+    opacity 0.25s ease 0.05s,
+    background 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+}
+/* 渐变边框（与搜索栏 ::before 一致） */
+.theme-liquid-glass .lg-search-cancel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 1px;
+  background: linear-gradient(140deg,
+    rgba(255,255,255,0.85) 0%,
+    rgba(255,255,255,0.4) 20%,
+    rgba(255,255,255,0.06) 50%,
+    rgba(0,0,0,0.06) 75%,
+    rgba(0,0,0,0.15) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 顶部镜面高光（与搜索栏 ::after 一致） */
+.theme-liquid-glass .lg-search-cancel::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 7px;
+  right: 7px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 0%,
+    rgba(255,255,255,0.55) 0%,
+    rgba(255,255,255,0.15) 35%,
+    transparent 60%);
+  pointer-events: none;
+  z-index: 2;
+}
+.theme-liquid-glass .lg-search-cancel > * {
+  position: relative;
+  z-index: 3;
+  font-size: 18px;
+}
+.theme-liquid-glass .lg-search-cancel.visible {
+  width: 36px;
+  opacity: 1;
+}
+.theme-liquid-glass .lg-search-cancel:hover {
+  background: rgba(255,255,255,0.5);
+  color: #333;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -1px 0 rgba(0,0,0,0.08),
+    0 4px 16px rgba(0,0,0,0.08);
+  transform: scale(1.08);
+}
+.theme-liquid-glass .lg-search-cancel:active {
+  transform: scale(0.92);
+}
+
+/* ── 深色模式（与搜索栏深色一致） ── */
+.theme-liquid-glass.dark-mode .lg-search-cancel {
+  background: rgba(255,255,255,0.06);
+  color: #ddd;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.05),
+    inset 0 -1px 0 rgba(0,0,0,0.4),
+    0 2px 8px rgba(0,0,0,0.3);
+}
+.theme-liquid-glass.dark-mode .lg-search-cancel::before {
+  background: linear-gradient(140deg,
+    rgba(255,255,255,0.1) 0%,
+    rgba(255,255,255,0.04) 20%,
+    rgba(255,255,255,0.005) 50%,
+    rgba(0,0,0,0.25) 75%,
+    rgba(0,0,0,0.5) 100%);
+}
+.theme-liquid-glass.dark-mode .lg-search-cancel::after {
+  background: radial-gradient(ellipse at 50% 0%,
+    rgba(255,255,255,0.06) 0%,
+    transparent 55%);
+}
+.theme-liquid-glass.dark-mode .lg-search-cancel:hover {
+  background: rgba(255,255,255,0.1);
+  color: #ddd;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    inset 0 -1px 0 rgba(0,0,0,0.5),
+    0 4px 16px rgba(0,0,0,0.4);
+  transform: scale(1.08);
 }
 
 /* ============================================
@@ -2537,8 +2696,8 @@ html.theme-liquid-glass .btn-accent:hover {
   margin-bottom: 18px;
   position: relative;
   overflow: hidden;
-  backdrop-filter: blur(calc(12px * var(--glass-blur-scale))) saturate(150%);
-  -webkit-backdrop-filter: blur(calc(12px * var(--glass-blur-scale))) saturate(150%);
+  /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug：blur 采样下方玻璃卡片会导致横向光效遮挡和矩形模糊块 */
+  /* 已通过渐变背景 + 光斑伪元素实现玻璃质感，无需 blur */
 }
 /* 大光斑（右上） */
 .theme-liquid-glass .weather-card::before {
@@ -3896,10 +4055,8 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
   -webkit-backdrop-filter: none;
 }
 
-/* 天气卡片 */
+/* 天气卡片 — 通过渐变背景 + 光斑实现玻璃质感，禁用 backdrop-filter 避免 Chrome 合成器 bug */
 .lg-blur-medium.theme-liquid-glass .weather-card {
-  backdrop-filter: blur(calc(6px * var(--glass-blur-scale)));
-  -webkit-backdrop-filter: blur(calc(6px * var(--glass-blur-scale)));
   box-shadow: 0 6px 24px var(--theme-primary-glow);
 }
 .lg-blur-medium.theme-liquid-glass .weather-card::before,
@@ -3939,6 +4096,12 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
 }
 .lg-blur-low.theme-liquid-glass .card::before { display: none; }
 .lg-blur-low.theme-liquid-glass .card:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.04); }
+
+/* 表格悬浮：低档关闭 td 级 backdrop-filter，消除格子边界的竖线渲染缝隙 */
+.lg-blur-low.theme-liquid-glass table tr:hover td {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 
 /* 输入框：低档简化 */
 .lg-blur-low.theme-liquid-glass .form-input,
@@ -4905,4 +5068,226 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
 .lg-blur-low.dark-mode .form-range::-webkit-slider-thumb,
 .lg-blur-low.dark-mode .form-range::-moz-range-thumb {
   box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+/* ============================================
+   iOS 26 风格 — 液态玻璃放大缩小动画
+   灵感来自 iOS Dock / App Icon 的弹簧缩放交互
+   ============================================ */
+
+/* ── 按钮按压动画：快速缩小 → 弹簧回弹（略微过冲） ── */
+@keyframes lg-btn-press {
+  0%   { transform: scale(1); }
+  25%  { transform: scale(0.88); }
+  50%  { transform: scale(0.92); }
+  70%  { transform: scale(0.98); }
+  85%  { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+/* ── 按钮松开回弹：从缩小状态弹簧复位 ── */
+@keyframes lg-btn-release {
+  0%   { transform: scale(0.9); }
+  40%  { transform: scale(1.06); }
+  65%  { transform: scale(0.97); }
+  85%  { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+/* ── 悬浮放大：进入时轻微弹性放大 ── */
+@keyframes lg-btn-hover-in {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.12); }
+  70%  { transform: scale(1.04); }
+  90%  { transform: scale(1.07); }
+  100% { transform: scale(1.06); }
+}
+
+/* ── 悬浮离开：缩小回弹 ── */
+@keyframes lg-btn-hover-out {
+  0%   { transform: scale(1.06); }
+  40%  { transform: scale(0.96); }
+  70%  { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+
+/* ── 图标进入放大（页面加载/出现时使用） ── */
+@keyframes lg-icon-appear {
+  0%   { opacity: 0; transform: scale(0.5); }
+  50%  { opacity: 0.7; transform: scale(1.12); }
+  75%  { transform: scale(0.95); }
+  90%  { transform: scale(1.03); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* ── 标题栏进入动画：从上方弹性滑入 ── */
+@keyframes lg-header-spring-down {
+  0%   { opacity: 0; transform: translateY(-30px) scale(0.92); }
+  40%  { opacity: 0.9; transform: translateY(2px) scale(1.01); }
+  70%  { opacity: 1; transform: translateY(-4px) scale(0.99); }
+  90%  { opacity: 1; transform: translateY(0px) scale(1.002) translateZ(0); }
+  100% { opacity: 1; transform: translateY(0) scale(1) translateZ(0); }
+}
+
+/* ── 标题栏进入动画（移动端紧凑版） ── */
+@keyframes lg-header-spring-down-mobile {
+  0%   { opacity: 0; transform: translateY(-20px) scale(0.94); }
+  50%  { opacity: 0.9; transform: translateY(1px) scale(1.005); }
+  80%  { opacity: 1; transform: translateY(-2px) translateZ(0); }
+  100% { opacity: 1; transform: translateY(0) scale(1) translateZ(0); }
+}
+
+/* ── 底部标签图标弹跳放大（选中态） ── */
+@keyframes lg-tab-icon-bounce {
+  0%   { transform: translateY(-2px) scale(1); }
+  30%  { transform: translateY(-2px) scale(1.25); }
+  60%  { transform: translateY(-2px) scale(0.92); }
+  85%  { transform: translateY(-2px) scale(1.06); }
+  100% { transform: translateY(-2px) scale(1); }
+}
+
+/* ── 脉冲呼吸动画（持续微动，提醒用户可交互） ── */
+@keyframes lg-soft-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.03); }
+}
+
+/* ============================================
+   iOS 26 风格 — 标题栏圆形按钮放大缩小动画
+   统一使用弹簧动效增强 hover/active 体验
+   ============================================ */
+
+/* ── 导航按钮（hamburger-btn、back-btn）── */
+.theme-liquid-glass .hamburger-btn {
+  /* 继承已有样式，仅增强 transition */
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.25s ease,
+              color 0.25s ease !important;
+}
+.theme-liquid-glass .hamburger-btn:hover {
+  /* iOS Dock 风格：悬浮放大到 1.08，配合阴影增强 */
+  transform: scale(1.08) translateY(-1px) !important;
+  box-shadow:
+    0 8px 28px rgba(0,0,0,0.1),
+    0 3px 8px rgba(0,0,0,0.06),
+    inset 0 1px 0 rgba(255,255,255,0.9),
+    inset 0 -1px 0 rgba(0,0,0,0.04) !important;
+}
+.theme-liquid-glass .hamburger-btn:active {
+  /* iOS 风格按压：缩小到 0.88，无位移 */
+  animation: lg-btn-press 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+  box-shadow:
+    0 2px 8px rgba(0,0,0,0.06),
+    0 1px 2px rgba(0,0,0,0.03),
+    inset 0 1px 0 rgba(255,255,255,0.6),
+    inset 0 -1px 0 rgba(0,0,0,0.02) !important;
+}
+
+/* ── 顶部工具按钮（搜索、天气、暗色模式、通知）── */
+.theme-liquid-glass .header-tool-btn {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.25s ease,
+              color 0.25s ease !important;
+}
+.theme-liquid-glass .header-tool-btn:hover {
+  /* iOS Dock 风格：悬浮放大 */
+  transform: scale(1.12) !important;
+  box-shadow:
+    0 8px 28px rgba(0,0,0,0.1),
+    0 3px 8px rgba(0,0,0,0.06),
+    inset 0 1px 0 rgba(255,255,255,0.8),
+    inset 0 -1px 0 rgba(0,0,0,0.02) !important;
+}
+.theme-liquid-glass .header-tool-btn:active {
+  /* iOS 风格按压：弹簧缩放动画 */
+  animation: lg-btn-press 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+  box-shadow:
+    0 2px 8px rgba(0,0,0,0.06),
+    0 1px 2px rgba(0,0,0,0.03),
+    inset 0 1px 0 rgba(255,255,255,0.6),
+    inset 0 -1px 0 rgba(0,0,0,0.02) !important;
+}
+
+/* ── 天气标签按钮（胶囊形，保持原有比例）── */
+.theme-liquid-glass .weather-tool:hover {
+  transform: scale(1.06) !important;
+}
+.theme-liquid-glass .weather-tool:active {
+  animation: lg-btn-press 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+}
+
+/* ── 用户菜单按钮 ── */
+.theme-liquid-glass .header-user-info {
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+.theme-liquid-glass .header-user-info:hover {
+  transform: scale(1.04);
+}
+.theme-liquid-glass .header-user-info:active {
+  animation: lg-btn-press 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+}
+
+/* ============================================
+   iOS 26 风格 — 手机操作按钮（mc-btn）放大缩小
+   ============================================ */
+
+/* ── 红色/绿色/黄色圆形操作按钮 ── */
+.theme-liquid-glass .mc-btn {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.25s ease,
+              color 0.25s ease,
+              border-color 0.25s ease !important;
+}
+.theme-liquid-glass .mc-btn:hover {
+  transform: scale(1.1) translateY(-1px) !important;
+}
+.theme-liquid-glass .mc-btn:active {
+  animation: lg-btn-press 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+}
+
+/* ============================================
+   iOS 26 风格 — 收藏按钮（btn-fav）放大缩小
+   ============================================ */
+.theme-liquid-glass .btn-fav {
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.35s cubic-bezier(0.34, 1.56, 0.64, 1),
+              background 0.25s ease,
+              color 0.25s ease,
+              border-color 0.25s ease !important;
+}
+.theme-liquid-glass .btn-fav:hover {
+  transform: scale(1.05) translateY(-1px) !important;
+}
+.theme-liquid-glass .btn-fav:active {
+  animation: lg-btn-press 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+}
+
+/* ============================================
+   iOS 26 风格 — 底部导航栏图标选中弹跳
+   ============================================ */
+.theme-liquid-glass .bottom-tab-item.active .bottom-tab-icon {
+  animation: lg-tab-icon-bounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.theme-liquid-glass .bottom-tab-item:active {
+  animation: lg-btn-press 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both !important;
+}
+
+/* ============================================
+   iOS 26 风格 — 侧边栏导航项点击放大缩小
+   ============================================ */
+.metro-layout.is-liquid-glass .metro-nav-item {
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+}
+.metro-layout.is-liquid-glass .metro-nav-item:active {
+  animation: lg-btn-press 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* ============================================
+   iOS 26 风格 — 通用按钮（.btn）弹簧悬浮放大
+   ============================================ */
+.theme-liquid-glass .btn:hover {
+  transform: scale(1.04) translateY(-2px);
 }

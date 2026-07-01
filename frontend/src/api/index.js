@@ -360,4 +360,15 @@ export default {
   restoreContactsBackup(targetUserId, backupData) {
     return apiClient.post('/backup/contacts/restore', backupData, { params: { targetUserId } })
   },
+
+  // ========== 最近联系人 ==========
+  /** 记录联系人访问时间 */
+  recordContactAccess(ctId) {
+    return apiClient.put('/contact/access', { ctId })
+  },
+
+  /** 获取最近访问的联系人列表 */
+  getRecentContacts(userId, limit = 10) {
+    return apiClient.get('/contact/recent', { params: { userId, limit } })
+  },
 }

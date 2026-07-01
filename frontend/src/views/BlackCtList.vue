@@ -2,17 +2,22 @@
   <div class="page-container">
       <div class="card">
         <div class="search-bar">
-          <div class="metro-search">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input
-              ref="searchInput"
-              v-model="searchKeyword"
-              class="form-input metro-search-input"
-              :placeholder="searchPlaceholder"
-              data-full-placeholder="搜索姓名、电话、邮箱、地址..."
-              @input="onSearchInput"
-            />
-            <button v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</button>
+          <div class="lg-search-area">
+            <div class="metro-search">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input
+                ref="searchInput"
+                v-model="searchKeyword"
+                class="form-input metro-search-input"
+                :placeholder="searchPlaceholder"
+                data-full-placeholder="搜索姓名、电话、邮箱、地址..."
+                @input="onSearchInput"
+                @focus="onSearchFocus"
+                @blur="onSearchBlur"
+              />
+              <button v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</button>
+            </div>
+            <button class="lg-search-cancel" :class="{ visible: searchFocused }" @click="clearSearch" tabindex="-1"><span>✕</span></button>
           </div>
           <select v-model="genderFilter" class="form-select" @change="onSearchInput">
             <option value="">全部</option>
@@ -31,15 +36,7 @@
           <button class="btn btn-sm btn-secondary" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
         </div>
 
-        <!-- 桌面端批量操作栏 -->
-        <Transition name="batch-slide">
-          <div v-if="!isMobile && selectedCount > 0" class="batch-bar">
-            <span>已选 <b>{{ selectedCount }}</b> 个</span>
-            <button class="btn btn-success btn-sm" @click="batchRestore"><span v-html="$icons.restore"></span> 批量还原</button>
-            <button class="btn btn-danger btn-sm" @click="batchHardDelete"><span v-html="$icons.trash"></span> 批量删除</button>
-            <button class="btn btn-secondary btn-sm" @click="selectedIds.clear();selectedIds=new Set()"><span v-html="$icons.deselect"></span> 取消选择</button>
-          </div>
-        </Transition>
+        <!-- 桌面端/手机端统一使用 Layout.vue 的浮动多选栏 -->
 
         <!-- 桌面端：表格视图 -->
         <div v-if="!isMobile" class="table-container">
@@ -119,11 +116,11 @@
               </div>
               <span class="mc-phone">{{ ct.ctPhone }}</span>
             </div>
-            <div class="mc-actions" @click.stop>
-              <button class="mc-btn mc-btn-restore" @click="restoreContact(ct.ctId)" title="还原">
+            <div class="mc-actions" @click.stop="multiSelectMode && isMobile ? toggleSelect(ct.ctId) : undefined">
+              <button class="mc-btn mc-btn-restore" @click.stop="multiSelectMode && isMobile ? toggleSelect(ct.ctId) : restoreContact(ct.ctId)" title="还原">
                 <span v-html="$icons.restore"></span>
               </button>
-              <button class="mc-btn mc-btn-delete" @click="hardDelete(ct.ctId)" title="删除">
+              <button class="mc-btn mc-btn-delete" @click.stop="multiSelectMode && isMobile ? toggleSelect(ct.ctId) : hardDelete(ct.ctId)" title="删除">
                 <span v-html="$icons.trash"></span>
               </button>
             </div>
@@ -174,6 +171,7 @@ export default {
       totalPage: 0,
       totalCount: 0,
       searchKeyword: '',
+      searchFocused: false,
       searchPlaceholder: '搜索姓名、电话、邮箱、地址...',
       genderFilter: '',
       sortField: 'ctName',
@@ -278,6 +276,12 @@ export default {
         console.error('加载黑名单失败:', e)
       }
     },
+    onSearchFocus() {
+      this.searchFocused = true
+    },
+    onSearchBlur() {
+      setTimeout(() => { this.searchFocused = false }, 200)
+    },
     onSearchInput() {
       if (this.searchTimer) clearTimeout(this.searchTimer)
       const kw = this.searchKeyword.trim()
@@ -351,11 +355,19 @@ export default {
       if (this.selectedIds.has(ctId)) this.selectedIds.delete(ctId)
       else this.selectedIds.add(ctId)
       this.selectedIds = new Set(this.selectedIds)
+      // 桌面端：选中时自动进入多选模式
+      if (!this.isMobile && this.selectedIds.size > 0 && !this.multiSelectMode) {
+        this.multiSelectMode = true
+      }
     },
     toggleSelectAll(e) {
       if (e.target.checked) this.filteredList.forEach(ct => this.selectedIds.add(ct.ctId))
       else this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
+      // 桌面端：全选时自动进入多选模式
+      if (!this.isMobile && this.selectedIds.size > 0 && !this.multiSelectMode) {
+        this.multiSelectMode = true
+      }
     },
     async hardDelete(ctId) {
       if (!await confirm.show({ message: '永久删除后不可恢复，确定吗？', type: 'danger' })) return
@@ -411,6 +423,7 @@ export default {
       this.searchTotalCount = 0
       this.searchTotalPage = 0
       this.currentPage = 1
+      this.searchFocused = false
       this.loadBlackList()
     },
     // ========== 多选模式 ==========
@@ -468,7 +481,6 @@ export default {
       }
     },
     syncMultiSelectBar() {
-      if (!this.isMobile) { hideMultiSelectBar(); return }
       if (this.multiSelectMode && this.selectedCount > 0) {
         setMultiSelectBar({
           visible: true,
@@ -478,7 +490,8 @@ export default {
           onExit: () => this.exitMultiSelect(),
           actions: [
             { label: '批量还原', icon: this.$icons.restore, variant: 'btn-success', handler: () => this.batchRestore() },
-            { label: '批量删除', icon: this.$icons.trash, variant: 'btn-danger', handler: () => this.batchHardDelete() }
+            { label: '批量删除', icon: this.$icons.trash, variant: 'btn-danger', handler: () => this.batchHardDelete() },
+            { label: '取消选择', icon: this.$icons.deselect, variant: 'btn-secondary', handler: () => this.exitMultiSelect(), desktopOnly: true }
           ]
         })
       } else {

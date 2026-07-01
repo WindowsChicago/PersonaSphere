@@ -34,6 +34,8 @@ public class Contact {
     private Integer ctDelete;
     /** 是否收藏：0-普通, 1-收藏 */
     private Integer ctFavorite;
+    /** 最近访问时间（首页最近联系人排序用） */
+    private String ctAccessTime;
     /** 联系人头像文件名（来自contact_pic_info表） */
     private String picName;
     /** 联系人所处分组列表（来自contact_group关联表） */
@@ -80,6 +82,9 @@ public class Contact {
 
     public Integer getCtFavorite() { return ctFavorite; }
     public void setCtFavorite(Integer ctFavorite) { this.ctFavorite = ctFavorite; }
+
+    public String getCtAccessTime() { return ctAccessTime; }
+    public void setCtAccessTime(String ctAccessTime) { this.ctAccessTime = ctAccessTime; }
 
     public String getPicName() { return picName; }
     public void setPicName(String picName) { this.picName = picName; }

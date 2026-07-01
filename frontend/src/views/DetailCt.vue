@@ -230,12 +230,9 @@ export default {
       this.$router.push('/ContactList')
       return
     }
-    // 记录最近访问时间到 localStorage（首页排序用）
+    // 记录最近访问时间到后端（首页最近联系人功能）
     if (this.ctDelete === 0) {
-      try {
-        const key = 'recentAccess_' + this.ctId
-        localStorage.setItem(key, Date.now().toString())
-      } catch (e) { /* ignore */ }
+      api.recordContactAccess(this.ctId).catch(() => {})
     }
     this.loadDetail()
   },
