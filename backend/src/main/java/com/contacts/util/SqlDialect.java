@@ -66,6 +66,23 @@ public class SqlDialect {
     }
 
     // =============================================
+    // 中文拼音排序表达式
+    // =============================================
+
+    /**
+     * 返回按姓名拼音排序的 SQL 表达式（含表别名前缀）
+     * MySQL: CONVERT(c.ct_name USING gbk)
+     * SQL Server: c.ct_name COLLATE Chinese_PRC_CI_AS
+     */
+    public String nameOrderExpr(String alias) {
+        if (isMySql()) {
+            return "CONVERT(" + alias + ".ct_name USING gbk)";
+        }
+        // SQL Server: Chinese_PRC_CI_AS 按拼音排序
+        return alias + ".ct_name COLLATE Chinese_PRC_CI_AS";
+    }
+
+    // =============================================
     // 获取最大 ID（ID 格式: 前缀 + 数字，如 CT001）
     // =============================================
 

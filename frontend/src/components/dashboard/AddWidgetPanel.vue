@@ -107,7 +107,7 @@ export default {
       return !this.themeStore.isMobile
     },
     availableWidgets() {
-      return getInvisibleWidgets()
+      return getInvisibleWidgets(this.themeStore.isMobile)
     },
     filteredWidgets() {
       if (!this.searchQuery.trim()) return this.availableWidgets
@@ -169,7 +169,7 @@ export default {
         upcomingMatters: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>',
         birthdays: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
         groupOverview: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
-        calendarMini: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>'
+        calendarMini: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
       }
       return icons[type] || icons.stats
     },
@@ -672,13 +672,19 @@ export default {
   display: flex;
   align-items: center;
   margin: 8px 20px 14px;
-  gap: 3px;
+  gap: 0;
+}
+.theme-liquid-glass .awp-lg-search-area:has(.awp-lg-search-cancel.visible) {
+  gap: 10px;
 }
 .theme-liquid-glass .awp-lg-search-area-desktop {
   display: flex;
   align-items: center;
   margin: 4px 24px 14px;
-  gap: 3px;
+  gap: 0;
+}
+.theme-liquid-glass .awp-lg-search-area-desktop:has(.awp-lg-search-cancel-desktop.visible) {
+  gap: 10px;
 }
 
 /* 取消按钮可见时隐藏胶囊内清除按钮 */

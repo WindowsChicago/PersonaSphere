@@ -134,6 +134,7 @@ import api from '../api'
 import { toast } from '../utils/toast'
 import { confirm } from '../utils/confirm'
 import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
+import { detailFormState, resetDetailFormState } from '../store/detailForm'
 
 export default {
   name: 'DetailMatter',
@@ -158,6 +159,8 @@ export default {
     }
   },
   created() {
+    resetDetailFormState()
+    detailFormState.saveHandler = () => this.handleUpdate()
     this.userId = sessionStorage.getItem('userId')
     if (!this.userId) {
       this.$router.push('/Login')
@@ -213,6 +216,11 @@ export default {
           if (this.matter.ctId && this.matter.ctName) {
             this.selectedCt = { ctId: this.matter.ctId, ctName: this.matter.ctName, ctPhone: '' }
           }
+          // 记录初始快照
+          this.$nextTick(() => {
+            this._initialSnapshot = { ...this._formBundle }
+            detailFormState.isDirty = false
+          })
         } else {
           toast.error(res.message || '加载事项详情失败')
           this.$router.push('/Matter')
@@ -300,6 +308,8 @@ export default {
         )
         if (res.code === 200) {
           toast.success('更新事项成功！')
+          detailFormState.isDirty = false
+          this._initialSnapshot = { ...this._formBundle }
           setTimeout(() => {
             this.loadDetail()
           }, 500)
@@ -349,6 +359,48 @@ export default {
   },
   beforeDestroy() {
     unregisterSaveShortcut(this.handleUpdate)
+    resetDetailFormState()
+  },
+  beforeRouteLeave(to, from, next) {
+    if (detailFormState.isDirty) {
+      confirm.show({
+        message: '您有未保存的修改，确定要放弃吗？',
+        type: 'warning',
+        confirmText: '放弃修改',
+        cancelText: '继续编辑'
+      }).then(ok => {
+        if (ok) {
+          detailFormState.isDirty = false
+          next()
+        } else {
+          next(false)
+        }
+      })
+    } else {
+      next()
+    }
+  },
+  computed: {
+    _formBundle() {
+      return {
+        ctId: this.selectedCt?.ctId || null,
+        date: this.matterDate,
+        time: this.matterTime,
+        content: this.matterContent,
+        repeatType: this.repeatType,
+        repeatEnd: this.repeatEnd
+      }
+    }
+  },
+  watch: {
+    _formBundle: {
+      handler() {
+        if (!this._initialSnapshot || !this.matter) return
+        const changed = Object.keys(this._formBundle).some(k => this._formBundle[k] !== this._initialSnapshot[k])
+        detailFormState.isDirty = changed
+      },
+      deep: true
+    }
   }
 }
 </script>

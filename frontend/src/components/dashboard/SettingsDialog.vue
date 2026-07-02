@@ -1,22 +1,29 @@
 <template>
   <Teleport to="body">
-    <div class="settings-overlay" @click.self="$emit('close')">
-      <div class="settings-dialog" :class="{ 'lg-glass': themeStore.themeMode === 'liquidGlass' }">
-        <div class="settings-dialog-header">
-          <span>{{ widgetTitle }}设置</span>
-          <button class="close-btn" @click="$emit('close')">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-        <div class="settings-dialog-body">
-          <component
-            :is="settingsComponent"
-            :settings="widgetSettings"
-            @save="onSave"
-          />
+    <Transition name="settings-dock" appear>
+      <div v-if="!closing" class="settings-overlay" @click.self="handleClose" ref="overlayRef">
+        <div
+          class="settings-dialog"
+          :class="{ 'lg-glass-folder': themeStore.themeMode === 'liquidGlass' }"
+          :style="dialogStyle"
+          ref="dialogRef"
+        >
+          <div class="settings-dialog-header">
+            <span class="settings-dialog-title">{{ widgetTitle }}设置</span>
+            <button class="settings-dialog-close" @click="handleClose" title="关闭">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="settings-dialog-body">
+            <component
+              :is="settingsComponent"
+              :settings="widgetSettings"
+              @save="onSave"
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -44,12 +51,16 @@ const COMPONENT_MAP = {
 export default {
   name: 'SettingsDialog',
   props: {
-    widgetId: { type: String, required: true }
+    widgetId: { type: String, required: true },
+    originX: { type: Number, default: 50 },
+    originY: { type: Number, default: 50 }
   },
   emits: ['close', 'saved'],
   data() {
     return {
-      themeStore: theme
+      themeStore: theme,
+      closing: false,
+      originStyle: {}
     }
   },
   computed: {
@@ -64,13 +75,40 @@ export default {
     },
     settingsComponent() {
       return COMPONENT_MAP[this.widget?.type] || null
+    },
+    dialogStyle() {
+      return this.originStyle
     }
   },
+  mounted() {
+    this._captureOrigin(this.originX, this.originY)
+  },
   methods: {
+    _captureOrigin(cx, cy) {
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          const el = this.$refs.dialogRef
+          if (!el) return
+          const rect = el.getBoundingClientRect()
+          const ox = ((cx - rect.left) / rect.width * 100).toFixed(2)
+          const oy = ((cy - rect.top) / rect.height * 100).toFixed(2)
+          this.originStyle = {
+            '--lg-origin-x': ox + '%',
+            '--lg-origin-y': oy + '%'
+          }
+        })
+      })
+    },
+    handleClose() {
+      this.closing = true
+      setTimeout(() => {
+        this.$emit('close')
+      }, 250)
+    },
     onSave(newSettings) {
       updateWidgetSettings(this.widgetId, newSettings)
       this.$emit('saved', this.widgetId)
-      this.$emit('close')
+      this.handleClose()
     }
   }
 }
@@ -85,102 +123,57 @@ export default {
   align-items: center;
   justify-content: center;
   background: rgba(0,0,0,0.35);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 .settings-dialog {
   background: var(--bg-card);
   border: 1px solid var(--border-light);
   padding: 18px 20px;
-  width: 400px;
-  max-width: 88vw;
+  min-width: 320px;
+  max-width: 500px;
+  width: 88vw;
   max-height: 80vh;
   overflow-y: auto;
-  border-radius: var(--dialog-radius, 0);
+  transform-origin: var(--lg-origin-x, 50%) var(--lg-origin-y, 50%);
 }
-.settings-dialog.lg-glass {
-  background: rgba(255,255,255,0.85);
-  backdrop-filter: blur(calc(30px * var(--glass-blur-scale))) saturate(200%);
-  -webkit-backdrop-filter: blur(calc(30px * var(--glass-blur-scale))) saturate(200%);
-  border: 1px solid rgba(255,255,255,0.5);
-  border-radius: 24px;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.8), 0 8px 40px rgba(0,0,0,0.1);
-}
-.dark-mode .settings-dialog.lg-glass {
-  background: rgba(28,28,32,0.88);
-  border-color: rgba(255,255,255,0.08);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 8px 40px rgba(0,0,0,0.5);
-}
-.settings-dialog-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 16px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-.close-btn {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-card-alt);
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  color: var(--text-secondary);
-  padding: 0;
-  line-height: 1;
-  transition: all 0.2s ease;
-  flex-shrink: 0;
-}
-.close-btn:hover {
-  background: var(--theme-primary-glass);
-  color: var(--theme-primary);
-}
-.close-btn svg {
-  width: 16px;
-  height: 16px;
-  display: block;
-}
-.settings-dialog-body {
-  min-height: 60px;
-}
-</style>
-
-<!-- 液态玻璃 + Metro 关闭按钮统一覆盖 -->
-<style>
-/* ── 液态玻璃：关闭按钮与搜索胶囊同款玻璃质感 ── */
-.theme-liquid-glass .close-btn {
-  background: rgba(255, 255, 255, 0.3);
-  border: 1px solid transparent;
-  background-clip: padding-box;
-  color: #888;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.06),
-    0 2px 8px rgba(0, 0, 0, 0.05);
-  color: var(--text-secondary);
+.settings-dialog.lg-glass-folder {
   position: relative;
-  transition:
-    background 0.25s ease,
-    color 0.25s ease,
-    box-shadow 0.25s ease,
-    transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
+  background: rgba(255,255,255,calc(0.58 * var(--glass-opacity-scale)));
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  border-radius: 28px !important;
+  border: 1px solid transparent !important;
+  background-clip: padding-box;
+  overflow: visible;
+  box-shadow:
+    0 8px 56px rgba(0,0,0,0.06),
+    0 2px 8px rgba(0,0,0,0.03),
+    inset 0 1px 0 rgba(255,255,255,0.95),
+    inset 1px 0 0 rgba(255,255,255,0.45),
+    inset 0 -1px 0 rgba(0,0,0,0.03),
+    inset -1px 0 0 rgba(0,0,0,0.015);
+  transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1),
+              box-shadow 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translateZ(0);
+  will-change: transform;
 }
-/* 渐变边框 */
-.theme-liquid-glass .close-btn::before {
+.settings-dialog.lg-glass-folder > * {
+  position: relative;
+  z-index: 2;
+}
+.settings-dialog.lg-glass-folder::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 50%;
+  border-radius: 28px;
   padding: 1px;
   background: linear-gradient(140deg,
-    rgba(255, 255, 255, 0.85) 0%,
-    rgba(255, 255, 255, 0.4) 20%,
-    rgba(255, 255, 255, 0.06) 50%,
-    rgba(0, 0, 0, 0.06) 75%,
-    rgba(0, 0, 0, 0.15) 100%);
+    rgba(255,255,255,0.75) 0%,
+    rgba(255,255,255,0.35) 20%,
+    rgba(255,255,255,0.06) 45%,
+    rgba(0,0,0,0.04) 70%,
+    rgba(0,0,0,0.1) 100%);
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
@@ -188,121 +181,200 @@ export default {
   pointer-events: none;
   z-index: 1;
 }
-/* 顶部镜面高光 */
-.theme-liquid-glass .close-btn::after {
+.settings-dialog.lg-glass-folder::after {
   content: '';
   position: absolute;
-  top: 2px;
-  left: 7px;
-  right: 7px;
-  height: 8px;
+  top: -25%;
+  left: 8%;
+  width: 50%;
+  height: 80%;
+  background: radial-gradient(ellipse at center,
+    rgba(255,255,255,0.3) 0%,
+    rgba(255,255,255,0.08) 35%,
+    transparent 65%);
   border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 0%,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(255, 255, 255, 0.15) 35%,
-    transparent 60%);
   pointer-events: none;
+  z-index: 0;
+  transform: rotate(-6deg);
+}
+.dark-mode .settings-dialog.lg-glass-folder {
+  position: relative;
+  background: rgba(24,24,28,calc(0.55 * var(--glass-opacity-scale))) !important;
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  border-radius: 28px !important;
+  border: 1px solid transparent !important;
+  background-clip: padding-box;
+  overflow: visible;
+  box-shadow:
+    0 8px 48px rgba(0,0,0,0.4),
+    0 2px 8px rgba(0,0,0,0.25),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 1px 0 0 rgba(255,255,255,0.02),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    inset -1px 0 0 rgba(0,0,0,0.25);
+  transform: translateZ(0);
+  will-change: transform;
+}
+.dark-mode .settings-dialog.lg-glass-folder::before {
+  background: linear-gradient(140deg,
+    rgba(255,255,255,0.1) 0%,
+    rgba(255,255,255,0.04) 20%,
+    rgba(255,255,255,0.01) 45%,
+    rgba(0,0,0,0.3) 70%,
+    rgba(0,0,0,0.5) 100%);
+}
+.dark-mode .settings-dialog.lg-glass-folder::after {
+  background: radial-gradient(ellipse at center,
+    rgba(255,255,255,0.05) 0%,
+    rgba(255,255,255,0.015) 35%,
+    transparent 65%);
+}
+.settings-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+}
+.settings-dialog-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary, #1a1a2e);
+}
+.settings-dialog-close {
+  background: none;
+  border: none;
+  color: var(--text-muted, #999);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, color 0.2s;
+}
+.settings-dialog-close:hover {
+  background: rgba(0,0,0,0.06);
+  color: var(--text-primary);
+}
+.settings-dialog-body {
+  min-height: 60px;
+  position: relative;
   z-index: 2;
 }
-.theme-liquid-glass .close-btn svg {
-  position: relative;
-  z-index: 3;
+</style>
+
+<!-- 液态玻璃 + Metro 关闭按钮统一覆盖 -->
+<style>
+/* ── 液态玻璃：关闭按钮与二级界面同款 ── */
+.theme-liquid-glass .settings-dialog-close {
+  background: none;
+  border: none;
+  color: var(--text-muted, #999);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, color 0.2s, transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
-.theme-liquid-glass .close-btn:hover {
-  background: rgba(255, 255, 255, 0.5);
+.theme-liquid-glass .settings-dialog-close:hover {
+  background: rgba(0,0,0,0.06);
   color: var(--text-primary);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.08),
-    0 4px 16px rgba(0, 0, 0, 0.08);
   transform: scale(1.08);
 }
-.theme-liquid-glass .close-btn:active {
+.theme-liquid-glass .settings-dialog-close:active {
   transform: scale(0.92);
 }
 
-/* ── 液态玻璃深色 ── */
-.theme-liquid-glass.dark-mode .close-btn {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-secondary);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
-    0 2px 8px rgba(0, 0, 0, 0.3);
-}
-.theme-liquid-glass.dark-mode .close-btn::before {
-  background: linear-gradient(140deg,
-    rgba(255, 255, 255, 0.1) 0%,
-    rgba(255, 255, 255, 0.04) 20%,
-    rgba(255, 255, 255, 0.005) 50%,
-    rgba(0, 0, 0, 0.25) 75%,
-    rgba(0, 0, 0, 0.5) 100%);
-}
-.theme-liquid-glass.dark-mode .close-btn::after {
-  background: radial-gradient(ellipse at 50% 0%,
-    rgba(255, 255, 255, 0.06) 0%,
-    transparent 55%);
-}
-.theme-liquid-glass.dark-mode .close-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--text-primary);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
-    0 4px 16px rgba(0, 0, 0, 0.4);
-}
-
 /* ── Metro：扁平直角 ── */
-.theme-metro .close-btn {
+.theme-metro .settings-dialog-close {
   border-radius: 0 !important;
   border: 1px solid var(--theme-primary) !important;
   color: var(--theme-primary) !important;
   background: transparent !important;
   box-shadow: none !important;
 }
-.theme-metro .close-btn::before,
-.theme-metro .close-btn::after {
+.theme-metro .settings-dialog-close::before,
+.theme-metro .settings-dialog-close::after {
   display: none !important;
 }
-.theme-metro .close-btn:hover {
+.theme-metro .settings-dialog-close:hover {
   background: var(--theme-primary) !important;
   color: #fff !important;
   transform: none !important;
 }
 
+/* ============================================
+   设置弹窗展开动画 — 从点击位置 Dock 展开
+   ============================================ */
+.settings-dock-enter-active {
+  animation: overlay-fade-in 0.25s ease-out;
+}
+.settings-dock-leave-active {
+  animation: overlay-fade-in 0.2s ease-in reverse;
+}
+.settings-dock-enter-active .settings-dialog {
+  animation: lg-dock-expand 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.settings-dock-leave-active .settings-dialog {
+  animation: lg-dock-shrink 0.22s cubic-bezier(0.55, 0.06, 0.68, 0.19) both;
+}
+
+/* ── Metro 主题：无缩放，纯淡入 + 微上移 ── */
+.theme-metro .settings-dock-enter-active .settings-dialog {
+  animation: metro-rise-in 0.25s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.theme-metro .settings-dock-leave-active .settings-dialog {
+  animation: metro-rise-out 0.15s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes overlay-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* ── Metro：设置对话框 ── */
 .theme-metro .settings-dialog {
-  --dialog-radius: 0;
   border: 2px solid var(--theme-primary);
+  border-radius: 0 !important;
 }
 .theme-metro .settings-overlay {
   background: rgba(0,0,0,0.5);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .theme-metro.dark-mode .settings-dialog {
   border-color: var(--theme-primary);
 }
 .theme-metro .settings-dialog-header {
-  border-bottom: 2px solid var(--theme-primary);
   padding-bottom: 10px;
 }
 .theme-metro .settings-dialog-body .btn {
   border-radius: 0;
 }
 
-/* ── 液态玻璃：设置对话框（非玻璃模式的基本圆角） ── */
-.theme-liquid-glass .settings-dialog:not(.lg-glass) {
-  --dialog-radius: 20px;
-  border: 1px solid var(--border-light);
-}
-.theme-liquid-glass.dark-mode .settings-dialog:not(.lg-glass) {
-  border-color: rgba(255,255,255,0.08);
+/* ── 暗色模式下常规背景 ── */
+.dark-mode .settings-dialog {
+  background: var(--bg-card, #1e1e2e) !important;
+  border-color: var(--border-light) !important;
 }
 
 /* ── 手机模式适配 ── */
 @media (max-width: 768px) {
   .settings-dialog {
-    max-width: 94vw;
+    min-width: 240px;
+    max-width: 380px;
+    width: 94vw;
     padding: 14px 16px;
+  }
+  .settings-dialog.lg-glass-folder {
+    border-radius: 16px !important;
+  }
+  .settings-dialog.lg-glass-folder::before {
+    border-radius: 16px;
   }
 }
 </style>

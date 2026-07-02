@@ -1,11 +1,5 @@
 <template>
   <div class="settings-panel">
-
-    <div class="settings-group">
-      <label class="settings-label">二级菜单最多显示：{{ localMaxRows }} 个</label>
-      <input type="range" v-model.number="localMaxRows" min="1" max="50" step="1" class="form-range" :style="{ '--range-fill-pct': ((localMaxRows - 1) / (50 - 1) * 100) + '%' }" />
-      <div class="range-labels"><span>1</span><span>50</span></div>
-    </div>
     <div class="settings-group">
       <label class="settings-label">最远天数：{{ localMaxDays }}</label>
       <input type="range" v-model.number="localMaxDays" min="1" max="90" step="1" class="form-range" :style="{ '--range-fill-pct': ((localMaxDays - 1) / (90 - 1) * 100) + '%' }" />
@@ -21,19 +15,17 @@
 export default {
   name: 'BirthdaySettings',
   props: {
-    settings: { type: Object, default: () => ({ maxRows: 10, maxDays: 30 }) }
+    settings: { type: Object, default: () => ({ maxDays: 30 }) }
   },
   emits: ['save'],
   data() {
     return {
-      localMaxRows: this.settings?.maxRows || 10,
-      localMaxDays: this.settings?.maxDays || 30
+      localMaxDays: this.settings?.maxDays ?? 30
     }
   },
   watch: {
     settings: {
       handler(n) {
-        this.localMaxRows = n?.maxRows ?? 10
         this.localMaxDays = n?.maxDays ?? 30
       },
       deep: true
@@ -41,7 +33,7 @@ export default {
   },
   methods: {
     save() {
-      this.$emit('save', { maxRows: this.localMaxRows, maxDays: this.localMaxDays })
+      this.$emit('save', { maxDays: this.localMaxDays })
     }
   }
 }

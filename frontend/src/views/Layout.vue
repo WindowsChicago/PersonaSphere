@@ -90,68 +90,85 @@
                   <line x1="3" y1="15" x2="17" y2="15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                 </svg>
               </button>
-              <h1 class="header-title">{{ currentTitle }}</h1>
+              <h1 class="header-title" v-longpress="onTitleLongPress">{{ currentTitle }}</h1>
             </div>
             <div class="header-right">
-              <!-- ① Spotlight 搜索 -->
-              <button class="header-tool-btn" @click="openSpotlight" title="搜索 (Ctrl+K)">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              </button>
-              <!-- ② 天气小标签 -->
-              <button class="header-tool-btn weather-tool" @click="$router.push('/Weather')" title="查看天气">
-                <span v-if="weatherLoading" class="weather-dot"></span>
-                <template v-else><span class="wt-icon" v-html="weatherIcon"></span><span class="wt-temp">{{ weatherTemp }}</span></template>
-              </button>
-              <!-- ③ 暗色模式开关 -->
-              <button class="header-tool-btn dark-toggle-btn" @click="toggleDarkMode" :title="isDark ? '切换亮色模式' : '切换暗色模式'">
-                <svg v-if="isDark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-              </button>
-              <!-- ④ 通知铃铛 -->
-              <button class="header-tool-btn notif-bell" :class="{ 'has-badge': upcomingCount > 0 }" @click="$router.push('/NotificationCenter')" title="通知中心">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                <span v-if="upcomingCount > 0" class="notif-count">{{ upcomingCount > 99 ? '99+' : upcomingCount }}</span>
-              </button>
-              <!-- 用户菜单 -->
-              <div class="header-user-menu" ref="userMenuRef">
-                <div class="header-user-info" @click="toggleUserMenu">
-                  <img :src="userAvatar" class="avatar avatar-sm" alt="头像" @error="e => e.target.src = defaultAvatar" />
-                  <span class="header-user-name">{{ userId }}</span>
-                  <svg class="menu-arrow" :class="{ open: showUserMenu }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+              <Transition name="right-bar" mode="out-in">
+                <!-- 手机模式 + 详情/添加页 + 表单已修改 → 显示圆形保存按钮 -->
+                <div v-if="isMobile && (isDetailCtPage || isAddNewCtPage || isDetailMatterPage || isAddMatterPage) && detailFormBar.isDirty" key="save" class="right-bar-save">
+                  <button class="hamburger-btn" @click="detailFormBar.saveHandler && detailFormBar.saveHandler()" title="更新">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="20 6 9 17 4 12"/>
+                    </svg>
+                  </button>
                 </div>
-              </div>
-              <Teleport to="body">
-                <transition name="menu-drop">
-                  <div v-if="showUserMenu" class="user-dropdown" @click.stop :style="dropdownPosition">
-                    <div class="dropdown-item" @click="triggerAvatarUpload">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
-                      <span>修改头像</span>
-                    </div>
-                    <div class="dropdown-item" @click="goToProfile">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>
-                      <span>账户设置</span>
-                    </div>
-                    <div class="dropdown-divider"></div>
-                    <div class="dropdown-item logout-item" @click="handleLogout">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-                      <span>退出登录</span>
+                <!-- 正常模式 → 显示所有工具栏按钮 -->
+                <div v-else key="normal" class="right-bar-normal">
+                  <!-- ① Spotlight 搜索 -->
+                  <button class="header-tool-btn" @click="openSpotlight" title="搜索 (Ctrl+K)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  </button>
+                  <!-- ② 天气小标签 -->
+                  <button class="header-tool-btn weather-tool" @click="$router.push('/Weather')" title="查看天气">
+                    <span v-if="weatherLoading" class="weather-dot"></span>
+                    <template v-else><span class="wt-icon" v-html="weatherIcon"></span><span class="wt-temp">{{ weatherTemp }}</span></template>
+                  </button>
+                  <!-- ③ 暗色模式开关 -->
+                  <button class="header-tool-btn dark-toggle-btn" @click="toggleDarkMode" :title="isDark ? '切换亮色模式' : '切换暗色模式'">
+                    <svg v-if="isDark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                    <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                  </button>
+                  <!-- ④ 通知铃铛 -->
+                  <button class="header-tool-btn notif-bell" :class="{ 'has-badge': upcomingCount > 0 }" @click="$router.push('/NotificationCenter')" title="通知中心">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    <span v-if="upcomingCount > 0" class="notif-count">{{ upcomingCount > 99 ? '99+' : upcomingCount }}</span>
+                  </button>
+                  <!-- 用户菜单 -->
+                  <div class="header-user-menu" ref="userMenuRef">
+                    <div class="header-user-info" @click="toggleUserMenu">
+                      <img :src="userAvatar" class="avatar avatar-sm" alt="头像" @error="e => e.target.src = defaultAvatar" />
+                      <span class="header-user-name">{{ userId }}</span>
+                      <svg class="menu-arrow" :class="{ open: showUserMenu }" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
                     </div>
                   </div>
-                </transition>
-              </Teleport>
-              <input ref="userFileInput" type="file" accept="image/*" style="display:none;" @change="handleUserPicUpload" />
+                  <Teleport to="body">
+                    <transition name="menu-drop">
+                      <div v-if="showUserMenu" class="user-dropdown" @click.stop :style="dropdownPosition">
+                        <div class="dropdown-item" @click="triggerAvatarUpload">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" stroke-linecap="round"/></svg>
+                          <span>修改头像</span>
+                        </div>
+                        <div class="dropdown-item" @click="goToProfile">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/></svg>
+                          <span>账户设置</span>
+                        </div>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-item logout-item" @click="handleLogout">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                          <span>退出登录</span>
+                        </div>
+                      </div>
+                    </transition>
+                  </Teleport>
+                  <input ref="userFileInput" type="file" accept="image/*" style="display:none;" @change="handleUserPicUpload" />
+                </div>
+              </Transition>
             </div>
           </div>
           <!-- 编辑模式工具栏（替换标题栏） -->
           <div v-else key="edit" class="header-inner header-edit-bar">
             <div class="heb-left">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-              <span>编辑模式</span>
+              <span v-if="!isMobile">编辑模式</span>
             </div>
             <div class="heb-actions">
               <button class="btn btn-sm heb-btn" @click="homeEditState.showAddPanel = !homeEditState.showAddPanel">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                 <span>添加</span>
+              </button>
+              <button class="btn btn-sm heb-btn heb-reset" @click="resetCurrentModeLayout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                <span>恢复默认</span>
               </button>
               <button class="btn btn-sm heb-btn heb-done" @click="homeEditState.editMode = false; homeEditState.showAddPanel = false; homeEditState.activeSettingsId = null">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
@@ -189,8 +206,8 @@
       <main class="metro-content">
         <router-view v-slot="{ Component }">
           <transition
-            :name="isLiquidGlass ? 'lg-page' : 'metro-slide'"
-            mode="out-in"
+            :name="transitionName"
+            :mode="transitionMode"
           >
             <component :is="Component" :key="$route.fullPath" />
           </transition>
@@ -232,16 +249,20 @@
 import api from '../api'
 import { theme, getEffectiveWallpaper, clearUserTheme, loadUserSettings } from '../store/theme'
 import { toast } from '../utils/toast'
+import { confirm } from '../utils/confirm'
 import ToastContainer from '../components/ToastContainer.vue'
 import { getWeatherIcon } from '../utils/weatherIcons'
 import { multiSelectState } from '../store/multiSelect'
-import { widgets as ws } from '../store/widgets'
+import { detailFormState } from '../store/detailForm'
+import { widgets as ws, resetLayoutForMode } from '../store/widgets'
 import SpotlightSearch from '../components/SpotlightSearch.vue'
 import { requestPermission, checkAndNotify, checkBirthdayNotify, cleanupNotifiedIds } from '../utils/notification'
 import { hapticLight, hapticMedium, hapticClear } from '../utils/haptic'
 import { setupKeyboardShortcuts } from '../composables/useKeyboardShortcuts'
+import longpress from '../directives/longpress'
 
 export default {
+  directives: { longpress },
   name: 'LayoutView',
   components: { ToastContainer, SpotlightSearch },
   data() {
@@ -276,15 +297,13 @@ export default {
       dragStartX: 0,
       menuItems: [
         { path: '/Home', title: '开始', icon: 'home' },
-        { path: '#spotlight', title: '搜索', icon: 'search', action: 'spotlight' },
+        { path: '/Weather', title: '天气', icon: 'weather' },
         { path: '/ContactList', title: '联系人列表', icon: 'contacts' },
         { path: '/AddNewCt', title: '添加联系人', icon: 'add' },
         { path: '/BlackCtList', title: '黑名单', icon: 'block' },
         { path: '/Matter', title: '事项列表', icon: 'list' },
         { path: '/AddMatter', title: '添加事项', icon: 'add-doc' },
-        { path: '/Calendar', title: '日历视图', icon: 'calendar' },
         { path: '/NotificationCenter', title: '通知中心', icon: 'bell' },
-        { path: '/Weather', title: '天气', icon: 'weather' },
         { path: '/Profile', title: '账户设置', icon: 'settings' }
       ],
       sidebarGroups: [
@@ -292,7 +311,8 @@ export default {
           label: '常用',
           items: [
             { path: '/Home', title: '开始', icon: 'home' },
-            { path: '#spotlight', title: '搜索', icon: 'search', action: 'spotlight' }
+            { path: '#spotlight', title: '搜索', icon: 'search', action: 'spotlight' },
+            { path: '/Weather', title: '天气', icon: 'weather' }
           ]
         },
         {
@@ -315,7 +335,6 @@ export default {
           label: '其他',
           items: [
             { path: '/NotificationCenter', title: '通知中心', icon: 'bell' },
-            { path: '/Weather', title: '天气', icon: 'weather' },
             { path: '/Profile', title: '账户设置', icon: 'settings' }
           ]
         }
@@ -332,6 +351,18 @@ export default {
   computed: {
     isHomePage() {
       return this.$route.path === '/Home'
+    },
+    isDetailCtPage() {
+      return this.$route.path === '/DetailCt'
+    },
+    isAddNewCtPage() {
+      return this.$route.path === '/AddNewCt'
+    },
+    isDetailMatterPage() {
+      return this.$route.path === '/DetailMatter'
+    },
+    isAddMatterPage() {
+      return this.$route.path === '/AddMatter'
     },
     isLiquidGlass() {
       return this.themeStore.themeMode === 'liquidGlass'
@@ -353,6 +384,9 @@ export default {
     homeEditState() {
       return ws
     },
+    detailFormBar() {
+      return detailFormState
+    },
     sidebarClasses() {
       if (this.isMobile) {
         return { open: this.sidebarVisible }
@@ -369,6 +403,7 @@ export default {
       const pageTitles = {
         '/DetailCt': '联系人详情',
         '/DetailMatter': '事项详情',
+        '/MatterTimeline': '事项时间线',
         '/Weather': '天气',
         '/NotificationCenter': '通知中心'
       }
@@ -391,6 +426,13 @@ export default {
     },
     isDark() {
       return theme.darkMode
+    },
+    transitionName() {
+      if (this.isMobile && this.$route.path === '/NotificationCenter') return 'notif-ios'
+      return this.isLiquidGlass ? 'lg-page' : 'metro-slide'
+    },
+    transitionMode() {
+      return 'out-in'
     }
   },
   created() {
@@ -503,6 +545,17 @@ export default {
       } else {
         this.isCollapse = !this.isCollapse
       }
+    },
+    resetCurrentModeLayout() {
+      confirm.show({
+        message: '恢复默认布局将清除当前所有自定义排列，确定继续吗？',
+        title: '恢复默认',
+        type: 'warning'
+      }).then(ok => {
+        if (!ok) return
+        resetLayoutForMode(this.isMobile)
+        toast.success('布局已恢复默认')
+      })
     },
     goBack(e) {
       // 移动端移除按钮焦点，避免 :focus-visible 轮廓残留
@@ -701,6 +754,11 @@ export default {
       theme.darkMode = !theme.darkMode
     },
 
+    onTitleLongPress() {
+      if (this.isMobile) {
+        this.$router.push('/NotificationCenter')
+      }
+    },
     handleLogout() {
       clearUserTheme()
       sessionStorage.clear()
@@ -953,6 +1011,26 @@ export default {
   .header-content-leave-active {
     padding: 0 12px;
   }
+}
+
+/* ── 标题栏右侧按钮交换动画（保存按钮 ↔ 正常工具栏） ── */
+.right-bar-enter-active,
+.right-bar-leave-active {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.right-bar-enter-from {
+  opacity: 0;
+  transform: scale(0.85);
+}
+.right-bar-leave-to {
+  opacity: 0;
+  transform: scale(0.85);
+}
+.right-bar-normal,
+.right-bar-save {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 /* ============================================
@@ -1367,7 +1445,7 @@ export default {
 .menu-drop-leave-to { opacity: 0; transform: translateY(-6px); }
 
 /* 内容区 */
-.metro-content { flex: 1; overflow-y: auto; }
+.metro-content { flex: 1; overflow-y: auto; scrollbar-gutter: stable; }
 
 /* 过渡动画 */
 .metro-slide-enter-active, .metro-slide-leave-active {
@@ -1592,5 +1670,152 @@ export default {
 }
 .heb-btn.heb-done:hover {
   background: var(--theme-primary-hover);
+}
+.heb-btn.heb-reset {
+  color: var(--text-secondary);
+}
+.heb-btn.heb-reset:hover {
+  border-color: var(--warning, #f59e0b);
+  color: var(--warning, #f59e0b);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+/* ═══════════════════════════════════════════════
+   Metro 主题 — 编辑模式工具栏
+   直角、纯色填充、简洁排版
+   ═══════════════════════════════════════════════ */
+.theme-metro .heb-left {
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 13px;
+}
+.theme-metro .heb-left svg {
+  display: none;
+}
+.theme-metro .heb-btn {
+  border-radius: 0;
+  background: rgba(0,0,0,0.04);
+  border: none;
+  font-weight: 500;
+  padding: 6px 14px;
+}
+.theme-metro .heb-btn:hover {
+  background: rgba(0,0,0,0.08);
+  color: var(--text-primary);
+}
+.theme-metro .heb-btn.heb-done {
+  background: var(--theme-primary);
+  color: #fff;
+  border: none;
+}
+.theme-metro .heb-btn.heb-done:hover {
+  background: var(--theme-primary-hover);
+}
+.theme-metro .heb-btn.heb-reset {
+  color: var(--text-secondary);
+}
+.theme-metro .heb-btn.heb-reset:hover {
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--warning, #f59e0b);
+}
+
+/* Metro 主题 — 标题栏交换动画：直接滑入 */
+.theme-metro .header-content-enter-active,
+.theme-metro .header-content-leave-active {
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  height: 52px;
+  overflow: hidden;
+}
+.theme-metro .header-content-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+.theme-metro .header-content-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+@media (max-width: 767px) {
+  .theme-metro .header-content-enter-active,
+  .theme-metro .header-content-leave-active {
+    padding: 0 12px;
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   iOS 通知中心 — 手机模式下从顶部滑入
+   ═══════════════════════════════════════════════ */
+
+/* ── 进入：从顶部滑下（弹簧曲线） ── */
+.notif-ios-enter-active {
+  animation: notif-ios-slide-down 0.5s cubic-bezier(0.32, 0.72, 0, 1) both;
+  z-index: 200;
+}
+/* ── 离开：向上收回 ── */
+.notif-ios-leave-active {
+  animation: notif-ios-slide-up 0.28s cubic-bezier(0.55, 0.06, 0.68, 0.19) both;
+  z-index: 200;
+}
+
+@keyframes notif-ios-slide-down {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes notif-ios-slide-up {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+
+/* 通知中心页面在 iOS 模式下自身样式叠加 */
+.notif-ios-enter-active .page-container,
+.notif-ios-enter-active .notif-summary-row {
+  animation: notif-content-fade 0.4s ease 0.1s both;
+}
+
+@keyframes notif-content-fade {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── 手机模式通知中心遮罩背景 ── */
+@media (max-width: 767px) {
+  /* NotificationCenter 页面自身背景处理 */
+  .notif-ios-enter-active .page-container {
+    padding-top: 8px;
+  }
+
+  /* 通知铃铛在手机模式长按标题时可触发，但视觉上依然隐藏 */
+  .is-mobile .notif-bell {
+    display: none !important;
+  }
 }
 </style>

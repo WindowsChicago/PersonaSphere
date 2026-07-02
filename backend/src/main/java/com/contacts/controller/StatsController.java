@@ -19,9 +19,9 @@ public class StatsController {
 
         Map<String, Object> stats = new LinkedHashMap<>();
         // 正常联系人
-        stats.put("activeContacts", dbUtil.getContact(userId, 1, 9999, 0).size());
+        stats.put("activeContacts", dbUtil.getContact(userId, 1, 9999, 0, "ctName", "ASC").size());
         // 黑名单
-        stats.put("blockedContacts", dbUtil.getContact(userId, 1, 9999, 1).size());
+        stats.put("blockedContacts", dbUtil.getContact(userId, 1, 9999, 1, "ctName", "ASC").size());
         // 待完成事项
         stats.put("pendingMatters", dbUtil.getMatterUser(userId, 0).size());
         // 已完成事项
@@ -29,7 +29,7 @@ public class StatsController {
         // 已取消事项
         stats.put("cancelledMatters", dbUtil.getMatterUser(userId, 1).size());
         // 收藏联系人
-        List<com.contacts.model.Contact> all = dbUtil.getContact(userId, 1, 9999, 0);
+        List<com.contacts.model.Contact> all = dbUtil.getContact(userId, 1, 9999, 0, "ctName", "ASC");
         long favCount = all.stream().filter(c -> c.getCtFavorite() != null && c.getCtFavorite() == 1).count();
         stats.put("favoriteContacts", (int) favCount);
         // 今日事项

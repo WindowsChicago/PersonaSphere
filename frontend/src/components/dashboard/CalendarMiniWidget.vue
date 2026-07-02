@@ -2,7 +2,7 @@
   <div class="calendar-mini-widget" ref="widgetRef">
     <div class="section-title">
       <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:middle;margin-right:4px;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>日历预览</span>
-      <button class="btn btn-sm btn-outline" @click.stop="goToCalendar">完整日历</button>
+      <button class="btn btn-sm btn-outline" @click.stop="goToCalendar">详情</button>
     </div>
 
     <!-- 月份导航 -->
@@ -28,7 +28,7 @@
         :key="idx"
         class="cal-cell"
         :class="dayClasses(day)"
-        @click="onDayClick(day)"
+        @click="onDayClick(day, $event)"
       >
         <span class="cal-day-num">{{ day.text }}</span>
         <div v-if="day.matters && day.matters.length > 0" class="cal-dots">
@@ -49,6 +49,8 @@
           <div
             class="folder-card day-matters-card"
             :class="{ 'lg-glass-folder': themeStore.themeMode === 'liquidGlass' }"
+            :style="folderOriginStyle"
+            ref="folderCardRef"
             @click.stop
           >
             <div class="folder-header">
@@ -82,7 +84,7 @@
               </div>
             </div>
             <div v-if="selectedMatters.length > 0" class="folder-footer">
-              <button class="btn btn-primary folder-footer-btn" @click="goToCalendar">完整日历</button>
+              <button class="btn btn-primary folder-footer-btn" @click="goToCalendar">详情</button>
             </div>
           </div>
         </div>
@@ -114,7 +116,8 @@ export default {
       matters: [],
       selectedDay: null,
       selectedDateStr: null,
-      selectedDayMatters: []
+      selectedDayMatters: [],
+      folderOriginStyle: {}
     }
   },
   computed: {
@@ -210,10 +213,23 @@ export default {
         'cal-cell-has-matters': day.matters && day.matters.length > 0
       }
     },
-    onDayClick(day) {
+    onDayClick(day, e) {
       if (day.empty) return
       this.selectedDateStr = day.fullDate
       this.selectedDay = day
+      if (e && e.clientX != null) {
+        this.$nextTick(() => {
+          const card = this.$refs.folderCardRef
+          if (!card) return
+          const rect = card.getBoundingClientRect()
+          const ox = ((e.clientX - rect.left) / rect.width * 100).toFixed(2)
+          const oy = ((e.clientY - rect.top) / rect.height * 100).toFixed(2)
+          this.folderOriginStyle = {
+            '--folder-origin-x': ox + '%',
+            '--folder-origin-y': oy + '%'
+          }
+        })
+      }
     },
     goToCalendar() {
       this.$router.push('/Calendar')
@@ -244,7 +260,6 @@ export default {
   justify-content: space-between;
   flex-shrink: 0;
   gap: 8px;
-  overflow: hidden;
 }
 .section-title > span {
   overflow: hidden;
@@ -455,25 +470,75 @@ export default {
   -webkit-backdrop-filter: blur(4px);
 }
 .folder-card {
-  background: var(--bg-card, #fff);
-  border-radius: 20px;
-  padding: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  padding: 16px 20px;
   min-width: 320px;
   max-width: 500px;
   width: 90vw;
-  box-shadow:
-    0 20px 60px rgba(0, 0, 0, 0.25),
-    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
   animation: folder-in 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   max-height: 80vh;
   display: flex;
   flex-direction: column;
 }
 .folder-card.lg-glass-folder {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  position: relative;
+  background: rgba(255,255,255,calc(0.58 * var(--glass-opacity-scale)));
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  border-radius: 28px !important;
+  border: 1px solid transparent !important;
+  background-clip: padding-box;
+  box-shadow:
+    0 8px 56px rgba(0,0,0,0.06),
+    0 2px 8px rgba(0,0,0,0.03),
+    inset 0 1px 0 rgba(255,255,255,0.95),
+    inset 1px 0 0 rgba(255,255,255,0.45),
+    inset 0 -1px 0 rgba(0,0,0,0.03),
+    inset -1px 0 0 rgba(0,0,0,0.015);
+  transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1),
+              box-shadow 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translateZ(0);
+  will-change: transform;
+}
+.folder-card.lg-glass-folder > * {
+  position: relative;
+  z-index: 2;
+}
+.folder-card.lg-glass-folder::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  padding: 1px;
+  background: linear-gradient(140deg,
+    rgba(255,255,255,0.75) 0%,
+    rgba(255,255,255,0.35) 20%,
+    rgba(255,255,255,0.06) 45%,
+    rgba(0,0,0,0.04) 70%,
+    rgba(0,0,0,0.1) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+.folder-card.lg-glass-folder::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: 8%;
+  width: 50%;
+  height: 80%;
+  background: radial-gradient(ellipse at center,
+    rgba(255,255,255,0.3) 0%,
+    rgba(255,255,255,0.08) 35%,
+    transparent 65%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  transform: rotate(-6deg);
 }
 .folder-header {
   display: flex;
@@ -481,7 +546,6 @@ export default {
   justify-content: space-between;
   margin-bottom: 14px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.08));
   flex-shrink: 0;
 }
 .folder-title {
@@ -514,7 +578,6 @@ export default {
   flex-shrink: 0;
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid var(--border-color, rgba(0,0,0,0.08));
 }
 .folder-footer-btn {
   width: 100%;

@@ -1,6 +1,8 @@
 package com.contacts.security;
 
 import com.contacts.util.DBUtil;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +40,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     @Autowired
     @Lazy
     private DBUtil dbUtil;
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     /** 白名单路径 — 不需 Token 认证 */
     private static final String[] WHITE_LIST = {
@@ -98,8 +102,39 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         }
 
         // ========== 安全校验 2：校验请求中的 userId 参数与 Token 一致 ==========
-        // 只对 GET/DELETE 请求做校验（POST/PUT 的 userId 在请求体中，无法在 Filter 中读取）
-        String paramUserId = request.getParameter("userId");
+        // 对于 GET/DELETE：从 query parameter 读取 userId
+        // 对于 POST/PUT：从请求体 JSON 中读取 userId
+        String paramUserId = null;
+
+        if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)) {
+            // 包装请求以缓存请求体，然后解析 JSON 中的 userId
+            CachedBodyRequestWrapper cachedRequest = new CachedBodyRequestWrapper(request);
+            request = cachedRequest;
+            try {
+                String body = cachedRequest.getBodyAsString();
+                if (StringUtils.hasText(body)) {
+                    JsonNode jsonNode = OBJECT_MAPPER.readTree(body);
+                    if (jsonNode.has("userId")) {
+                        paramUserId = jsonNode.get("userId").asText();
+                    }
+                    // 也检查 data 嵌套对象中的 userId（部分 API 使用此结构）
+                    if (paramUserId == null && jsonNode.has("data") && jsonNode.get("data").has("userId")) {
+                        paramUserId = jsonNode.get("data").get("userId").asText();
+                    }
+                }
+            } catch (Exception e) {
+                // JSON 解析失败：可能是 multipart/form-data 上传（文件上传 API），
+                // 这类请求的 userId 作为 form 参数传递，在 Filter 层级无法读取，
+                // 但文件上传 API 有 controller 层级的 userId 校验
+                if (!path.contains("upload") && !path.contains("import")) {
+                    LOGGER.warn("无法解析 POST/PUT 请求体中的 userId, path: {}", path);
+                }
+            }
+        } else {
+            // GET/DELETE：从 query parameter 读取
+            paramUserId = request.getParameter("userId");
+        }
+
         if (paramUserId != null && !paramUserId.trim().isEmpty() && !paramUserId.trim().equals(tokenUserId)) {
             LOGGER.warn("userId 参数与 Token 不匹配, paramUserId: {}, tokenUserId: {}, path: {}",
                     paramUserId, tokenUserId, path);

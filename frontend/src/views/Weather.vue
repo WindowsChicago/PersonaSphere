@@ -19,9 +19,7 @@
         <div class="header-city-row">
           <h2 class="city-name">{{ currentCityName || '当前位置' }}</h2>
           <div class="header-actions">
-            <button class="action-btn" @click="refreshWeather" :disabled="loading" title="刷新天气">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            </button>
+            <!-- 已收藏城市 → 星形取消收藏按钮 -->
             <button
               v-if="currentCity"
               class="action-btn action-btn-fav"
@@ -31,11 +29,19 @@
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
             </button>
-            <button class="action-btn action-btn-add" @click="openCityManager" title="添加城市">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <!-- 当前位置 → 定位图标（占位装饰，无交互） -->
+            <button
+              v-else
+              class="action-btn action-btn-locate"
+              title="当前定位"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg>
             </button>
-            <button class="action-btn" @click="openCityManager" title="管理城市">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <button class="action-btn" @click="refreshWeather" :disabled="loading" title="刷新天气">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+            <button class="action-btn" @click="openCityManager" title="添加城市">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </button>
           </div>
         </div>
@@ -1225,7 +1231,7 @@ export default {
     gap: 8px;
   }
   .forecast-card.lg-glass {
-    border-radius: 16px;
+    border-radius: 28px;
     background: rgba(255,255,255,0.45);
     border: 1px solid rgba(255,255,255,0.35);
     box-shadow:
@@ -1401,7 +1407,7 @@ export default {
 
 /* 液态-英雄区 */
 .hero-section.lg-hero {
-  border-radius: 24px;
+  border-radius: 28px;
   background: rgba(255,255,255,0.45);
   /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.35);
@@ -1422,7 +1428,7 @@ export default {
 
 /* 液态-详情卡片 */
 .detail-item.lg-glass {
-  border-radius: 16px;
+  border-radius: 28px;
   background: rgba(255,255,255,0.55);
   /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.4);
@@ -1440,7 +1446,7 @@ export default {
 
 /* 液态-预报卡片 */
 .forecast-card.lg-glass {
-  border-radius: 16px;
+  border-radius: 28px;
   background: rgba(255,255,255,0.45);
   /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.35);
@@ -1457,7 +1463,7 @@ export default {
 }
 /* 液态-城市管理面板 */
 .city-picker-card.lg-glass {
-  border-radius: 24px;
+  border-radius: 28px;
   background: rgba(255,255,255,0.82);
   /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.5);
@@ -1475,7 +1481,7 @@ export default {
 
 /* 液态-城市标签 */
 .city-tab.lg-tab {
-  border-radius: 18px;
+  border-radius: 28px;
   background: rgba(255,255,255,0.4);
   /* ⚠️ 严禁添加 backdrop-filter！Chrome 合成器 bug */
   border: 1px solid rgba(255,255,255,0.3);
@@ -1534,7 +1540,7 @@ export default {
   .city-picker-card {
     width: 420px;
   }
-  .city-picker-card.lg-glass { border-radius: 24px; }
+  .city-picker-card.lg-glass { border-radius: 28px; }
 }
 
 /* ============================================
@@ -1571,7 +1577,7 @@ export default {
     margin-bottom: 24px;
   }
   .detail-item { padding: 18px 12px; border-radius: 0; }
-  .detail-item.lg-glass { border-radius: 18px; }
+  .detail-item.lg-glass { border-radius: 28px; }
 
   /* 平板及以上：4列预报 */
   .forecast-list {
@@ -1580,7 +1586,7 @@ export default {
   }
   .forecast-card { padding: 18px 12px; border-radius: 0; }
   .forecast-card:hover { transform: translateY(-2px); }
-  .forecast-card.lg-glass { border-radius: 20px; }
+  .forecast-card.lg-glass { border-radius: 28px; }
   .fc-date { font-size: 12px; }
   .fc-icon { font-size: 38px; }
   .fc-high { font-size: 18px; }
@@ -1714,7 +1720,7 @@ export default {
 
   /* 液态玻璃：右列预报卡片保持玻璃样式 */
   .forecast-card.lg-glass {
-    border-radius: 16px;
+    border-radius: 28px;
     padding: 16px 18px;
   }
 

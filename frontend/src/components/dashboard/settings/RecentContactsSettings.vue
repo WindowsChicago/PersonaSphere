@@ -1,7 +1,7 @@
 <template>
   <div class="settings-panel">
     <div class="settings-group">
-      <label class="settings-label">二级菜单最多显示：{{ localMaxRows }} 个</label>
+      <label class="settings-label">最近联系人最大记录数量：{{ localMaxRows }} 个</label>
       <input type="range" v-model.number="localMaxRows" min="1" max="50" step="1" class="form-range" :style="{ '--range-fill-pct': ((localMaxRows - 1) / (50 - 1) * 100) + '%' }" />
       <div class="range-labels">
         <span>1</span>
@@ -18,14 +18,14 @@
 export default {
   name: 'RecentContactsSettings',
   props: {
-    settings: { type: Object, default: () => ({ maxRows: 4 }) }
+    settings: { type: Object, default: () => ({ maxRows: 25 }) }
   },
   emits: ['save'],
   data() {
-    return { localMaxRows: this.settings?.maxRows || 4 }
+    return { localMaxRows: this.settings?.maxRows ?? 25 }
   },
   watch: {
-    'settings.maxRows'(n) { this.localMaxRows = n ?? 4 }
+    'settings.maxRows'(n) { this.localMaxRows = n ?? 25 }
   },
   methods: {
     save() {

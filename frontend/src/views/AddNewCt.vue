@@ -52,8 +52,10 @@
           <div class="form-group"><label class="form-label">邮箱</label><input v-model="form.ctEm" class="form-input" placeholder="邮箱地址" maxlength="20" /></div>
           <div class="form-group"><label class="form-label">QQ</label><input v-model="form.ctQq" class="form-input" placeholder="QQ号" maxlength="11" /></div>
           <div class="form-group"><label class="form-label">微信</label><input v-model="form.ctWx" class="form-input" placeholder="微信号" maxlength="11" /></div>
-          <div class="form-group"><label class="form-label">邮编</label><input v-model="form.ctYb" class="form-input" placeholder="6位邮编" maxlength="6" type="text" /></div>
-          <div class="form-group"><label class="form-label">出生日期</label><input v-model="form.ctBirth" class="form-input" type="date" /></div>
+          <div class="form-row-2">
+            <div class="form-group"><label class="form-label">邮编</label><input v-model="form.ctYb" class="form-input" placeholder="6位邮编" maxlength="6" type="text" /></div>
+            <div class="form-group"><label class="form-label">出生日期</label><input v-model="form.ctBirth" class="form-input" type="date" /></div>
+          </div>
         </div>
         <div class="form-group"><label class="form-label">地址</label><textarea v-model="form.ctAd" class="form-textarea" placeholder="请输入地址" maxlength="100"></textarea></div>
         <!-- 分组编辑区域 -->
@@ -123,6 +125,7 @@ import api from '../api'
 import { toast } from '../utils/toast'
 import { confirm } from '../utils/confirm'
 import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
+import { detailFormState, resetDetailFormState } from '../store/detailForm'
 
 export default {
   name: 'AddNewCt',
@@ -173,12 +176,16 @@ export default {
       return "data:image/svg+xml," + encodeURIComponent(
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
           <rect width="100" height="100" rx="50" fill="#e2e8f0"/>
-          <text x="50" y="58" font-size="36" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-weight="300" fill="#94a3b8" text-anchor="middle">+</text>
+          <text x="50" y="68" font-size="52" font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-weight="300" fill="#94a3b8" text-anchor="middle">+</text>
         </svg>`
       )
     }
   },
   created() {
+    resetDetailFormState()
+    detailFormState.saveHandler = () => this.handleAdd()
+    this._initialFormSnapshot = { ...this.form }
+    this._initialContactGroups = []
     this.userId = sessionStorage.getItem('userId')
     if (!this.userId) {
       this.$router.push('/Login')
@@ -384,6 +391,7 @@ export default {
             }
           }
           toast.success('添加联系人成功！')
+          detailFormState.isDirty = false
           setTimeout(() => {
             this.$router.push('/ContactList')
           }, 1000)
@@ -395,6 +403,12 @@ export default {
       } finally {
         this.loading = false
       }
+    },
+    _checkGroupsChanged() {
+      if (!this._initialContactGroups) return false
+      const current = this.contactGroups.map(g => g.groupId)
+      if (current.length !== this._initialContactGroups.length) return true
+      return current.some((id, i) => id !== this._initialContactGroups[i])
     }
   },
   mounted() {
@@ -402,6 +416,46 @@ export default {
   },
   beforeDestroy() {
     unregisterSaveShortcut(this.handleAdd)
+    resetDetailFormState()
+  },
+  beforeRouteLeave(to, from, next) {
+    if (detailFormState.isDirty) {
+      confirm.show({
+        message: '您有未保存的修改，确定要放弃吗？',
+        type: 'warning',
+        confirmText: '放弃修改',
+        cancelText: '继续编辑'
+      }).then(ok => {
+        if (ok) {
+          detailFormState.isDirty = false
+          next()
+        } else {
+          next(false)
+        }
+      })
+    } else {
+      next()
+    }
+  },
+  watch: {
+    form: {
+      handler() {
+        if (!this._initialFormSnapshot) return
+        const formChanged = Object.keys(this.form).some(k => this.form[k] !== this._initialFormSnapshot[k])
+        const groupsChanged = this._checkGroupsChanged()
+        detailFormState.isDirty = formChanged || groupsChanged
+      },
+      deep: true
+    },
+    contactGroups: {
+      handler() {
+        if (!this._initialFormSnapshot) return
+        const formChanged = Object.keys(this.form).some(k => this.form[k] !== this._initialFormSnapshot[k])
+        const groupsChanged = this._checkGroupsChanged()
+        detailFormState.isDirty = formChanged || groupsChanged
+      },
+      deep: true
+    }
   }
 }
 </script>
@@ -457,5 +511,22 @@ export default {
     0 2px 8px rgba(0,0,0,0.2),
     inset 0 1px 0 rgba(255,255,255,0.05);
   border-color: rgba(234, 67, 53, 0.3);
+}
+
+/* ── 手机模式直接使用超小屏紧凑排列 ── */
+@media (max-width: 767px) {
+  .card { padding: 10px 12px; margin-bottom: 8px; }
+  .form-group { margin-bottom: 8px; }
+  .form-label { font-size: 12px; margin-bottom: 3px; }
+  .form-input, .form-select, .form-textarea { padding: 8px 10px; font-size: 13px; }
+  .btn { padding: 8px 14px; font-size: 13px; }
+  .btn-sm { padding: 4px 10px; font-size: 11px; min-height: 28px; }
+  .grid-2 { grid-template-columns: 1fr; gap: 8px; }
+  .form-row-2 { display: flex; gap: 8px; }
+  .form-row-2 > .form-group { flex: 1; }
+  .avatar-hint-text { display: none; }
+  .uwp-add-card { gap: 8px; }
+  .uwp-add-avatar { gap: 8px; margin-bottom: 8px; }
+  .uwp-add-avatar .avatar { width: 60px; height: 60px; }
 }
 </style>

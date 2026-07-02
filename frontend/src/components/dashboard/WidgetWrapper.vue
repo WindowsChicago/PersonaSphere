@@ -14,7 +14,7 @@
     :data-widget-id="widget.id"
     ref="wrapperRef"
     v-longpress.prevent="onWidgetLongPress"
-    @mousedown.capture="onWrapperMouseDown"
+    @mousedown.self="onWrapperMouseDown"
     @touchstart="onWrapperTouchSave"
   >
     <!-- 编辑模式：把手和按钮直接用 v-if 渲染，每个独立控制 -->
@@ -34,7 +34,7 @@
       @touchstart.stop="startResizeVerticalTouch($event)"
       title="拖动调整高度"></div>
     <!-- 设置按钮 -->
-    <button v-if="editMode" class="widget-settings-btn" @click.stop="openSettings" title="设置">
+    <button v-if="editMode" class="widget-settings-btn" @click.stop="openSettings($event)" title="设置">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1.08 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1.08z"/>
       </svg>
@@ -55,6 +55,9 @@
           <button class="widget-size-seg" :class="{ active: currentWidthLevel === 'medium' }" @click.stop="setWidthLevel('medium')" title="50%">
             <svg width="14" height="10" viewBox="0 0 24 10" fill="currentColor"><rect x="1" y="1" width="10" height="8" rx="1"/><rect x="12" y="3" width="11" height="4" rx="1" opacity="0.15"/></svg>
           </button>
+          <button class="widget-size-seg" :class="{ active: currentWidthLevel === 'threeQuarter' }" @click.stop="setWidthLevel('threeQuarter')" title="75%">
+            <svg width="14" height="10" viewBox="0 0 24 10" fill="currentColor"><rect x="1" y="1" width="16" height="8" rx="1"/><rect x="18" y="3" width="5" height="4" rx="1" opacity="0.15"/></svg>
+          </button>
           <button class="widget-size-seg" :class="{ active: currentWidthLevel === 'long' }" @click.stop="setWidthLevel('long')" title="100%">
             <svg width="14" height="10" viewBox="0 0 24 10" fill="currentColor"><rect x="1" y="1" width="22" height="8" rx="1"/></svg>
           </button>
@@ -63,7 +66,7 @@
           <button class="widget-size-seg" :class="{ active: currentWidthLevel === 'short' }" @click.stop="setWidthLevel('short')" title="半宽">
             <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="1" y="1" width="5.5" height="8" rx="1"/><rect x="7.5" y="1" width="5.5" height="8" rx="1" opacity="0.3"/></svg>
           </button>
-          <button class="widget-size-seg" :class="{ active: currentWidthLevel !== 'short' }" @click.stop="setWidthLevel('long')" title="全宽">
+          <button class="widget-size-seg" :class="{ active: currentWidthLevel === 'long' }" @click.stop="setWidthLevel('long')" title="全宽">
             <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="1" y="1" width="12" height="8" rx="1"/></svg>
           </button>
         </template>
@@ -79,7 +82,7 @@
 
 <script>
 import { theme } from '../../store/theme'
-import { getWidget, changeWidgetSize, removeWidget as removeW, setCustomWidth, setRowHeight, widgets as ws, toggleEditMode } from '../../store/widgets'
+import { getWidget, changeWidgetSize, removeWidget as removeW, setCustomWidth, setRowHeight, widgets as ws, toggleEditMode, SIZE_MAP, MOBILE_SIZE_MAP } from '../../store/widgets'
 
 export default {
   name: 'WidgetWrapper',
@@ -100,7 +103,9 @@ export default {
       dragClone: null,
       originalRect: null,
       customFlexBasis: null,
-      customHeight: null
+      customHeight: null,
+      // 缓存当前行宽度，用于拖拽时计算视觉跨越列数
+      _rowWidth: 0
     }
   },
   watch: {
@@ -108,6 +113,7 @@ export default {
     isMobile() {
       this.customFlexBasis = null
       this.customHeight = null
+      this._rowWidth = 0
     },
     // 自适应宽度（flexBasis 变成字符串）时锁定高度以防止内容重排窜高
     'widget.desktop.flexBasis': { handler(v) { if (typeof v === 'string') this._stabilizeHeight() }, deep: true },
@@ -126,23 +132,28 @@ export default {
       const w = this.widget
       const style = {}
 
-      // 宽度
+      // Grid 列定位：column + widthLevel → grid-column
+      const col = w[model]?.column ?? 0
+
+      // 拖拽时的临时宽度预览：动态计算视觉跨越列数，使网格区域与实际宽度匹配
+      // 避免网格在原始小区域内居中溢出内容导致"左右延长"的视觉问题
       if (this.customFlexBasis != null) {
-        style.flex = `0 0 ${this.customFlexBasis}px`
-        style.maxWidth = `${this.customFlexBasis}px`
-      } else if (w[model]?.flexBasis != null) {
-        const fb = w[model].flexBasis
-        if (typeof fb === 'number') {
-          style.flex = `0 0 ${fb}px`
-          style.maxWidth = `${fb}px`
-        } else {
-          // 字符串 flexBasis，如 "calc(37.5% - 10px)"（自适应宽度）
-          style.flex = `0 0 ${fb}`
-          style.maxWidth = fb
+        let visualSpan = this._getGridColumnSpan()
+        if (this._rowWidth > 0) {
+          const maxCols = this.isMobile ? 2 : 4
+          const gap = this.isMobile ? 10 : 16
+          const colWidth = (this._rowWidth - gap * (maxCols - 1)) / maxCols
+          // 计算当前像素宽度跨越的列数（向上取整），并限制不超过剩余列数
+          const calculatedSpan = Math.ceil((this.customFlexBasis + gap) / (colWidth + gap))
+          visualSpan = Math.min(maxCols - col, Math.max(1, calculatedSpan))
         }
+        style.gridColumn = `${col + 1} / span ${visualSpan}`
+        style.width = `${this.customFlexBasis}px`
+        // 强制左对齐，防止 grid 居中导致往两边撑开
+        style.justifySelf = 'start'
       } else {
-        // 使用 flex-grow 模式
-        style.flex = this.getFlexValue()
+        const span = this._getGridColumnSpan()
+        style.gridColumn = `${col + 1} / span ${span}`
       }
 
       // 高度
@@ -151,6 +162,11 @@ export default {
       } else if (w[model]?.rowHeight) {
         style.height = `${w[model].rowHeight}px`
       }
+
+      // Fix: 不再设置 minWidth inline style，因为 CSS Grid 通过 gridColumn
+      // 和默认的 min-width: auto 自然控制宽度。天气卡片自身有 min-width: 240px，
+      // 显式设置 minWidth 会覆盖 auto 行为，导致网格轨道忽略内容尺寸而过度收缩。
+      // _resizeMinWidth() 仅保留给把手挡位吸附约束使用。
 
       if (this.isDragging) {
         style.opacity = '0.35'
@@ -178,97 +194,148 @@ export default {
       // 鼠标长按（极少触发）：仅进入编辑模式
       if (!this.editMode) toggleEditMode()
     },
-    getFlexValue() {
+    // 获取栅格列跨越数（根据 widthLevel）
+    _getGridColumnSpan() {
       const model = this.isMobile ? 'mobile' : 'desktop'
       const level = this.widget[model]?.widthLevel || 'short'
-      if (this.isMobile) {
-        if (level === 'short') return '0 0 calc(50% - 6px)'
-        return '0 0 100%'
-      }
-      if (level === 'short') return '0 0 calc(25% - 12px)'
-      if (level === 'medium') return '0 0 calc(50% - 8px)'
-      return '0 0 100%'
+      const sizeMap = this.isMobile ? MOBILE_SIZE_MAP : SIZE_MAP
+      return sizeMap[level]?.span || 1
     },
-    openSettings() {
-      this.$emit('open-settings', this.widget.id)
+    openSettings(e) {
+      let originX, originY
+      if (e?.currentTarget) {
+        // 从齿轮按钮触发：使用按钮中心坐标
+        const rect = e.currentTarget.getBoundingClientRect()
+        originX = rect.left + rect.width / 2
+        originY = rect.top + rect.height / 2
+      } else {
+        // 从二级界面触发：使用小组件自身中心坐标（与二级界面展开位置一致）
+        const wrapper = this.$refs.wrapperRef
+        if (wrapper) {
+          const rect = wrapper.getBoundingClientRect()
+          originX = rect.left + rect.width / 2
+          originY = rect.top + rect.height / 2
+        } else {
+          originX = originY = 50
+        }
+      }
+      this.$emit('open-settings', { id: this.widget.id, originX, originY })
     },
     removeWidget() {
-      removeW(this.widget.id)
+      removeW(this.widget.id, this.isMobile)
       this.$emit('remove', this.widget.id)
     },
 
-    // === 无极调节 宽度（右下角拖拽） ===
+    // === 右下角拖拽 — 横向自由+吸附 + 纵向自由+设高 ===
     startResize(e) {
       this.isResizing = true
+      this._disableTransition()
       this.dragStartX = e.clientX
       this.dragStartY = e.clientY
       const rect = this.$refs.wrapperRef.getBoundingClientRect()
       this.originalRect = rect
-      document.addEventListener('mousemove', this.onResize)
-      document.addEventListener('mouseup', this.stopResize)
+      this._cacheRowWidth()
+      this._snapPending = false
+      document.addEventListener('mousemove', this.onResizeCorner)
+      document.addEventListener('mouseup', this.stopResizeCorner)
     },
-    onResize(e) {
+    onResizeCorner(e) {
       if (!this.originalRect) return
-      const dx = e.clientX - this.dragStartX
-      const dy = e.clientY - this.dragStartY
-      const newWidth = Math.max(100, this.originalRect.width + dx)
-      const newHeight = Math.max(this._resizeMinHeight(), this.originalRect.height + dy)
+      const newWidth = Math.max(this._resizeMinWidth(), this.originalRect.width + (e.clientX - this.dragStartX))
+      const newHeight = Math.max(this._resizeMinHeight(), this.originalRect.height + (e.clientY - this.dragStartY))
       this.customFlexBasis = newWidth
       this.customHeight = newHeight
     },
-    _pixelsToPctStr(pixels) {
-      const wrapper = this.$refs.wrapperRef
-      if (!wrapper) return pixels
-      const row = wrapper.closest('.widget-row')
-      if (!row) return pixels
-      const rowWidth = row.getBoundingClientRect().width
-      if (rowWidth <= 0) return pixels
-      const pct = Math.min((pixels / rowWidth) * 100, 100)
-      if (pct <= 0) return pixels
-      const gap = this.isMobile ? 10 : 16
-      const gapCorr = (gap * (1 - pct / 100)).toFixed(0)
-      return `calc(${pct.toFixed(1)}% - ${gapCorr}px)`
-    },
-    stopResize() {
-      document.removeEventListener('mousemove', this.onResize)
-      document.removeEventListener('mouseup', this.stopResize)
+    stopResizeCorner() {
+      document.removeEventListener('mousemove', this.onResizeCorner)
+      document.removeEventListener('mouseup', this.stopResizeCorner)
+      // 横向吸附到挡位
       if (this.customFlexBasis) {
-        setCustomWidth(this.widget.id, this._pixelsToPctStr(this.customFlexBasis), this.isMobile)
-        this._syncWidthLevel()
+        this._snapWidthToLevel()
       }
-      this.isResizing = false
+      // 纵向直接设高
+      if (this.customHeight) {
+        this.$emit('row-height-changed', this.customHeight)
+      }
+      if (!this._snapPending) {
+        this.customFlexBasis = null
+        this.customHeight = null
+        this._rowWidth = 0
+        this.isResizing = false
+        this._enableTransition()
+      }
     },
 
     // 触摸版
     startResizeTouch(e) {
       this.isResizing = true
+      this._disableTransition()
       const touch = e.touches[0]
       this.dragStartX = touch.clientX
       this.dragStartY = touch.clientY
       const rect = this.$refs.wrapperRef.getBoundingClientRect()
       this.originalRect = rect
-      document.addEventListener('touchmove', this.onResizeTouch, { passive: false })
-      document.addEventListener('touchend', this.stopResizeTouch)
+      this._cacheRowWidth()
+      this._snapPending = false
+      document.addEventListener('touchmove', this.onResizeCornerTouch, { passive: false })
+      document.addEventListener('touchend', this.stopResizeCornerTouch)
     },
-    onResizeTouch(e) {
+    onResizeCornerTouch(e) {
       if (!this.originalRect) return
       e.preventDefault()
       const touch = e.touches[0]
-      const dx = touch.clientX - this.dragStartX
-      const dy = touch.clientY - this.dragStartY
-      const newWidth = Math.max(100, this.originalRect.width + dx)
-      const newHeight = Math.max(this._resizeMinHeight(), this.originalRect.height + dy)
+      const newWidth = Math.max(this._resizeMinWidth(), this.originalRect.width + (touch.clientX - this.dragStartX))
+      const newHeight = Math.max(this._resizeMinHeight(), this.originalRect.height + (touch.clientY - this.dragStartY))
       this.customFlexBasis = newWidth
       this.customHeight = newHeight
     },
-    stopResizeTouch() {
-      document.removeEventListener('touchmove', this.onResizeTouch)
-      document.removeEventListener('touchend', this.stopResizeTouch)
+    stopResizeCornerTouch() {
+      document.removeEventListener('touchmove', this.onResizeCornerTouch)
+      document.removeEventListener('touchend', this.stopResizeCornerTouch)
       if (this.customFlexBasis) {
-        setCustomWidth(this.widget.id, this._pixelsToPctStr(this.customFlexBasis), this.isMobile)
-        this._syncWidthLevel()
+        this._snapWidthToLevel()
       }
-      this.isResizing = false
+      if (this.customHeight) {
+        this.$emit('row-height-changed', this.customHeight)
+      }
+      if (!this._snapPending) {
+        this.customFlexBasis = null
+        this.customHeight = null
+        this._rowWidth = 0
+        this.isResizing = false
+        this._enableTransition()
+      }
+    },
+
+    // 释放时横向宽度吸附到最近挡位（两步：先弹性过渡动画再到 grid 挡位）
+    _snapWidthToLevel() {
+      const row = this.$refs.wrapperRef?.closest('.widget-row')
+      if (!row) return
+      const rowWidth = row.getBoundingClientRect().width
+      if (rowWidth <= 0) return
+      const ratio = this.customFlexBasis / rowWidth
+      const targetLevel = this._calcTargetLevel(ratio)
+      if (targetLevel === this.currentWidthLevel) return
+      // 第一步：用 ease-out 缓动将宽度过渡到目标挡位的标准像素宽度
+      // 先快后慢平滑到位，无回弹
+      const el = this.$refs.wrapperRef
+      if (el) {
+        el.style.transition = 'width 0.3s cubic-bezier(0.0, 0.0, 0.2, 1)'
+      }
+      const snappedWidth = this._calcLevelPixelWidth(targetLevel, rowWidth)
+      this.customFlexBasis = snappedWidth
+      // 第二步：过渡完成后切换 grid 挡位
+      this._snapPending = true
+      setTimeout(() => {
+        if (!this._snapPending) return
+        this._snapPending = false
+        if (el) el.style.transition = ''
+        this.customFlexBasis = null
+        this.customHeight = null
+        this._rowWidth = 0
+        changeWidgetSize(this.widget.id, targetLevel, this.isMobile)
+        this.isResizing = false
+      }, 330)
     },
 
     // 设置宽度等级：清除本地拖拽缓存，切换等级后立即按等级宽度渲染
@@ -297,84 +364,159 @@ export default {
       })
     },
 
-    // 根据当前实际像素宽度自动匹配宽度等级（只更新等级标识，保留无极调节的精确宽度）
-    _syncWidthLevel() {
-      if (this.customFlexBasis == null) return
+    // ── 最小横向宽度（统一使用手机半长档） ──
+    _resizeMinWidth() {
+      // 废除各组件特有的硬编码最小宽度，统一以手机半长档
+      // （手机：1/2 行宽；电脑：1/4 行宽）作为最小横向长度
       const wrapper = this.$refs.wrapperRef
-      if (!wrapper) return
-      const row = wrapper.closest('.widget-row')
-      if (!row) return
-      const rowWidth = row.getBoundingClientRect().width
-      if (rowWidth <= 0) return
-      const ratio = this.customFlexBasis / rowWidth
-      const model = this.isMobile ? 'mobile' : 'desktop'
-      const currentLevel = this.widget[model]?.widthLevel || 'short'
-      let newLevel = currentLevel
-      if (this.isMobile) {
-        newLevel = ratio < 0.75 ? 'short' : 'long'
-      } else {
-        if (ratio < 0.375) newLevel = 'short'
-        else if (ratio < 0.75) newLevel = 'medium'
-        else newLevel = 'long'
-      }
-      if (newLevel !== currentLevel) {
-        // 直接改等级标识，不动 flexBasis（保留无极调节的精确宽度）
-        const w = getWidget(this.widget.id)
-        if (w) {
-          w[model].widthLevel = newLevel
-          // 用 setCustomWidth 触发持久化（值不变，但会调用 saveLayout）
-          setCustomWidth(this.widget.id, this.customFlexBasis, this.isMobile)
+      if (wrapper) {
+        const row = wrapper.closest('.widget-row')
+        if (row) {
+          const rowWidth = row.getBoundingClientRect().width
+          if (rowWidth > 0) {
+            const cols = this.isMobile ? 2 : 4
+            const gap = this.isMobile ? 10 : 16
+            const w = (rowWidth - gap * (cols - 1)) / cols
+            return Math.max(w, 100)
+          }
         }
       }
+      // DOM 未就绪时返回一个合理的保底值
+      return 100
     },
 
-    // === 仅宽度调节（右侧把手） ===
+    // _syncWidthLevel 已废除（不再支持无极调节横向长度）
+
+    // === 仅宽度调节（右侧把手）— 自由拖动 + 释放时自动吸附挡位 ===
+    // 拖动时像无极调节一样自由跟随鼠标；释放时自动吸附到最近的标准挡位并播放平滑过渡
     startResizeHorizontal(e) {
       this.isResizing = true
+      this._disableTransition()
       this.dragStartX = e.clientX
       const rect = this.$refs.wrapperRef.getBoundingClientRect()
       this.originalRect = rect
-      document.addEventListener('mousemove', this.onResizeH)
-      document.addEventListener('mouseup', this.stopResizeH)
+      this._cacheRowWidth()
+      this._snapPending = false
+      document.addEventListener('mousemove', this.onResizeHFree)
+      document.addEventListener('mouseup', this.stopResizeHSnapToLevel)
     },
-    onResizeH(e) {
+    onResizeHFree(e) {
       if (!this.originalRect) return
-      const newWidth = Math.max(100, this.originalRect.width + (e.clientX - this.dragStartX))
+      const newWidth = Math.max(this._resizeMinWidth(), this.originalRect.width + (e.clientX - this.dragStartX))
       this.customFlexBasis = newWidth
     },
-    stopResizeH() {
-      document.removeEventListener('mousemove', this.onResizeH)
-      document.removeEventListener('mouseup', this.stopResizeH)
-      if (this.customFlexBasis) {
-        setCustomWidth(this.widget.id, this._pixelsToPctStr(this.customFlexBasis), this.isMobile)
-        this._syncWidthLevel()
+    stopResizeHSnapToLevel() {
+      document.removeEventListener('mousemove', this.onResizeHFree)
+      document.removeEventListener('mouseup', this.stopResizeHSnapToLevel)
+      // 计算最终宽度对应的目标挡位，然后两步吸附
+      this._snapToLevelOnRelease()
+    },
+    // 缓存在拖拽中使用的行宽，用于动态计算视觉跨列数
+    _cacheRowWidth() {
+      const row = this.$refs.wrapperRef?.closest('.widget-row')
+      if (row) {
+        this._rowWidth = row.getBoundingClientRect().width
       }
-      this.isResizing = false
     },
     startResizeHorizontalTouch(e) {
       this.isResizing = true
+      this._disableTransition()
       const touch = e.touches[0]
       this.dragStartX = touch.clientX
       const rect = this.$refs.wrapperRef.getBoundingClientRect()
       this.originalRect = rect
-      document.addEventListener('touchmove', this.onResizeHTouch, { passive: false })
-      document.addEventListener('touchend', this.stopResizeHTouch)
+      this._cacheRowWidth()
+      this._snapPending = false
+      document.addEventListener('touchmove', this.onResizeHFreeTouch, { passive: false })
+      document.addEventListener('touchend', this.stopResizeHSnapToLevelTouch)
     },
-    onResizeHTouch(e) {
+    onResizeHFreeTouch(e) {
       if (!this.originalRect) return
       e.preventDefault()
       const touch = e.touches[0]
-      const newWidth = Math.max(100, this.originalRect.width + (touch.clientX - this.dragStartX))
+      const newWidth = Math.max(this._resizeMinWidth(), this.originalRect.width + (touch.clientX - this.dragStartX))
       this.customFlexBasis = newWidth
     },
-    stopResizeHTouch() {
-      document.removeEventListener('touchmove', this.onResizeHTouch)
-      document.removeEventListener('touchend', this.stopResizeHTouch)
-      if (this.customFlexBasis) {
-        setCustomWidth(this.widget.id, this._pixelsToPctStr(this.customFlexBasis), this.isMobile)
-        this._syncWidthLevel()
+    stopResizeHSnapToLevelTouch() {
+      document.removeEventListener('touchmove', this.onResizeHFreeTouch)
+      document.removeEventListener('touchend', this.stopResizeHSnapToLevelTouch)
+      this._snapToLevelOnRelease()
+    },
+    // 释放后统一处理：先过渡动画吸附到挡位宽度，再切换 grid 挡位
+    _snapToLevelOnRelease() {
+      if (this.customFlexBasis == null) {
+        this._rowWidth = 0
+        this.isResizing = false
+        this._enableTransition()
+        return
       }
-      this.isResizing = false
+      const row = this.$refs.wrapperRef?.closest('.widget-row')
+      if (!row) {
+        this.customFlexBasis = null
+        this._rowWidth = 0
+        this.isResizing = false
+        this._enableTransition()
+        return
+      }
+      const rowWidth = row.getBoundingClientRect().width
+      if (rowWidth <= 0) {
+        this.customFlexBasis = null
+        this._rowWidth = 0
+        this.isResizing = false
+        this._enableTransition()
+        return
+      }
+      const ratio = this.customFlexBasis / rowWidth
+      const targetLevel = this._calcTargetLevel(ratio)
+
+      if (targetLevel === this.currentWidthLevel) {
+        // 同一挡位，直接还原
+        this.customFlexBasis = null
+        this._rowWidth = 0
+        this.isResizing = false
+        this._enableTransition()
+        return
+      }
+
+      // 第一步：用 ease-out 缓动将宽度过渡到目标挡位的标准像素宽度
+      // 先快后慢平滑到位，无回弹
+      const el = this.$refs.wrapperRef
+      if (el) {
+        el.style.transition = 'width 0.3s cubic-bezier(0.0, 0.0, 0.2, 1)'
+      }
+      const snappedWidth = this._calcLevelPixelWidth(targetLevel, rowWidth)
+      this.customFlexBasis = snappedWidth
+
+      // 第二步：过渡完成后切换真正的 grid 挡位并清理
+      this._snapPending = true
+      setTimeout(() => {
+        if (!this._snapPending) return
+        this._snapPending = false
+        if (el) el.style.transition = ''
+        this.customFlexBasis = null
+        this.customHeight = null
+        this._rowWidth = 0
+        changeWidgetSize(this.widget.id, targetLevel, this.isMobile)
+        this.isResizing = false
+      }, 330)
+    },
+    // 根据宽高比计算目标挡位
+    _calcTargetLevel(ratio) {
+      if (this.isMobile) {
+        return ratio < 0.75 ? 'short' : 'long'
+      }
+      if (ratio < 0.375) return 'short'
+      if (ratio < 0.625) return 'medium'
+      if (ratio < 0.875) return 'threeQuarter'
+      return 'long'
+    },
+    // 计算标准挡位的像素宽度
+    _calcLevelPixelWidth(level, rowWidth) {
+      const cols = this.isMobile ? 2 : 4
+      const gap = this.isMobile ? 10 : 16
+      const sizeMap = this.isMobile ? MOBILE_SIZE_MAP : SIZE_MAP
+      const span = sizeMap[level]?.span || 1
+      return (rowWidth - gap * (cols - 1)) / cols * span + gap * (span - 1)
     },
 
     // === 仅高度调节（底部把手） ===
@@ -387,18 +529,19 @@ export default {
         // short(25%): 紧凑模式, 2天预报 → 较小高度
         // medium(50%): 宽敞模式, 4天预报 → 中等高度
         // long(100%):  宽敞模式, 4天预报, 全宽 → 最大高度
-        const MIN_HEIGHTS = { short: 160, medium: 180, long: 200 }
+        const MIN_HEIGHTS = { short: 160, medium: 180, threeQuarter: 190, long: 200 }
         return MIN_HEIGHTS[level] || 160
       }
 
       // 液态玻璃主题下底部空间更局促（padding 28px vs Metro 16px），额外补充
       const lgBonus = this.themeStore?.themeMode === 'liquidGlass' ? 24 : 0
 
+      // 统计面板已统一为 180，不受液态玻璃影响
+      if (type === 'stats') return 180
       // 日历小组件：内容固定高度较大
       if (type === 'calendarMini') return 280 + lgBonus
       // 各小组件显示一行元素的最小高度
       const ROW_MIN_HEIGHTS = {
-        stats: 130,           // 一排统计胶囊(图标+数值+标签)
         quickActions: 120,    // 一排操作按钮
         birthdays: 120,       // 一条生日条目
         upcomingMatters: 120, // 一条事项条目
@@ -411,6 +554,7 @@ export default {
     },
     startResizeVertical(e) {
       this.isResizing = true
+      this._disableTransition()
       this.dragStartY = e.clientY
       const rect = this.$refs.wrapperRef.getBoundingClientRect()
       this.originalRect = rect
@@ -430,9 +574,11 @@ export default {
         this.$emit('row-height-changed', this.customHeight)
       }
       this.isResizing = false
+      this._enableTransition()
     },
     startResizeVerticalTouch(e) {
       this.isResizing = true
+      this._disableTransition()
       const touch = e.touches[0]
       this.dragStartY = touch.clientY
       const rect = this.$refs.wrapperRef.getBoundingClientRect()
@@ -452,6 +598,7 @@ export default {
       document.removeEventListener('touchend', this.stopResizeVTouch)
       if (this.customHeight) this.$emit('row-height-changed', this.customHeight)
       this.isResizing = false
+      this._enableTransition()
     },
 
     // === 创建浮动卡片克隆（鼠标/触摸通用） ===
@@ -509,6 +656,18 @@ export default {
       // 在所有行下方 → 新行追加到末尾
       return rows.length
     },
+    // 计算鼠标悬停在行内哪一列（栅格列索引）
+    _calcTargetColumn(clientX, rowEl) {
+      const rowRect = rowEl.getBoundingClientRect()
+      const cols = this.isMobile ? 2 : 4
+      const colWidth = rowRect.width / cols
+      const relX = clientX - rowRect.left
+      let col = Math.floor(relX / colWidth)
+      // 边界保护
+      if (col < 0) col = 0
+      if (col >= cols) col = cols - 1
+      return col
+    },
     _clearInsertIndicator() {
       document.querySelectorAll('.widget-insert-indicator').forEach(el => el.remove())
     },
@@ -539,8 +698,10 @@ export default {
         const targetRow = wrapper.closest('.widget-row')
         if (targetRow) targetRow.classList.add('drop-target')
       } else if (row && !wrapper) {
-        // 悬停在行内空白区域 → 高亮该行
+        // 悬停在行内空白区域 → 计算目标列并高亮
+        const col = this._calcTargetColumn(clientX, row)
         row.classList.add('drop-target')
+        row.dataset.dropColumn = col
       } else {
         // 悬停在行间间隙 → 显示插入线
         const grid = el.closest('.widget-grid')
@@ -578,8 +739,13 @@ export default {
         // 放到另一个卡片上 → 交换
         this.$emit('widget-swap', { sourceId: this.widget.id, targetId: wrapper.dataset.widgetId })
       } else if (row && !wrapper) {
-        // 放到某行空白处 → 移入该行
-        this.$emit('widget-move-to-row', { sourceId: this.widget.id, rowIndex: this._findRowIndex(row) })
+        // 放到某行空白处 → 计算目标列位置，移入该行
+        const col = this._calcTargetColumn(clientX, row)
+        this.$emit('widget-move-to-row', {
+          sourceId: this.widget.id,
+          rowIndex: this._findRowIndex(row),
+          columnIndex: col
+        })
       } else {
         // 放到行间间隙 → 计算目标行索引，创建新行
         const grid = el.closest('.widget-grid')
@@ -600,18 +766,23 @@ export default {
     },
     _endDragCommon() {
       this.isDragging = false
+      // Fix: 清除局部自定义宽度/高度缓存，防止跨行拖拽后残留旧值影响渲染
+      this.customFlexBasis = null
+      this.customHeight = null
       if (this.$refs.wrapperRef) {
         this.$refs.wrapperRef.classList.remove('widget-being-dragged')
       }
       this._removeDragClone()
       this.$emit('drag-end', this.widget.id)
+      // Fix: 跨行拖拽后 DOM 尚未稳定，$nextTick 中重新校准高度
+      this.$nextTick(() => {
+        this._stabilizeHeight()
+      })
     },
 
-    // === 鼠标拖拽（跳过按钮、缩放把手，保留正常交互） ===
+    // === 鼠标拖拽（使用 .self 修饰符，仅在点击 wrapper 本身时触发） ===
     onWrapperMouseDown(e) {
       if (!this.editMode || this.isDragging) return
-      // 跳过交互元素（缩放把手、按钮、大小面板）
-      if (e.target.closest('button, .widget-resize-handle, .widget-size-panel, .widget-size-btn')) return
       e.preventDefault()
       this._createDragClone(e.clientX, e.clientY)
       this._startDragCommon()
@@ -656,15 +827,24 @@ export default {
       if (!parent) return -1
       return Array.from(parent.children).indexOf(rowEl)
     },
+    // ── 拖拽时临时禁用 CSS transition，避免 flex/max-width 变化触发动画导致宽度突变 ──
+    _disableTransition() {
+      const el = this.$refs.wrapperRef
+      if (el) el.style.transition = 'none'
+    },
+    _enableTransition() {
+      const el = this.$refs.wrapperRef
+      if (el) el.style.transition = ''
+    },
     _stabilizeHeight() {
       this.$nextTick(() => {
         const wrapper = this.$refs.wrapperRef
         if (!wrapper) return
-        const row = wrapper.closest('.widget-row')
-        if (!row) return
-        const rowEls = Array.from(row.parentElement?.children || [])
-        const rowIdx = rowEls.indexOf(row)
-        if (rowIdx < 0) return
+        // Fix 6: 使用 store 中的行号而非 DOM 行索引，
+        // 避免拖拽后 DOM 异步更新导致行号偏移
+        const model = this.isMobile ? 'mobile' : 'desktop'
+        const rowIdx = this.widget[model]?.row
+        if (rowIdx == null || rowIdx < 0) return
         const h = wrapper.getBoundingClientRect().height
         if (h > 0) {
           setRowHeight(rowIdx, Math.max(h, this._resizeMinHeight()), this.isMobile)
@@ -679,7 +859,8 @@ export default {
 .widget-wrapper {
   position: relative;
   min-height: 80px;
-  transition: flex 0.25s ease, opacity 0.2s ease, background 0.3s, border-color 0.3s, max-width 0.25s ease;
+  min-width: 0;
+  transition: flex 0.25s ease, opacity 0.2s ease, background 0.3s, border-color 0.3s, width 0.25s ease;
   display: flex;
   flex-direction: column;
   /* ── 卡片基础样式（对应 global.css .card） ── */
@@ -958,7 +1139,6 @@ export default {
     inset -1px 0 0 rgba(0,0,0,0.015);
   transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1),
               box-shadow 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
-  overflow: hidden;
   /* 提升到独立 GPU 合成层，避免网格中多个 backdrop-filter 互相采样 */
   transform: translateZ(0);
   will-change: transform;
@@ -1104,11 +1284,11 @@ export default {
 }
 @media (max-width: 768px) {
   .theme-liquid-glass .widget-wrapper {
-    border-radius: 18px !important;
+    border-radius: 28px !important;
     padding: 16px !important;
   }
   .theme-liquid-glass .widget-wrapper::before {
-    border-radius: 18px;
+    border-radius: 28px;
   }
   .theme-liquid-glass .widget-wrapper:hover {
     transform: none !important;

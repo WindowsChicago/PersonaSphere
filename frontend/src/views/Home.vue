@@ -79,25 +79,44 @@
       </template>
     </div>
 
+    <!-- 空状态：所有小组件已被删除时显示 -->
+    <div v-if="widgetRows.length === 0" class="dashboard-empty">
+      <div class="dashboard-empty-icon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg>
+      </div>
+      <div class="dashboard-empty-title">桌面暂无小组件</div>
+      <div class="dashboard-empty-desc">点击下方按钮添加小组件，长按桌面也可进入编辑模式</div>
+      <button class="dashboard-empty-btn" @click="enterEditAndAdd">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>添加小组件</span>
+      </button>
+    </div>
+
     <!-- 添加小组件面板（Teleported Bottom Sheet） -->
     <AddWidgetPanel v-if="homeState.showAddPanel && homeState.editMode" @close="homeState.showAddPanel = false" @added="onWidgetAdded" />
 
     <!-- 设置弹窗 -->
     <SettingsDialog
-      v-if="activeSettingsId"
-      :widget-id="activeSettingsId"
-      @close="activeSettingsId = null"
+      v-if="homeState.activeSettingsId"
+      :widget-id="homeState.activeSettingsId"
+      :origin-x="settingsOriginX"
+      :origin-y="settingsOriginY"
+      @close="homeState.activeSettingsId = null"
       @saved="onSettingsSaved"
     />
 
     <!-- 城市选择弹窗 -->
-    <div v-if="showCityPicker" class="modal-overlay" :class="{ 'modal-mobile-top': isMobile }" @click.self="_closeCityPicker()">
-      <div class="city-picker-card" :class="{ 'lg-glass': themeStore.themeMode === 'liquidGlass' }">
-        <div class="city-picker-header">
-          <span>管理城市</span>
-          <button class="city-picker-close" @click="_closeCityPicker()">✕</button>
-        </div>
-        <div class="metro-search city-picker-search">
+    <Transition name="modal-scale">
+      <div v-if="showCityPicker && !_closingCityPicker" class="modal-overlay" :class="{ 'modal-mobile-top': isMobile }" @click.self="_closeCityPicker()">
+        <div class="city-picker-card" :class="{ 'lg-glass': themeStore.themeMode === 'liquidGlass' }">
+          <div class="city-picker-header">
+            <span>管理城市</span>
+            <button class="city-picker-close" @click="_closeCityPicker()">✕</button>
+          </div>
+          <div class="metro-search city-picker-search">
           <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input
             ref="citySearchInput"
@@ -132,13 +151,14 @@
         </div>
       </div>
     </div>
+  </Transition>
   </div>
 </template>
 
 <script>
 import api from '../api'
 import { theme, getWeatherSettings, saveWeatherSettings } from '../store/theme'
-import { widgets as ws, getWidget, getWidgetsByRow, getRowHeight, toggleEditMode, resetLayout as resetW, swapWidgets, insertWidgetAtRow, reflowRows } from '../store/widgets'
+import { widgets as ws, getWidget, getWidgetsByRow, getRowHeight, toggleEditMode, resetLayout as resetW, swapWidgets, insertWidgetAtRow, reflowRows, setRowHeight } from '../store/widgets'
 import WidgetWrapper from '../components/dashboard/WidgetWrapper.vue'
 import WeatherWidget from '../components/dashboard/WeatherWidget.vue'
 import StatsWidget from '../components/dashboard/StatsWidget.vue'
@@ -163,9 +183,7 @@ export default {
   data() {
     return {
       themeStore: theme,
-      activeSettingsId: null,
       isMobile: false,
-      rowHeights: {},
       // 拖拽状态
       dragWidgetId: null,
 
@@ -176,7 +194,10 @@ export default {
       citySearchTimer: null,
       _weatherSavedCities: [],
       _weatherActiveIndex: -1,
-      _weatherVersionSeen: 0
+      _weatherVersionSeen: 0,
+      _closingCityPicker: false,
+      settingsOriginX: 50,
+      settingsOriginY: 50
     }
   },
   computed: {
@@ -197,20 +218,11 @@ export default {
   mounted() {
     this._resizeHandler = () => this.checkScreenSize()
     window.addEventListener('resize', this._resizeHandler)
-    // 窗口缩放后防抖重排，防止溢出
-    this._reflowTimer = null
-    this._reflowHandler = () => {
-      if (this._reflowTimer) clearTimeout(this._reflowTimer)
-      this._reflowTimer = setTimeout(() => {
-        if (!ws.editMode) reflowRows(this.isMobile)
-      }, 400)
-    }
-    window.addEventListener('resize', this._reflowHandler)
+    // Fix 5: 移除非编辑模式下的自动重排（resize 时强行 resolveOverlaps
+    // 会意外修改用户手动调整的 column 位置），改为仅当编辑模式退出时执行
   },
   beforeUnmount() {
     window.removeEventListener('resize', this._resizeHandler)
-    window.removeEventListener('resize', this._reflowHandler)
-    if (this._reflowTimer) clearTimeout(this._reflowTimer)
     this._detachKeyboardListener()
   },
   watch: {
@@ -218,6 +230,13 @@ export default {
       if (newVer <= this._weatherVersionSeen) return
       this._weatherVersionSeen = newVer
       this._loadWeatherCities()
+    },
+    // Fix 1&2: 监听 editMode 被外部（Layout"完成"按钮）关闭时，
+    // 执行组件内必要的清理和重排，避免 SettingsDialog 残留
+    'homeState.editMode'(newVal, oldVal) {
+      if (!newVal && oldVal) {
+        this.$nextTick(() => reflowRows(this.isMobile))
+      }
     }
   },
   methods: {
@@ -225,13 +244,8 @@ export default {
       this.isMobile = window.innerWidth < 768
     },
     toggleEdit() {
-      const wasEditing = ws.editMode
       toggleEditMode()
-      if (!ws.editMode) {
-        ws.showAddPanel = false
-        this.activeSettingsId = null
-        if (wasEditing) reflowRows(this.isMobile)
-      }
+      // 清理由 watcher 统一处理，避免重复
     },
     onContainerLongPress() {
       if (!ws.editMode) toggleEditMode()
@@ -242,22 +256,41 @@ export default {
     resetLayout() {
       resetW()
     },
-    openSettings(id) {
+    // 空状态"添加小组件"按钮：进入编辑模式并打开添加面板
+    enterEditAndAdd() {
+      if (!ws.editMode) toggleEditMode()
+      ws.showAddPanel = true
+    },
+    openSettings({ id, originX, originY }) {
       const widget = getWidget(id)
       if (widget && widget.type === 'weather') {
         this.onOpenCityPicker()
         return
       }
-      this.activeSettingsId = id
+      ws.activeSettingsId = id
+      this.settingsOriginX = originX
+      this.settingsOriginY = originY
     },
     onSettingsSaved() {
-      this.activeSettingsId = null
+      ws.activeSettingsId = null
     },
     onWidgetRemove() {
       // handled by store
     },
-    onWidgetAdded() {
+    onWidgetAdded(widgetType) {
       ws.showAddPanel = false
+      // Fix 10: 添加后滚动到新 widget 所在位置
+      this.$nextTick(() => {
+        // 新增的 widget id 可能是 "type" 或 "type_timestamp"，用 type 查找
+        const w = widgets.list.find(x => x.type === widgetType && x[model]?.visible)
+        if (!w) return
+        const model = this.isMobile ? 'mobile' : 'desktop'
+        const rowIdx = w[model]?.row
+        if (rowIdx == null) return
+        const rows = this.$refs.gridRef?.querySelectorAll(':scope > .widget-row')
+        if (!rows || !rows[rowIdx]) return
+        rows[rowIdx].scrollIntoView({ block: 'center', behavior: 'smooth' })
+      })
     },
 
     // === 拖拽排序 ===
@@ -272,15 +305,8 @@ export default {
       swapWidgets(ev.sourceId, ev.targetId, this.isMobile)
     },
     onWidgetMoveToRow(ev) {
-      const rows = getWidgetsByRow(this.isMobile)
-      const targetWidgets = rows[ev.rowIndex] || []
-      const lastOrder = targetWidgets.length > 0
-        ? Math.max(...targetWidgets.map(w => {
-            const model = this.isMobile ? 'mobile' : 'desktop'
-            return w[model].order || 0
-          })) + 1
-        : 0
-      insertWidgetAtRow(ev.sourceId, ev.rowIndex, lastOrder, this.isMobile)
+      // Grid版：传入目标行和列，由 store 尝试放置（若列被占则自动找空闲位）
+      insertWidgetAtRow(ev.sourceId, ev.rowIndex, ev.columnIndex ?? null, this.isMobile)
     },
     getRowStyle(rowIdx) {
       const row = this.widgetRows[rowIdx]
@@ -289,37 +315,8 @@ export default {
       return { minHeight: height + 'px' }
     },
     onRowHeightChanged(rowIdx, height) {
-      const rows = getWidgetsByRow(this.isMobile)
-      const model = this.isMobile ? 'mobile' : 'desktop'
-      if (rows[rowIdx]) {
-        // 液态玻璃主题下底部空间更局促（padding 28px vs Metro 16px）
-        const lgBonus = this.themeStore?.themeMode === 'liquidGlass' ? 24 : 0
-
-        // 计算该行所需的最小高度：综合考虑行内所有小组件类型和档位
-        const WEATHER_MINS = { short: 160, medium: 180, long: 200 }
-        const ROW_MIN_HEIGHTS = {
-          stats: 130,
-          quickActions: 120,
-          birthdays: 120,
-          upcomingMatters: 120,
-          groupOverview: 120,
-          recentContacts: 120
-        }
-        let minH = 100
-        rows[rowIdx].forEach(w => {
-          if (w.type === 'calendarMini') {
-            minH = Math.max(minH, 280 + lgBonus)
-          } else if (w.type === 'weather') {
-            const level = w[model]?.widthLevel || 'short'
-            minH = Math.max(minH, WEATHER_MINS[level] || 160)
-          } else if (ROW_MIN_HEIGHTS[w.type]) {
-            minH = Math.max(minH, ROW_MIN_HEIGHTS[w.type] + lgBonus)
-          }
-        })
-        rows[rowIdx].forEach(w => {
-          w[model].rowHeight = Math.max(minH, height)
-        })
-      }
+      // Fix 10: 委托给 store 的统一行高设置函数，消除重复逻辑
+      setRowHeight(rowIdx, height, this.isMobile, this.themeStore?.themeMode)
     },
     // 城市选择
     _loadWeatherCities() {
@@ -350,8 +347,12 @@ export default {
       this._attachKeyboardListener()
     },
     _closeCityPicker() {
-      this.showCityPicker = false
-      this._detachKeyboardListener()
+      this._closingCityPicker = true
+      setTimeout(() => {
+        this.showCityPicker = false
+        this._closingCityPicker = false
+        this._detachKeyboardListener()
+      }, 250)
     },
     switchToCity(idx) {
       if (idx >= 0 && idx < this._weatherSavedCities.length) {
@@ -436,7 +437,8 @@ export default {
   gap: 16px;
 }
 .widget-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
   align-items: stretch;
   min-height: 80px;
@@ -449,6 +451,62 @@ export default {
   outline-offset: -2px;
   border-radius: 0;
   min-height: 100px;
+}
+
+/* ── 空状态 ── */
+.dashboard-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  min-height: 300px;
+}
+.dashboard-empty-icon {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--bg-card-alt);
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+.dashboard-empty-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+.dashboard-empty-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 28px;
+  max-width: 280px;
+  line-height: 1.5;
+}
+.dashboard-empty-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 24px;
+  border: none;
+  border-radius: 0;
+  background: var(--theme-primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: opacity 0.2s, transform 0.15s;
+}
+.dashboard-empty-btn:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+.dashboard-empty-btn:active {
+  transform: scale(0.97);
 }
 /* 添加面板动画已移至 AddWidgetPanel.vue 自管理 */
 .modal-overlay {
@@ -476,7 +534,7 @@ export default {
   border: 1px solid var(--border-light);
 }
 .city-picker-card.lg-glass {
-  border-radius: 24px;
+  border-radius: 28px;
   background: rgba(255,255,255,0.72);
   backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(200%);
   -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(200%);
@@ -562,7 +620,10 @@ export default {
   .dashboard-container { padding: 12px 12px 80px; }
   .dashboard-title { font-size: 18px; }
   .widget-grid { gap: 10px; }
-  .widget-row { gap: 10px; }
+  .widget-row {
+    gap: 10px;
+    grid-template-columns: repeat(2, 1fr);
+  }
   .edit-toolbar { padding: 8px 10px; gap: 6px; }
   .edit-toolbar-btn { padding: 6px 10px; font-size: 11px; }
   .add-panel-container { right: 12px; bottom: 80px; }
@@ -595,5 +656,31 @@ export default {
 }
 .theme-liquid-glass .widget-row.drag-over {
   border-radius: 28px;
+}
+.theme-liquid-glass .dashboard-empty-icon {
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  border: 1px solid var(--card-border);
+}
+.theme-liquid-glass .dashboard-empty-btn {
+  border-radius: 24px;
+  background: var(--theme-primary);
+  box-shadow: 0 4px 16px var(--theme-primary-glow);
+}
+
+/* ============================================
+   城市选择弹窗缩放动画
+   ============================================ */
+.modal-scale-enter-active {
+  animation: overlay-fade-in 0.25s ease-out;
+}
+.modal-scale-leave-active {
+  animation: overlay-fade-in 0.2s ease-in reverse;
+}
+.modal-scale-enter-active .city-picker-card {
+  animation: lg-dock-expand 0.4s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.modal-scale-leave-active .city-picker-card {
+  animation: lg-dock-shrink 0.22s cubic-bezier(0.55, 0.06, 0.68, 0.19) both;
 }
 </style>

@@ -12,7 +12,12 @@ import java.sql.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * 数据库访问工具类
@@ -211,19 +216,33 @@ public class DBUtil {
     // 4. getContact - 获取当前用户所有联系人信息（分页）
     // =============================================
     /**
-     * 获取当前用户所有联系人信息（支持分页）
-     * @param userId 用户ID
-     * @param page 当前页数（从1开始）
-     * @param pageSize 每页联系人个数
-     * @param ctDelete 联系人状态
-     * @return 联系人列表，包含姓名、性别、电话
+     * 获取当前用户所有联系人信息（支持分页和排序）
+     * @param sortField 排序字段（白名单：ctName, ctMf, ctPhone, ctEm, ctId, ctFavorite）
+     * @param sortAsc   ASC/DESC
      */
-    public List<Contact> getContact(String userId, int page, int pageSize, int ctDelete) {
+    public List<Contact> getContact(String userId, int page, int pageSize, int ctDelete, String sortField, String sortAsc) {
         List<Contact> contactList = new ArrayList<>();
         if (userId == null || userId.trim().isEmpty()) {
             LOGGER.warn("getContact: userId参数为空");
             return contactList;
         }
+        // 排序字段白名单，防SQL注入
+        final Set<String> ALLOWED_SORT = new HashSet<>(
+            Arrays.asList("ctName", "ctMf", "ctPhone", "ctEm", "ctId", "ctFavorite"));
+        if (sortField == null || !ALLOWED_SORT.contains(sortField)) sortField = "ctName";
+        if (sortAsc == null || (!"ASC".equalsIgnoreCase(sortAsc) && !"DESC".equalsIgnoreCase(sortAsc))) sortAsc = "ASC";
+        // Java字段名 → 数据库列名映射（姓名用GBK拼音排序）
+        String dbColumn;
+        switch (sortField) {
+            case "ctName":     dbColumn = dialect.nameOrderExpr("c"); break;
+            case "ctMf":       dbColumn = "c.ct_mf"; break;
+            case "ctPhone":    dbColumn = "c.ct_phone"; break;
+            case "ctEm":       dbColumn = "c.ct_em"; break;
+            case "ctId":       dbColumn = "c.ct_id"; break;
+            case "ctFavorite": dbColumn = "c.ct_favorite"; break;
+            default:           dbColumn = dialect.nameOrderExpr("c");
+        }
+        String orderClause = "ORDER BY c.ct_favorite DESC, " + dbColumn + " " + sortAsc;
         if (page < 1) page = 1;
         if (pageSize == -1) {
             // "全部"模式：不分页，查询所有数据
@@ -232,11 +251,11 @@ public class DBUtil {
             ResultSet rs = null;
             try {
                 conn = getConnection();
-                String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
+                String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_em, c.ct_favorite, p.pic_name " +
                              "FROM contact_info c " +
                              "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                              "WHERE c.user_id = ? AND c.ct_delete = ? " +
-                             "ORDER BY c.ct_favorite DESC, c.ct_id";
+                             orderClause;
                 ps = conn.prepareStatement(sql);
                 ps.setString(1, userId.trim());
                 ps.setInt(2, ctDelete);
@@ -247,6 +266,7 @@ public class DBUtil {
                     contact.setCtName(rs.getString("ct_name"));
                     contact.setCtMf(rs.getString("ct_mf"));
                     contact.setCtPhone(rs.getString("ct_phone"));
+                    contact.setCtEm(rs.getString("ct_em"));
                     contact.setCtFavorite(rs.getInt("ct_favorite"));
                     contact.setPicName(rs.getString("pic_name"));
                     contactList.add(contact);
@@ -265,11 +285,11 @@ public class DBUtil {
         try {
             conn = getConnection();
             int offset = (page - 1) * pageSize;
-            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_em, c.ct_favorite, p.pic_name " +
                          "FROM contact_info c " +
                          "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                          "WHERE c.user_id = ? AND c.ct_delete = ? " +
-                         "ORDER BY c.ct_favorite DESC, c.ct_id " +
+                         orderClause + " " +
                          dialect.paginate(offset, pageSize);
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
@@ -281,6 +301,7 @@ public class DBUtil {
                 contact.setCtName(rs.getString("ct_name"));
                 contact.setCtMf(rs.getString("ct_mf"));
                 contact.setCtPhone(rs.getString("ct_phone"));
+                contact.setCtEm(rs.getString("ct_em"));
                 contact.setCtFavorite(rs.getInt("ct_favorite"));
                 contact.setPicName(rs.getString("pic_name"));
                 contactList.add(contact);
@@ -795,6 +816,8 @@ public class DBUtil {
             boolean hasKeyword = (keyword != null && !keyword.trim().isEmpty());
             String sql;
             if (hasKeyword) {
+                String safeKeyword = keyword.trim();
+                if (safeKeyword.length() > 200) safeKeyword = safeKeyword.substring(0, 200);
                 sql = "SELECT m.matter_id, m.ct_id, m.matter_time, m.matter, m.matter_delete, c.ct_name, m.repeat_type, m.repeat_end " +
                       "FROM matter_info m " +
                       "INNER JOIN contact_info c ON m.ct_id = c.ct_id " +
@@ -803,7 +826,7 @@ public class DBUtil {
                       "ORDER BY m.matter_delete ASC, m.matter_time";
                 ps = conn.prepareStatement(sql);
                 ps.setString(1, userId.trim());
-                String pattern = "%" + keyword.trim() + "%";
+                String pattern = "%" + safeKeyword + "%";
                 for (int i = 2; i <= 6; i++) {
                     ps.setString(i, pattern);
                 }
@@ -1016,6 +1039,8 @@ public class DBUtil {
             String sql;
             boolean hasKeyword = (keyword != null && !keyword.trim().isEmpty());
             if (hasKeyword) {
+                String safeKeyword = keyword.trim();
+                if (safeKeyword.length() > 200) safeKeyword = safeKeyword.substring(0, 200);
                 sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_em, c.ct_ad, " +
                       "c.ct_qq, c.ct_wx, c.ct_yb, c.ct_birth, c.ct_favorite, p.pic_name " +
                       "FROM contact_info c " +
@@ -1028,7 +1053,7 @@ public class DBUtil {
                 ps = conn.prepareStatement(sql);
                 ps.setString(1, userId.trim());
                 ps.setInt(2, ctDelete);
-                String pattern = "%" + keyword.trim() + "%";
+                String pattern = "%" + safeKeyword + "%";
                 for (int i = 3; i <= 10; i++) {
                     ps.setString(i, pattern);
                 }
@@ -1099,13 +1124,17 @@ public class DBUtil {
             params.add(req.getUserId().trim());
             params.add(req.getCtDelete() != null ? req.getCtDelete() : 0);
 
-            // 关键词搜索（多字段 LIKE）
+            // 关键词搜索（多字段 LIKE），限制最大长度防止性能问题
             String keyword = req.getKeyword();
             if (keyword != null && !keyword.trim().isEmpty()) {
+                String trimmedKeyword = keyword.trim();
+                if (trimmedKeyword.length() > 200) {
+                    trimmedKeyword = trimmedKeyword.substring(0, 200);
+                }
                 sql.append("AND (c.ct_name LIKE ? OR c.ct_phone LIKE ? OR c.ct_em LIKE ? ")
                    .append("OR c.ct_ad LIKE ? OR c.ct_qq LIKE ? OR c.ct_wx LIKE ? ")
                    .append("OR c.ct_yb LIKE ?) ");
-                String pattern = "%" + keyword.trim() + "%";
+                String pattern = "%" + trimmedKeyword + "%";
                 for (int i = 0; i < 7; i++) {
                     params.add(pattern);
                 }
@@ -1196,9 +1225,17 @@ public class DBUtil {
             closeResources(conn, ps, rs);
         }
 
-        // 为每个联系人加载分组信息
-        for (Contact contact : contactList) {
-            contact.setGroups(getContactGroups(contact.getCtId()));
+        // 批量加载分组信息（避免 N+1 查询）
+        if (!contactList.isEmpty()) {
+            List<String> ctIds = new ArrayList<>();
+            for (Contact contact : contactList) {
+                ctIds.add(contact.getCtId());
+            }
+            Map<String, List<GroupInfo>> groupsMap = getContactGroupsBatch(ctIds);
+            for (Contact contact : contactList) {
+                List<GroupInfo> groups = groupsMap.get(contact.getCtId());
+                contact.setGroups(groups != null ? groups : new ArrayList<>());
+            }
         }
 
         return contactList;
@@ -2248,11 +2285,14 @@ public class DBUtil {
         ResultSet rs = null;
         try {
             conn = getConnection();
-            String sql = "SELECT ct_id, ct_name, ct_mf, ct_em, ct_yb, ct_wx, ct_qq, " +
-                         "ct_ad, ct_birth, ct_phone, ct_favorite, ct_delete " +
-                         "FROM contact_info " +
-                         "WHERE user_id = ? " +
-                         "ORDER BY ct_favorite DESC, ct_id";
+            // 增加 LEFT JOIN contact_pic_info 以获取联系人头像
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_em, c.ct_yb, c.ct_wx, c.ct_qq, " +
+                         "c.ct_ad, c.ct_birth, c.ct_phone, c.ct_favorite, c.ct_delete, " +
+                         "cp.pic_name " +
+                         "FROM contact_info c " +
+                         "LEFT JOIN contact_pic_info cp ON c.ct_id = cp.ct_id " +
+                         "WHERE c.user_id = ? " +
+                         "ORDER BY c.ct_favorite DESC, c.ct_id";
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
             rs = ps.executeQuery();
@@ -2270,7 +2310,17 @@ public class DBUtil {
                 contact.setCtPhone(rs.getString("ct_phone"));
                 contact.setCtFavorite(rs.getInt("ct_favorite"));
                 contact.setCtDelete(rs.getInt("ct_delete"));
+                contact.setPicName(rs.getString("pic_name"));
                 contactList.add(contact);
+            }
+            // 批量加载所有联系人的分组信息
+            if (!contactList.isEmpty()) {
+                List<String> ctIds = new ArrayList<>();
+                for (Contact c : contactList) ctIds.add(c.getCtId());
+                Map<String, List<GroupInfo>> groupsMap = getContactGroupsBatch(ctIds);
+                for (Contact c : contactList) {
+                    c.setGroups(groupsMap.get(c.getCtId()));
+                }
             }
         } catch (SQLException e) {
             LOGGER.error("getAllContactsIncludingBlockedForExport查询异常, userId: {}", userId, e);
@@ -2284,7 +2334,7 @@ public class DBUtil {
      * 带指定ID添加事项（用于备份还原）
      */
     public boolean addMatterWithId(String matterId, String matterTime, String matter,
-                                   String ctId, int matterDelete) {
+                                   String ctId, int matterDelete, String repeatType, String repeatEnd) {
         if (matterId == null || matterId.trim().isEmpty() || ctId == null || ctId.trim().isEmpty()) {
             LOGGER.warn("addMatterWithId: matterId或ctId参数为空");
             return false;
@@ -2293,14 +2343,16 @@ public class DBUtil {
         PreparedStatement ps = null;
         try {
             conn = getConnection();
-            String sql = "INSERT INTO matter_info (matter_id, ct_id, matter_time, matter, matter_delete) " +
-                         "VALUES (?, ?, ?, ?, ?)";
+            String sql = "INSERT INTO matter_info (matter_id, ct_id, matter_time, matter, matter_delete, repeat_type, repeat_end) " +
+                         "VALUES (?, ?, ?, ?, ?, ?, ?)";
             ps = conn.prepareStatement(sql);
             ps.setString(1, matterId.trim());
             ps.setString(2, ctId.trim());
             ps.setString(3, matterTime != null ? matterTime.trim() : "");
             ps.setString(4, matter != null ? matter.trim() : "");
             ps.setInt(5, matterDelete);
+            ps.setString(6, (repeatType != null && !"null".equals(repeatType) && !"none".equals(repeatType)) ? repeatType.trim() : null);
+            ps.setString(7, (repeatEnd != null && !repeatEnd.isEmpty() && !"null".equals(repeatEnd)) ? repeatEnd.trim() : null);
             int rows = ps.executeUpdate();
             LOGGER.info("addMatterWithId: matterId={}, ctId={}, 影响行数={}", matterId, ctId, rows);
             return rows > 0;
@@ -2322,6 +2374,8 @@ public class DBUtil {
         PreparedStatement ps = null;
         try {
             conn = getConnection();
+            conn.setAutoCommit(false);
+            // 1. 插入联系人基本信息
             String sql = "INSERT INTO contact_info (ct_id, user_id, ct_name, ct_ad, ct_yb, ct_qq, ct_wx, " +
                          "ct_em, ct_mf, ct_birth, ct_phone, ct_delete, ct_favorite) " +
                          "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -2340,8 +2394,40 @@ public class DBUtil {
             ps.setInt(12, contact.getCtDelete() != null ? contact.getCtDelete() : 0);
             ps.setInt(13, contact.getCtFavorite() != null ? contact.getCtFavorite() : 0);
             int rows = ps.executeUpdate();
-            return rows > 0;
+            if (rows <= 0) { conn.rollback(); return false; }
+            ps.close();
+
+            // 2. 还原联系人头像（如果有 picName）
+            if (contact.getPicName() != null && !contact.getPicName().isEmpty()) {
+                String picId = "PIC" + contact.getCtId().substring(2);
+                ps = conn.prepareStatement(
+                    "INSERT INTO contact_pic_info (pic_id, ct_id, pic_name) VALUES (?, ?, ?)");
+                ps.setString(1, picId);
+                ps.setString(2, contact.getCtId().trim());
+                ps.setString(3, contact.getPicName());
+                ps.executeUpdate();
+                ps.close();
+            }
+
+            // 3. 还原联系人分组（如果有 groups）
+            if (contact.getGroups() != null && !contact.getGroups().isEmpty()) {
+                ps = conn.prepareStatement(
+                    "INSERT INTO contact_group (ct_id, group_id) VALUES (?, ?)");
+                for (GroupInfo g : contact.getGroups()) {
+                    if (g.getGroupId() != null && !g.getGroupId().trim().isEmpty()) {
+                        ps.setString(1, contact.getCtId().trim());
+                        ps.setString(2, g.getGroupId().trim());
+                        ps.addBatch();
+                    }
+                }
+                ps.executeBatch();
+                ps.close();
+            }
+
+            conn.commit();
+            return true;
         } catch (SQLException e) {
+            try { if (conn != null) conn.rollback(); } catch (SQLException ignored) {}
             LOGGER.error("addContactWithId插入异常, ctId: {}", contact.getCtId(), e);
         } finally {
             closeResources(conn, ps, null);
@@ -2375,7 +2461,7 @@ public class DBUtil {
         Connection conn = null; PreparedStatement ps = null;
         try {
             conn = getConnection();
-            // 先删子表（matter_info → contact_pic_info → contact_info）
+            // 先删子表（matter_info → contact_pic_info → contact_group → contact_info）
             ps = conn.prepareStatement(
                 "DELETE FROM matter_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
             ps.setString(1, userId.trim());
@@ -2384,6 +2470,12 @@ public class DBUtil {
 
             ps = conn.prepareStatement(
                 "DELETE FROM contact_pic_info WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim());
+            ps.executeUpdate();
+            ps.close();
+
+            ps = conn.prepareStatement(
+                "DELETE FROM contact_group WHERE ct_id IN (SELECT ct_id FROM contact_info WHERE user_id = ?)");
             ps.setString(1, userId.trim());
             ps.executeUpdate();
             ps.close();
@@ -2411,6 +2503,30 @@ public class DBUtil {
             return ps.executeUpdate();
         } catch (SQLException e) {
             LOGGER.error("deleteAllMattersByUser异常, userId: {}", userId, e);
+        } finally { closeResources(conn, ps, null); }
+        return 0;
+    }
+
+    /**
+     * 删除用户的所有分组（同时清理contact_group关联，用于备份还原前清空）
+     */
+    public int deleteAllGroupsByUser(String userId) {
+        if (userId == null || userId.trim().isEmpty()) return 0;
+        Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = getConnection();
+            // 先删除分组关联（contact_group），再删除分组定义（group_info）
+            ps = conn.prepareStatement(
+                "DELETE FROM contact_group WHERE group_id IN (SELECT group_id FROM group_info WHERE user_id = ?)");
+            ps.setString(1, userId.trim());
+            ps.executeUpdate();
+            ps.close();
+
+            ps = conn.prepareStatement("DELETE FROM group_info WHERE user_id = ?");
+            ps.setString(1, userId.trim());
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            LOGGER.error("deleteAllGroupsByUser异常, userId: {}", userId, e);
         } finally { closeResources(conn, ps, null); }
         return 0;
     }
@@ -2480,6 +2596,56 @@ public class DBUtil {
             LOGGER.error("getContactGroups查询异常, ctId: {}", ctId, e);
         } finally { closeResources(conn, ps, rs); }
         return list;
+    }
+
+    /**
+     * 批量获取多个联系人的分组信息（避免 N+1 查询）
+     * @param ctIds 联系人ID列表
+     * @return ctId -> 分组列表 的映射
+     */
+    public Map<String, List<GroupInfo>> getContactGroupsBatch(List<String> ctIds) {
+        Map<String, List<GroupInfo>> result = new HashMap<>();
+        if (ctIds == null || ctIds.isEmpty()) return result;
+        // 初始化空列表
+        for (String ctId : ctIds) {
+            if (ctId != null && !ctId.trim().isEmpty()) {
+                result.put(ctId.trim(), new ArrayList<>());
+            }
+        }
+        if (result.isEmpty()) return result;
+        Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = getConnection();
+            StringBuilder sql = new StringBuilder(
+                "SELECT cg.ct_id, g.group_id, g.user_id, g.group_name, g.group_color " +
+                "FROM group_info g INNER JOIN contact_group cg ON g.group_id = cg.group_id " +
+                "WHERE cg.ct_id IN (");
+            for (int i = 0; i < result.size(); i++) {
+                sql.append(i > 0 ? ",?" : "?");
+            }
+            sql.append(") ORDER BY cg.ct_id, g.group_id");
+            ps = conn.prepareStatement(sql.toString());
+            int idx = 1;
+            for (String ctId : result.keySet()) {
+                ps.setString(idx++, ctId);
+            }
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                String ctId = rs.getString("ct_id");
+                GroupInfo g = new GroupInfo();
+                g.setGroupId(rs.getString("group_id"));
+                g.setUserId(rs.getString("user_id"));
+                g.setGroupName(rs.getString("group_name"));
+                g.setGroupColor(rs.getString("group_color"));
+                List<GroupInfo> groups = result.get(ctId);
+                if (groups != null) {
+                    groups.add(g);
+                }
+            }
+        } catch (SQLException e) {
+            LOGGER.error("getContactGroupsBatch查询异常", e);
+        } finally { closeResources(conn, ps, rs); }
+        return result;
     }
 
     /**
@@ -2599,24 +2765,41 @@ public class DBUtil {
     }
 
     /**
-     * 按分组筛选联系人（支持分页）
+     * 按分组筛选联系人（支持分页和排序）
      */
-    public List<Contact> getContactsByGroup(String userId, String groupId, int page, int pageSize, int ctDelete) {
+    public List<Contact> getContactsByGroup(String userId, String groupId, int page, int pageSize, int ctDelete, String sortField, String sortAsc) {
         List<Contact> list = new ArrayList<>();
         if (userId == null || userId.trim().isEmpty() || groupId == null || groupId.trim().isEmpty()) return list;
+        // 排序白名单
+        final Set<String> ALLOWED_SORT = new HashSet<>(
+            Arrays.asList("ctName", "ctMf", "ctPhone", "ctEm", "ctId", "ctFavorite"));
+        if (sortField == null || !ALLOWED_SORT.contains(sortField)) sortField = "ctName";
+        if (sortAsc == null || (!"ASC".equalsIgnoreCase(sortAsc) && !"DESC".equalsIgnoreCase(sortAsc))) sortAsc = "ASC";
+        // Java字段名 → 数据库列名映射（姓名用GBK拼音排序）
+        String
+ dbColumn;
+        switch (sortField) {
+            case "ctName":     dbColumn = dialect.nameOrderExpr("c"); break;
+            case "ctMf":       dbColumn = "c.ct_mf"; break;
+            case "ctPhone":    dbColumn = "c.ct_phone"; break;
+            case "ctEm":       dbColumn = "c.ct_em"; break;
+            case "ctId":       dbColumn = "c.ct_id"; break;
+            case "ctFavorite": dbColumn = "c.ct_favorite"; break;
+            default:           dbColumn = dialect.nameOrderExpr("c");
+        }
+        String orderClause = "ORDER BY c.ct_favorite DESC, " + dbColumn + " " + sortAsc;
         if (page < 1) page = 1;
         if (pageSize <= 0) pageSize = 6;
-        // "全部"模式：不分页
         if (pageSize == -1) {
             Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
             try {
                 conn = getConnection();
-                String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
+                String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_em, c.ct_favorite, p.pic_name " +
                              "FROM contact_info c " +
                              "INNER JOIN contact_group cg ON c.ct_id = cg.ct_id " +
                              "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                              "WHERE c.user_id = ? AND c.ct_delete = ? AND cg.group_id = ? " +
-                             "ORDER BY c.ct_favorite DESC, c.ct_id";
+                             orderClause;
                 ps = conn.prepareStatement(sql);
                 ps.setString(1, userId.trim());
                 ps.setInt(2, ctDelete);
@@ -2628,6 +2811,7 @@ public class DBUtil {
                     ct.setCtName(rs.getString("ct_name"));
                     ct.setCtMf(rs.getString("ct_mf"));
                     ct.setCtPhone(rs.getString("ct_phone"));
+                    ct.setCtEm(rs.getString("ct_em"));
                     ct.setCtFavorite(rs.getInt("ct_favorite"));
                     ct.setPicName(rs.getString("pic_name"));
                     list.add(ct);
@@ -2641,12 +2825,12 @@ public class DBUtil {
         try {
             conn = getConnection();
             int offset = (page - 1) * pageSize;
-            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_favorite, p.pic_name " +
+            String sql = "SELECT c.ct_id, c.ct_name, c.ct_mf, c.ct_phone, c.ct_em, c.ct_favorite, p.pic_name " +
                          "FROM contact_info c " +
                          "INNER JOIN contact_group cg ON c.ct_id = cg.ct_id " +
                          "LEFT JOIN contact_pic_info p ON c.ct_id = p.ct_id " +
                          "WHERE c.user_id = ? AND c.ct_delete = ? AND cg.group_id = ? " +
-                         "ORDER BY c.ct_favorite DESC, c.ct_id " +
+                         orderClause + " " +
                          dialect.paginate(offset, pageSize);
             ps = conn.prepareStatement(sql);
             ps.setString(1, userId.trim());
@@ -2659,6 +2843,7 @@ public class DBUtil {
                 ct.setCtName(rs.getString("ct_name"));
                 ct.setCtMf(rs.getString("ct_mf"));
                 ct.setCtPhone(rs.getString("ct_phone"));
+                ct.setCtEm(rs.getString("ct_em"));
                 ct.setCtFavorite(rs.getInt("ct_favorite"));
                 ct.setPicName(rs.getString("pic_name"));
                 list.add(ct);

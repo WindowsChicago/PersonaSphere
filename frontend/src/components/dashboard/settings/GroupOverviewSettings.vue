@@ -1,12 +1,8 @@
 <template>
   <div class="settings-panel">
-    <div class="settings-group">
-      <label class="settings-label">最大显示数量：{{ localMaxItems }} 个</label>
-      <input type="range" v-model.number="localMaxItems" min="1" max="20" step="1" class="form-range" :style="{ '--range-fill-pct': ((localMaxItems - 1) / (20 - 1) * 100) + '%' }" />
-      <div class="range-labels">
-        <span>1</span>
-        <span>20</span>
-      </div>
+    <div class="settings-info">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:middle;margin-right:4px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <span style="font-size:12px;color:var(--text-muted);">分组概览小组件暂无需要配置的选项</span>
     </div>
     <div class="settings-actions">
       <button class="btn btn-primary btn-sm" @click="save">确定</button>
@@ -18,18 +14,12 @@
 export default {
   name: 'GroupOverviewSettings',
   props: {
-    settings: { type: Object, default: () => ({ maxItems: 4 }) }
+    settings: { type: Object, default: () => ({}) }
   },
   emits: ['save'],
-  data() {
-    return { localMaxItems: this.settings?.maxItems ?? 4 }
-  },
-  watch: {
-    'settings.maxItems'(n) { this.localMaxItems = n ?? 4 }
-  },
   methods: {
     save() {
-      this.$emit('save', { maxItems: this.localMaxItems })
+      this.$emit('save', {})
     }
   }
 }

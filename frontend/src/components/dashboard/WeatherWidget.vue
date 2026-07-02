@@ -1,5 +1,5 @@
 <template>
-  <div class="weather-card" :class="'weather-density-' + densityLevel" @click.stop="onClick" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
+  <div class="weather-card" :class="['weather-density-' + densityLevel, { 'weather-lg-rounded': themeStore.themeMode === 'liquidGlass' }]" @click.stop="onClick" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">
     <div v-if="weatherLoading" style="font-size:13px;opacity:0.8;flex:1;text-align:center;display:flex;align-items:center;justify-content:center;">获取天气中...</div>
     <div v-else-if="weatherError" style="font-size:13px;opacity:0.8;flex:1;text-align:center;display:flex;align-items:center;justify-content:center;">{{ weatherError }}</div>
     <template v-else>
@@ -69,13 +69,15 @@ export default {
       return this.weatherSavedCities.length
     },
     actualForecastDays() {
-      // short→2天，medium/long→4天
+      // short→2天，medium/threeQuarter/long→4天
       if (this.widthLevel === 'long') return 4
+      if (this.widthLevel === 'threeQuarter') return 4
       if (this.widthLevel === 'medium') return 4
       return 2
     },
     densityLevel() {
       if (this.widthLevel === 'long') return 'spacious'
+      if (this.widthLevel === 'threeQuarter') return 'spacious'
       if (this.widthLevel === 'medium') return 'spacious'
       return 'compact'
     }
@@ -259,6 +261,9 @@ export default {
   min-height: 100%;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
+.weather-card.weather-lg-rounded {
+  border-radius: 28px;
+}
 .weather-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 16px rgba(0,0,0,0.18);
@@ -399,6 +404,58 @@ export default {
   background: rgba(255,255,255,0.35);
 }
 
+/* ── 手机半长档（short = 1列）：极紧凑模式 ── */
+@media (max-width: 768px) {
+  .weather-density-compact {
+    padding: 10px 10px;
+  }
+  .weather-density-compact .weather-arrow-btn {
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: none;
+  }
+  .weather-density-compact .weather-arrow-btn svg {
+    width: 10px;
+    height: 10px;
+  }
+  .weather-density-compact .weather-header {
+    margin-bottom: 4px;
+  }
+  .weather-density-compact .weather-city {
+    font-size: 12px;
+  }
+  .weather-density-compact .weather-actions {
+    gap: 0;
+  }
+  .weather-density-compact .weather-action-btn {
+    padding: 1px 3px;
+  }
+  .weather-density-compact .weather-action-btn svg {
+    width: 12px;
+    height: 12px;
+  }
+  .weather-density-compact .weather-days {
+    gap: 2px;
+  }
+  .weather-density-compact .weather-day {
+    padding: 2px 2px;
+  }
+  .weather-density-compact .weather-icon {
+    font-size: 20px;
+    margin: 2px 0;
+  }
+  .weather-density-compact .weather-temp {
+    font-size: 12px;
+  }
+  .weather-density-compact .weather-day > div:first-child {
+    font-size: 11px !important;
+  }
+  .weather-density-compact .weather-day > div:last-child {
+    font-size: 9px !important;
+  }
+}
+
 @media (max-width: 480px) {
   .weather-card {
     padding: 10px 12px;
@@ -410,6 +467,24 @@ export default {
     font-size: 22px !important;
   }
   .weather-temp {
+    font-size: 11px !important;
+  }
+  /* 480px 以下同样覆盖半长档 */
+  .weather-density-compact {
+    padding: 8px 8px;
+  }
+  .weather-density-compact .weather-arrow-btn {
+    width: 16px;
+    height: 16px;
+  }
+  .weather-density-compact .weather-arrow-btn svg {
+    width: 9px;
+    height: 9px;
+  }
+  .weather-density-compact .weather-icon {
+    font-size: 18px !important;
+  }
+  .weather-density-compact .weather-temp {
     font-size: 11px !important;
   }
 }

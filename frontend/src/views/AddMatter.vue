@@ -106,6 +106,8 @@
 import api from '../api'
 import { toast } from '../utils/toast'
 import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
+import { detailFormState, resetDetailFormState } from '../store/detailForm'
+import { confirm } from '../utils/confirm'
 
 export default {
   name: 'AddMatter',
@@ -128,6 +130,8 @@ export default {
     }
   },
   async created() {
+    resetDetailFormState()
+    detailFormState.saveHandler = () => this.handleAdd()
     this.userId = sessionStorage.getItem('userId')
     if (!this.userId) {
       this.$router.push('/Login')
@@ -150,6 +154,11 @@ export default {
       const today = new Date()
       this.matterDate = today.toISOString().split('T')[0]
     }
+    // 记录初始快照
+    this.$nextTick(() => {
+      this._initialSnapshot = { ...this._formBundle }
+      detailFormState.isDirty = false
+    })
   },
   methods: {
     async loadContacts() {
@@ -237,6 +246,7 @@ export default {
         const res = await api.addMatter(this.selectedCt.ctId, fullTime, this.matterContent.trim(), repeatType, this.repeatEnd || '')
         if (res.code === 200) {
           toast.success('添加事项成功！')
+          detailFormState.isDirty = false
           setTimeout(() => {
             this.$router.push('/Matter')
           }, 1000)
@@ -255,6 +265,48 @@ export default {
   },
   beforeDestroy() {
     unregisterSaveShortcut(this.handleAdd)
+    resetDetailFormState()
+  },
+  beforeRouteLeave(to, from, next) {
+    if (detailFormState.isDirty) {
+      confirm.show({
+        message: '您有未保存的修改，确定要放弃吗？',
+        type: 'warning',
+        confirmText: '放弃修改',
+        cancelText: '继续编辑'
+      }).then(ok => {
+        if (ok) {
+          detailFormState.isDirty = false
+          next()
+        } else {
+          next(false)
+        }
+      })
+    } else {
+      next()
+    }
+  },
+  computed: {
+    _formBundle() {
+      return {
+        ctId: this.selectedCt?.ctId || null,
+        date: this.matterDate,
+        time: this.matterTime,
+        content: this.matterContent,
+        repeatType: this.repeatType,
+        repeatEnd: this.repeatEnd
+      }
+    }
+  },
+  watch: {
+    _formBundle: {
+      handler() {
+        if (!this._initialSnapshot) return
+        const changed = Object.keys(this._formBundle).some(k => this._formBundle[k] !== this._initialSnapshot[k])
+        detailFormState.isDirty = changed
+      },
+      deep: true
+    }
   }
 }
 </script>

@@ -38,6 +38,8 @@ public class Contact {
     private String ctAccessTime;
     /** 联系人头像文件名（来自contact_pic_info表） */
     private String picName;
+    /** 联系人头像Base64编码（仅备份导出/还原使用，不持久化） */
+    private String picBase64;
     /** 联系人所处分组列表（来自contact_group关联表） */
     private List<GroupInfo> groups;
 
@@ -88,6 +90,9 @@ public class Contact {
 
     public String getPicName() { return picName; }
     public void setPicName(String picName) { this.picName = picName; }
+
+    public String getPicBase64() { return picBase64; }
+    public void setPicBase64(String picBase64) { this.picBase64 = picBase64; }
 
     public List<GroupInfo> getGroups() { return groups; }
     public void setGroups(List<GroupInfo> groups) { this.groups = groups; }

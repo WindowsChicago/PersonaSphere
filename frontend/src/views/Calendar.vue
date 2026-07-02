@@ -6,14 +6,12 @@
       <div class="calendar-toolbar">
         <div class="toolbar-left">
           <button class="btn btn-sm btn-secondary" @click="goToday" title="回到今天">今天</button>
-          <template v-if="viewMode !== 'year'">
             <button class="btn btn-icon-only" @click="prevNav" title="上一步">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
             <button class="btn btn-icon-only" @click="nextNav" title="下一步">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
-          </template>
           <h2 class="calendar-title">{{ pageTitle }}</h2>
         </div>
         <div class="toolbar-right">
@@ -153,14 +151,14 @@
       </div>
     </div>
 
-    <!-- ══════ 事项详情弹窗 ══════ -->
+    <!-- ══════ 事项预览弹窗 ══════ -->
     <Transition name="modal-fade">
-      <div v-if="showDetail" class="modal-overlay" @click.self="showDetail = false">
+      <div v-if="showDetail" class="modal-overlay preview-overlay" style="z-index: 1100" @click.self="showDetail = false">
         <div class="modal-card">
           <div class="modal-header">
             <h3>
               <span class="modal-status-dot" :class="'dot-' + (detailMatter?.matterDelete ?? 0)"></span>
-              事项详情
+              事项预览
             </h3>
             <button class="btn-close" @click="showDetail = false">&times;</button>
           </div>
@@ -217,10 +215,53 @@
           </div>
           <div class="modal-footer">
             <button class="btn btn-primary btn-sm" @click="goToDetail">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              查看详情
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              编辑事项
             </button>
             <button class="btn btn-secondary btn-sm" @click="showDetail = false">关闭</button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- ══════ 手机端：某日事项列表弹窗 ══════ -->
+    <Transition name="modal-fade">
+      <div v-if="showDayDetail && selectedDay" class="modal-overlay preview-overlay" :class="{ 'modal-mobile-bottom': isMobile }" @click.self="showDayDetail = false">
+        <div class="modal-card day-detail-card" :class="{ 'is-mobile': isMobile }">
+          <div class="modal-header">
+            <h3>{{ selectedDay.month }}月{{ selectedDay.day }}日 的事项</h3>
+            <button class="btn-close" @click="showDayDetail = false">&times;</button>
+          </div>
+          <div class="modal-body">
+            <div v-if="selectedDay.matters.length === 0" class="day-empty">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              <p>该日暂无事项</p>
+            </div>
+            <div v-else class="day-matter-list">
+              <div
+                v-for="(matter, mi) in selectedDay.matters"
+                :key="matter.matterId + '-' + (matter.recurringInstance ? mi : '')"
+                class="day-matter-item"
+                :class="['status-' + matter.matterDelete, { 'is-recurring': matter.recurringInstance }]"
+                @click="onMatterClick(matter)"
+              >
+                <span class="dm-status-dot" :class="'dot-' + matter.matterDelete"></span>
+                <div class="dm-info">
+                  <span class="dm-time">{{ formatTime(matter.matterTime) }}</span>
+                  <span class="dm-text">{{ matter.matter }}</span>
+                </div>
+                <span class="dm-contact">{{ matter.ctName }}</span>
+                <span v-if="matter.recurringInstance" class="recurring-icon" title="重复事项">↻</span>
+                <svg class="dm-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary btn-sm" @click="addMatterForDay">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              添加事项
+            </button>
+            <button class="btn btn-secondary btn-sm" @click="showDayDetail = false">关闭</button>
           </div>
         </div>
       </div>
@@ -246,15 +287,18 @@ export default {
       weekStart: null,
       showDetail: false,
       detailMatter: null,
+      showDayDetail: false,
+      selectedDay: null,
       draggedMatter: null,
       loading: false,
+      windowWidth: window.innerWidth,
       weekdays: ['日', '一', '二', '三', '四', '五', '六'],
       weekdaysShort: ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
     }
   },
   computed: {
     isMobile() {
-      return window.innerWidth < 768
+      return this.windowWidth < 768
     },
     isDark() {
       return theme.darkMode
@@ -331,6 +375,11 @@ export default {
     this.month = now.getMonth() + 1
     this.weekStart = this._getWeekStart(now)
     this.loadData()
+    this._onResize = () => { this.windowWidth = window.innerWidth }
+    window.addEventListener('resize', this._onResize)
+  },
+  beforeDestroy() {
+    if (this._onResize) window.removeEventListener('resize', this._onResize)
   },
   methods: {
     async loadData() {
@@ -419,7 +468,10 @@ export default {
       return (this.yearMatters[month - 1] || []).length
     },
     prevNav() {
-      if (this.viewMode === 'month') {
+      if (this.viewMode === 'year') {
+        this.year--
+        this.loadYearData()
+      } else if (this.viewMode === 'month') {
         if (this.month === 1) { this.year--; this.month = 12 }
         else this.month--
         this.loadData()
@@ -431,7 +483,10 @@ export default {
       }
     },
     nextNav() {
-      if (this.viewMode === 'month') {
+      if (this.viewMode === 'year') {
+        this.year++
+        this.loadYearData()
+      } else if (this.viewMode === 'month') {
         if (this.month === 12) { this.year++; this.month = 1 }
         else this.month++
         this.loadData()
@@ -444,6 +499,11 @@ export default {
     },
     goToday() {
       const now = new Date()
+      if (this.viewMode === 'year') {
+        this.year = now.getFullYear()
+        this.loadYearData()
+        return
+      }
       this.year = now.getFullYear()
       this.month = now.getMonth() + 1
       this.weekStart = this._getWeekStart(now)
@@ -487,7 +547,19 @@ export default {
       }
     },
     onDayClick(day) {
+      if (this.isMobile && this.viewMode === 'month') {
+        this.selectedDay = day
+        this.showDayDetail = true
+        return
+      }
       this.$router.push({ path: '/AddMatter', query: { date: day.dateStr } })
+    },
+    addMatterForDay() {
+      if (this.selectedDay) {
+        const date = this.selectedDay.dateStr
+        this.showDayDetail = false
+        this.$router.push({ path: '/AddMatter', query: { date } })
+      }
     },
     onMatterClick(matter) {
       this.detailMatter = matter
@@ -622,6 +694,28 @@ export default {
   background: var(--theme-primary-glass);
 }
 
+/* ── 导航箭头按钮（← →） ── */
+.btn-icon-only {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 0;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.btn-icon-only:hover {
+  background: var(--bg-card-alt);
+  color: var(--text-primary);
+  border-color: var(--border-light);
+}
+
 /* ══════ 星期行 ══════ */
 .calendar-weekdays {
   display: grid;
@@ -696,7 +790,7 @@ export default {
 .cell-dot {
   width: 6px;
   height: 6px;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--theme-primary);
 }
 .cell-dot.dot-1 { background: #e53935; }
@@ -744,7 +838,7 @@ export default {
 .matter-dot {
   width: 5px;
   height: 5px;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--theme-primary);
   flex-shrink: 0;
 }
@@ -968,6 +1062,10 @@ export default {
   z-index: 1000;
   backdrop-filter: blur(2px);
 }
+.modal-overlay.preview-overlay {
+  background: transparent;
+  backdrop-filter: none;
+}
 .modal-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
@@ -994,7 +1092,7 @@ export default {
 }
 .modal-status-dot {
   width: 8px; height: 8px;
-  border-radius: 0;
+  border-radius: 50%;
   background: var(--theme-primary);
 }
 .modal-status-dot.dot-1 { background: #e53935; }
@@ -1082,6 +1180,18 @@ export default {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
   }
+  .week-view {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin-left: -12px;
+    margin-right: -12px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .week-grid {
+    min-width: 560px;
+    gap: 4px;
+  }
   .week-cell { min-height: 160px; padding: 6px 4px; }
   .week-matter { font-size: 11px; padding: 4px 6px; }
   .week-date-num { width: 28px; height: 28px; font-size: 14px; }
@@ -1094,19 +1204,73 @@ export default {
   .year-month-card { padding: 8px; }
   .ym-month { font-size: 13px; }
   .ym-grid { gap: 0; }
-  .week-grid { gap: 2px; }
+  .week-view {
+    margin-left: -10px;
+    margin-right: -10px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .week-grid { min-width: 520px; gap: 2px; }
   .week-cell { min-height: 120px; }
 }
 
 /* ══════ 液态玻璃模式：恢复圆角（不影响 Metro 直角） ══════ */
 .is-liquid .view-toggle {
   border-radius: 8px;
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  -webkit-backdrop-filter: var(--card-backdrop);
+  border-color: var(--card-border);
 }
 .is-liquid .toggle-btn.active {
   border-radius: 6px;
 }
+.is-liquid .btn-icon-only {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  -webkit-backdrop-filter: var(--card-backdrop);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  transition: background 0.25s, border-color 0.25s, box-shadow 0.25s, transform 0.2s;
+}
+.is-liquid .btn-icon-only:hover {
+  background: var(--theme-primary-glass);
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 10px var(--theme-primary-glow);
+  transform: scale(1.05);
+}
+.is-liquid .btn-icon-only::before {
+  display: none;
+}
+.is-liquid .btn-icon-only:active {
+  transform: scale(0.95);
+}
 .is-liquid .calendar-cell {
   border-radius: 6px;
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  -webkit-backdrop-filter: var(--card-backdrop);
+  border-color: var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+.is-liquid .calendar-cell.is-weekend {
+  background: var(--bg-card-alt);
+  border-color: var(--card-border);
+  box-shadow: none;
+}
+.is-liquid .calendar-cell:hover {
+  background: var(--theme-primary-glass);
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 12px var(--theme-primary-glow);
+}
+.is-liquid .calendar-cell.is-today {
+  background: var(--theme-primary-glass);
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 12px var(--theme-primary-glow);
 }
 .is-liquid .cell-date {
   border-radius: 50%;
@@ -1122,6 +1286,24 @@ export default {
 }
 .is-liquid .year-month-card {
   border-radius: 10px;
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  -webkit-backdrop-filter: var(--card-backdrop);
+  border-color: var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+.is-liquid .year-month-card:hover {
+  background: var(--theme-primary-glass);
+  border-color: var(--theme-primary);
+  box-shadow: 0 4px 20px var(--theme-primary-glow);
+}
+.is-liquid .year-month-card.is-current {
+  background: var(--theme-primary-glass);
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 12px var(--theme-primary-glow);
+}
+.is-liquid .ym-header {
+  border-color: var(--card-border);
 }
 .is-liquid .ym-count {
   border-radius: 10px;
@@ -1134,6 +1316,19 @@ export default {
 }
 .is-liquid .week-cell {
   border-radius: 8px;
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  -webkit-backdrop-filter: var(--card-backdrop);
+  border-color: var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+.is-liquid .week-cell.is-weekend {
+  background: var(--bg-card-alt);
+  box-shadow: none;
+}
+.is-liquid .week-cell:hover {
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 12px var(--theme-primary-glow);
 }
 .is-liquid .week-date-num {
   border-radius: 50%;
@@ -1143,6 +1338,17 @@ export default {
 }
 .is-liquid .modal-card {
   border-radius: 14px;
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  -webkit-backdrop-filter: var(--card-backdrop);
+  border-color: var(--card-border);
+  box-shadow: 0 8px 40px rgba(0,0,0,0.15);
+}
+.is-liquid .modal-header {
+  border-color: var(--card-border);
+}
+.is-liquid .modal-footer {
+  border-color: var(--card-border);
 }
 .is-liquid .modal-status-dot {
   border-radius: 50%;
@@ -1152,5 +1358,109 @@ export default {
 }
 .is-liquid .status-badge {
   border-radius: 100px;
+}
+
+/* ══════ 手机端：日事项弹窗 ══════ */
+.day-detail-card {
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+}
+.day-detail-card.is-mobile {
+  width: 100%;
+  max-width: 100vw;
+  max-height: 60vh;
+  border-radius: 0;
+  margin-top: auto;
+}
+.modal-mobile-bottom {
+  align-items: flex-end;
+}
+.day-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 0;
+  gap: 8px;
+  color: var(--text-muted);
+}
+.day-empty p {
+  margin: 0;
+  font-size: 14px;
+}
+.day-matter-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.day-matter-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  background: var(--theme-primary-glass);
+  border-left: 3px solid var(--theme-primary);
+}
+.day-matter-item:hover {
+  background: var(--theme-primary-glass-heavy);
+  transform: translateX(2px);
+}
+.day-matter-item.status-1 {
+  background: rgba(229,57,53,0.08);
+  border-left-color: #e53935;
+}
+.day-matter-item.status-2 {
+  background: rgba(67,160,71,0.08);
+  border-left-color: #43a047;
+}
+.dm-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--theme-primary);
+  flex-shrink: 0;
+}
+.dm-status-dot.dot-1 { background: #e53935; }
+.dm-status-dot.dot-2 { background: #43a047; }
+.dm-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dm-time {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--theme-primary);
+}
+.day-matter-item.status-1 .dm-time { color: #e53935; }
+.day-matter-item.status-2 .dm-time { color: #2e7d32; }
+.dm-text {
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-contact {
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.dm-arrow {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  opacity: 0.5;
+}
+.is-liquid .day-matter-item {
+  border-radius: 8px;
+}
+.is-liquid .dm-status-dot {
+  border-radius: 50%;
 }
 </style>

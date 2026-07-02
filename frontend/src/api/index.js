@@ -116,8 +116,8 @@ export default {
   },
 
   // 联系人相关
-  getContactList(userId, page = 1, pageSize = 10, ctDelete = 0, groupId = '') {
-    const params = { userId, page, pageSize, ctDelete }
+  getContactList(userId, page = 1, pageSize = 10, ctDelete = 0, groupId = '', sortField = 'ctName', sortAsc = 'ASC') {
+    const params = { userId, page, pageSize, ctDelete, sortField, sortAsc }
     if (groupId) params.groupId = groupId
     return apiClient.get('/contact/list', { params })
   },

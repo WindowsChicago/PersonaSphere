@@ -18,7 +18,7 @@
               ref="input"
               v-model="query"
               class="sp-input"
-              :placeholder="'Spotlight 搜索'"
+              :placeholder="searchPlaceholder"
               @input="onInput"
               autocomplete="off"
               spellcheck="false"
@@ -165,6 +165,7 @@ import { getWeatherIcon } from '../utils/weatherIcons'
 
 // ── 工具 ──
 function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
 function clr(s){let h=0;for(let i=0;i<s.length;i++)h=s.charCodeAt(i)+((h<<5)-h);return['#1a73e8','#16a34a','#ea580c','#db2777','#7c3aed','#0891b2','#4b5563'][Math.abs(h)%7]}
 
 // ── 过滤器解析（语法 → 结构化参数，传给后端 API） ──
@@ -182,11 +183,12 @@ const FILTERS=[
   {re:/status[:：]\s*(done|completed|2)/i,              h:(m,f)=>f.ms=2},
   {re:/性别[:：]\s*(男|male)/i,                          h:(m,f)=>f.gender='男'},
   {re:/性别[:：]\s*(女|female)/i,                         h:(m,f)=>f.gender='女'},
-  {re:/分组[:：]\s*(.+)/i,  h:(m,f)=>{f.groupName=m[1].trim()}},
+  {re:/分组[:：]\s*(\S+)/i,  h:(m,f)=>{f.groupName=m[1].trim()}},
+  {re:/(?:电话|手机|phone)[:：]\s*(\S+)/i, h:(m,f)=>{f.phone=m[1].trim()}},
 ]
 function parse(raw){
   let s=raw;const f={};for(const p of FILTERS){const m=s.match(p.re);if(m){p.h(m,f);s=s.replace(m[0],' ')}}
-  return{kw:s.replace(/\s+/g,' ').trim(),f}
+  return{kw:s.replace(/\s+/g,' ').trim().substring(0,200),f}
 }
 
 /**
@@ -199,6 +201,7 @@ function buildAdvancedParams(userId, kw, filters, ctDelete){
   if(filters.gender) params.gender=filters.gender
   if(filters.favorite!==undefined) params.favorite=filters.favorite
   if(filters.groupName) params.groupName=filters.groupName
+  if(filters.phone) params.keyword=(kw?kw+' ':'')+filters.phone
   return params
 }
 
@@ -210,7 +213,8 @@ export default {
   props:{visible:Boolean,userId:String},
   emits:['close'],
   data(){return{
-    query:'',searching:false,timer:null,activeIdx:-1,
+    query:'',searching:false,activeIdx:-1,
+    _inputTimer:null,_filterTimer:null,
     rawContacts:[],rawBlacklist:[],rawMatters:[],rawWeather:[],
     // ── UI 筛选面板 ──
     showFilters:false,
@@ -255,6 +259,7 @@ export default {
       return tags
     },
     themeClass(){return theme.themeMode==='liquidGlass'?'sp-lg':'sp-metro'},
+    searchPlaceholder(){return theme.themeMode==='liquidGlass'?'Spotlight 搜索':'全局搜索'},
     darkClass(){return theme.darkMode?'sp-dark':''},
     mobileClass(){return theme.isMobile?'sp-mobile':''},
     isMobileDevice(){return theme.isMobile},
@@ -368,7 +373,7 @@ export default {
     }
   },
   methods:{
-    hl(t){if(!t)return'';const q=this.query.trim();if(!q)return t;try{return t.replace(new RegExp(`(${esc(q)})`,'gi'),'<mark class="sp-hl">$1</mark>')}catch(e){return t}},
+    hl(t){if(!t)return'';const safe=escHtml(t);const q=this.query.trim();if(!q)return safe;try{return safe.replace(new RegExp(`(${esc(escHtml(q))})`,'gi'),'<mark class="sp-hl">$1</mark>')}catch(e){return safe}},
     // ── UI 筛选面板方法 ──
     toggleFilter(key, value){
       if(this.uiFilters[key]===value){
@@ -392,9 +397,9 @@ export default {
     },
     onUiFilterChange(){
       this.activeIdx=-1
-      clearTimeout(this.timer)
+      clearTimeout(this._filterTimer)
       this.searching=true
-      this.timer=setTimeout(()=>this.doSearch(),200)
+      this._filterTimer=setTimeout(()=>this.doSearch(),200)
     },
     async loadGroups(){
       if(!this.userId)return
@@ -406,11 +411,11 @@ export default {
     // ── 搜索 ──
     onInput(){
       this.activeIdx=-1
-      clearTimeout(this.timer)
+      clearTimeout(this._inputTimer)
       const q=this.query.trim()
       if(!q&&!this.activeFilterCount){this.searching=false;return}
       this.searching=true
-      this.timer=setTimeout(()=>this.doSearch(),200)
+      this._inputTimer=setTimeout(()=>this.doSearch(),200)
     },
     async doSearch(){
       if(!this.userId){this.searching=false;return}
@@ -441,7 +446,7 @@ export default {
       if(!f.cat||f.cat==='weather'){
         try{
           let cities=theme._weatherCities||[]
-          if(!cities.length){const s=localStorage.getItem('app-theme');if(s){const p=JSON.parse(s);if(p._weatherCities){theme._weatherCities=p._weatherCities;cities=p._weatherCities}}}
+          if(!cities.length){try{const s=localStorage.getItem('app-theme');if(s){const p=JSON.parse(s);if(p._weatherCities){theme._weatherCities=p._weatherCities;cities=p._weatherCities}}}catch(e){/* localStorage损坏，忽略 */}}
           const cache=this._wc()
           this.rawWeather=cities.map(c=>{const fc=cache?cache.find(x=>x.city===c.name):null;return{...c,desc:fc?fc.dayDesc:'',temp:fc?fc.dayTemp+'°':''}})
         }catch(e){this.rawWeather=[]}
@@ -450,14 +455,14 @@ export default {
       }
       this.searching=false
     },
-    _wc(){try{const r=localStorage.getItem('weatherCache___auto__');if(!r)return null;const d=JSON.parse(r);if(Date.now()-d.time>3600000)return null;return d.raw||null}catch(e){return null}},
+    _wc(){try{const r=localStorage.getItem('weatherCache___auto__');if(!r)return null;const d=JSON.parse(r);if(!d||Date.now()-d.time>3600000)return null;return d.raw||null}catch(e){return null}},
     onKeydown(e){
       const n=this.flatResults.length
-      if(n===0){if(e.key==='Escape'){e.preventDefault();this.$emit('close')}return}
+      if(e.key==='Escape'){e.preventDefault();this.$emit('close');return}
+      if(n===0)return
       if(e.key==='ArrowDown'){e.preventDefault();this.activeIdx=(this.activeIdx+1)%n;this.$nextTick(()=>this.scroll())}
       else if(e.key==='ArrowUp'){e.preventDefault();this.activeIdx=(this.activeIdx-1+n)%n;this.$nextTick(()=>this.scroll())}
       else if(e.key==='Enter'){e.preventDefault();const i=this.activeIdx>=0?this.activeIdx:0;if(this.flatResults[i])this.select(this.flatResults[i])}
-      else if(e.key==='Escape'){e.preventDefault();this.$emit('close')}
     },
     scroll(){const el=this.$refs.results?.querySelector('.sp-result.active');if(el)el.scrollIntoView({block:'nearest',behavior:'smooth'})},
     select(item){this.$emit('close');if(this.$router&&item.route)this.$router.push(item.route)}
@@ -502,7 +507,7 @@ export default {
 
 /* ── Liquid Glass ── */
 .sp-lg .sp-panel,.sp-lg .spotlight-panel{
-  border-radius:18px;
+  border-radius:28px;
   background:rgba(255,255,255,calc(.45*var(--glass-opacity-scale,1)));
   border:1px solid rgba(255,255,255,.5);
   box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 1px 0 rgba(255,255,255,.5) inset,0 4px 24px rgba(0,0,0,.06),0 12px 48px rgba(0,0,0,.1);
@@ -590,14 +595,14 @@ kbd{display:inline-block;padding:1px 5px;font-size:10px;font-family:inherit;back
 .spotlight-leave-to{opacity:0;}
 .spotlight-leave-to .sp-panel,.spotlight-leave-to .spotlight-panel{transform:translateY(-8px) scale(.98);opacity:0;}
 
-/* ── 移动端 ── 原生手机搜索风格 */
+/* ── 移动端 ── 搜索栏固定在顶部 */
 @media(max-width:767px){
-  .sp-overlay,.spotlight-overlay{align-items:flex-end;padding-top:0;background:rgba(0,0,0,.3);}
-  .sp-panel,.spotlight-panel{width:100%;max-width:100vw;height:85vh;max-height:85vh;border-radius:16px 16px 0 0;margin:0;}
-  .sp-lg .sp-panel,.sp-lg .spotlight-panel{border-radius:16px 16px 0 0;}
-  .sp-metro .sp-panel,.sp-metro .spotlight-panel{border-radius:0;}
+  .sp-overlay,.spotlight-overlay{align-items:flex-start;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:rgba(0,0,0,.3);}
+  .sp-panel,.spotlight-panel{width:100%;max-width:100%;max-height:100%;border-radius:12px;margin:0;}
+  .sp-lg .sp-panel,.sp-lg .spotlight-panel{border-radius:28px;}
+  .sp-metro .sp-panel,.sp-metro .spotlight-panel{border-radius:2px;}
   .sp-input{font-size:17px;}
-  .sp-input-row{padding:14px 16px;padding-top:calc(env(safe-area-inset-top,0px)+12px);gap:8px;}
+  .sp-input-row{padding:12px 16px;gap:8px;}
   .sp-cancel-btn{display:block;font-size:15px;margin-left:0;}
   .sp-result{padding:12px 16px;min-height:52px;margin:0;border-radius:0;}
   .sp-metro .sp-result,.sp-lg .sp-result{border-radius:0;margin:0;}
@@ -692,6 +697,20 @@ kbd{display:inline-block;padding:1px 5px;font-size:10px;font-family:inherit;back
 }
 .sp-dark .sp-filter-select option{background:#222;color:#eee;}
 
+/* ── Metro：筛选按钮直角 ── */
+.sp-metro .sp-filter-toggle,
+.sp-metro .sp-filter-clear-all,
+.sp-metro .sp-filter-btn,
+.sp-metro .sp-filter-select,
+.sp-metro .sp-filter-tag{border-radius:0;}
+
+/* ── Liquid Glass：筛选按钮胶囊圆角 ── */
+.sp-lg .sp-filter-toggle,
+.sp-lg .sp-filter-clear-all,
+.sp-lg .sp-filter-btn{border-radius:999px;padding-left:16px;padding-right:16px;}
+.sp-lg .sp-filter-select{border-radius:999px;padding-left:14px;padding-right:14px;}
+.sp-lg .sp-filter-tag{border-radius:999px;}
+
 /* ── 激活筛选标签 ── */
 .sp-filter-tags{
   display:flex;flex-wrap:wrap;gap:6px;
@@ -717,11 +736,11 @@ kbd{display:inline-block;padding:1px 5px;font-size:10px;font-family:inherit;back
 .sp-fade-enter-from,.sp-fade-leave-to{opacity:0;max-height:0;overflow:hidden;}
 .sp-fade-enter-to,.sp-fade-leave-from{opacity:1;max-height:300px;}
 
-/* ── 移动端动画：从底部滑入 ── */
+/* ── 移动端动画：从顶部滑入 ── */
 @media(max-width:767px){
-  .spotlight-enter-active .sp-panel,.spotlight-enter-active .spotlight-panel{transition:transform .3s cubic-bezier(.22,.61,.36,1),opacity .2s ease;}
+  .spotlight-enter-active .sp-panel,.spotlight-enter-active .spotlight-panel{transition:transform .28s cubic-bezier(.22,.61,.36,1),opacity .2s ease;}
   .spotlight-leave-active .sp-panel,.spotlight-leave-active .spotlight-panel{transition:transform .2s ease,opacity .15s ease;}
-  .spotlight-enter-from .sp-panel,.spotlight-enter-from .spotlight-panel{transform:translateY(40px);opacity:0;}
-  .spotlight-leave-to .sp-panel,.spotlight-leave-to .spotlight-panel{transform:translateY(20px);opacity:0;}
+  .spotlight-enter-from .sp-panel,.spotlight-enter-from .spotlight-panel{transform:translateY(-100%);opacity:0;}
+  .spotlight-leave-to .sp-panel,.spotlight-leave-to .spotlight-panel{transform:translateY(-10%);opacity:0;}
 }
 </style>

@@ -104,12 +104,19 @@ function _syncToServer() {
 
 function _buildSettingsPayload() {
   const { isMobile, isUltraSmall, _userId, _weatherCities, _weatherActiveIdx, ...themePart } = theme
+  // 从 localStorage 读取小组件布局（桌面和移动端均独立保存）
+  let widgetsData = []
+  try {
+    const saved = localStorage.getItem('app-dashboard-widgets')
+    if (saved) widgetsData = JSON.parse(saved)
+  } catch (e) { /* ignore */ }
   return {
     theme: themePart,
     weather: {
       savedCities: _weatherCities || [],
       activeCityIndex: _weatherActiveIdx != null ? _weatherActiveIdx : -1
-    }
+    },
+    widgets: widgetsData
   }
 }
 
@@ -117,6 +124,11 @@ watch(theme, () => {
   _persistLocal()
   _syncToServer()
 }, { deep: true })
+
+// 小组件布局变更时同步到服务端（widgets.js 通过事件通知）
+window.addEventListener('widgets-changed', () => {
+  _syncToServer()
+})
 
 // ============================================
 // 获取当前有效壁纸 URL
@@ -593,6 +605,15 @@ export async function loadUserSettings(userId) {
             ? serverSettings.weather.activeCityIndex : -1
           theme._weatherVersion++  // 通知组件天气设置已变更
         }
+        // 恢复小组件布局（桌面和移动端数据均在其中）
+        if (serverSettings.widgets && Array.isArray(serverSettings.widgets) && serverSettings.widgets.length > 0) {
+          try {
+            localStorage.setItem('app-dashboard-widgets', JSON.stringify(serverSettings.widgets))
+          } catch (e) { /* ignore */ }
+        } else {
+          // 服务端无小组件数据：清除旧缓存，恢复默认布局
+          try { localStorage.removeItem('app-dashboard-widgets') } catch (e) { /* ignore */ }
+        }
         applyCSSVariables()
         if (theme.darkModeAuto) startAutoSwitch()
         _persistLocal()
@@ -603,6 +624,8 @@ export async function loadUserSettings(userId) {
     // 服务端无设置数据（新用户）：重置为默认主题并同步到服务端
     Object.assign(theme, defaults)
     _persistLocal()
+    // 清除旧小组件缓存，恢复默认布局
+    try { localStorage.removeItem('app-dashboard-widgets') } catch (e) { /* ignore */ }
     applyCSSVariables()
   } catch (e) {
     console.warn('加载用户设置失败，使用本地缓存:', e)
@@ -639,5 +662,13 @@ export function clearUserTheme() {
   theme._weatherCities = []
   theme._weatherActiveIdx = -1
   theme._weatherVersion++
-  // 不清除主题 — 保留本地缓存方便下次登录前预览
+  // 清除小组件布局缓存，防止切换账号后残留上一个用户的布局
+  try { localStorage.removeItem('app-dashboard-widgets') } catch (e) { /* ignore */ }
+}
+
+/**
+ * 供 widgets.js 调用：widget 布局变更后同步到服务端
+ */
+export function syncUserSettingsNow() {
+  _syncToServer()
 }

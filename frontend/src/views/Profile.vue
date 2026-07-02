@@ -341,6 +341,7 @@ import api from '../api'
 import { toast } from '../utils/toast'
 import { confirm } from '../utils/confirm'
 import { theme, PRESET_COLORS, resetTheme as resetThemeAction, setAccentColor as setColor, getEffectiveWallpaper, clearUserTheme, getWeatherSettings, loadUserSettings, getSunriseInfo, autoDetectLocation } from '../store/theme'
+import { resetLayout } from '../store/widgets'
 
 export default {
   name: 'Profile',
@@ -407,9 +408,9 @@ export default {
     },
     backupTypeHint() {
       const map = {
-        global: '联系人 + 事项 + 设置 + 头像/壁纸',
-        contacts: '联系人 + 黑名单 + 事项提醒',
-        settings: '主题偏好、天气城市'
+        global: '联系人 + 分组 + 事项 + 设置 + 头像/壁纸',
+        contacts: '联系人 + 分组 + 黑名单 + 事项提醒',
+        settings: '主题偏好、天气城市、桌面布局'
       }
       return map[this.backupType] || ''
     }
@@ -572,8 +573,16 @@ export default {
       }
     },
     resetTheme() {
-      resetThemeAction()
-      toast.success('主题已恢复默认')
+      confirm.show({
+        message: '将恢复主题色、壁纸、首页布局等所有设置为默认值，确定继续吗？',
+        title: '恢复默认',
+        type: 'warning'
+      }).then(ok => {
+        if (!ok) return
+        resetThemeAction()
+        resetLayout()
+        toast.success('主题与首页布局已恢复默认')
+      })
     },
     // ========== 全局壁纸 ==========
     setWallpaperMode(mode) {
@@ -708,9 +717,11 @@ export default {
 
       const c = backup.contacts?.length || 0
       const m = backup.matters?.length || 0
+      const g = backup.groupDefs?.length || 0
       const hasSettings = !!backup.settings
       let msg = `确定从全局备份还原吗？\n\n⚠ 将清空当前所有数据后导入：\n`
-      msg += `• ${c} 个联系人（含黑名单）\n`
+      msg += `• ${c} 个联系人（含黑名单/头像/分组）\n`
+      if (g > 0) msg += `• ${g} 个分组定义\n`
       msg += `• ${m} 个事项\n`
       if (hasSettings) msg += '• 个性设置\n'
       msg += '\n此操作不可撤销！'
@@ -726,6 +737,7 @@ export default {
           if (d.contactsFailed > 0) resultMsg += `（${d.contactsFailed} 条失败）`
           resultMsg += `，事项 ${d.mattersImported} 条`
           if (d.mattersFailed > 0) resultMsg += `（${d.mattersFailed} 条失败）`
+          if (d.groupsRestored > 0) resultMsg += `，分组 ${d.groupsRestored} 个`
           if (d.settingsRestored) resultMsg += '，设置'
           if (d.avatarRestored) resultMsg += '，头像'
           if (d.wallpaperRestored) resultMsg += '，壁纸'
@@ -834,8 +846,10 @@ export default {
 
       const c = backup.contacts?.length || 0
       const m = backup.matters?.length || 0
+      const g = backup.groupDefs?.length || 0
       let msg = `确定从联系人数据备份还原吗？\n\n⚠ 将清空当前联系人及事项后导入：\n`
-      msg += `• ${c} 个联系人（含黑名单）\n`
+      msg += `• ${c} 个联系人（含黑名单/头像/分组）\n`
+      if (g > 0) msg += `• ${g} 个分组定义\n`
       msg += `• ${m} 个事项\n`
       msg += '\n个性设置不会被修改。此操作不可撤销！'
 
@@ -850,6 +864,7 @@ export default {
           if (d.contactsFailed > 0) resultMsg += `（${d.contactsFailed} 条失败）`
           resultMsg += `，事项 ${d.mattersImported} 条`
           if (d.mattersFailed > 0) resultMsg += `（${d.mattersFailed} 条失败）`
+          if (d.groupsRestored > 0) resultMsg += `，分组 ${d.groupsRestored} 个`
           toast.success(resultMsg)
           setTimeout(() => location.reload(), 1000)
         } else {

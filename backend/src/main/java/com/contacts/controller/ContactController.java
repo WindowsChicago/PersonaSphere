@@ -35,26 +35,38 @@ public class ContactController {
     @Value("${page.size:6}")
     private int defaultPageSize;
 
-    /** 分页获取联系人列表（支持按分组筛选） */
+    /** 分页获取联系人列表（支持按分组筛选、排序） */
     @GetMapping("/list")
     public ApiResponse getContactList(
             @RequestParam String userId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "6") int pageSize,
             @RequestParam(defaultValue = "0") int ctDelete,
-            @RequestParam(required = false) String groupId) {
+            @RequestParam(required = false) String groupId,
+            @RequestParam(defaultValue = "ctName") String sortField,
+            @RequestParam(defaultValue = "ASC") String sortAsc) {
         if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
         List<Contact> contacts;
         int totalCount;
         int totalPage;
         if (groupId != null && !groupId.trim().isEmpty()) {
-            contacts = dbUtil.getContactsByGroup(userId, groupId, page, pageSize, ctDelete);
+            contacts = dbUtil.getContactsByGroup(userId, groupId, page, pageSize, ctDelete, sortField, sortAsc);
             totalCount = dbUtil.getContactCountByGroup(userId, groupId, ctDelete);
             totalPage = pageSize == -1 ? 1 : (pageSize > 0 ? (int) Math.ceil((double) totalCount / pageSize) : 0);
         } else {
-            contacts = dbUtil.getContact(userId, page, pageSize, ctDelete);
+            contacts = dbUtil.getContact(userId, page, pageSize, ctDelete, sortField, sortAsc);
             totalCount = dbUtil.getContactCount(userId, ctDelete);
             totalPage = dbUtil.getTotalContactPage(userId, pageSize, ctDelete);
+        }
+        // 批量加载分组信息（避免 N+1 查询）
+        if (!contacts.isEmpty()) {
+            List<String> ctIds = new ArrayList<>();
+            for (Contact c : contacts) ctIds.add(c.getCtId());
+            Map<String, List<GroupInfo>> groupsMap = dbUtil.getContactGroupsBatch(ctIds);
+            for (Contact c : contacts) {
+                List<GroupInfo> groups = groupsMap.get(c.getCtId());
+                c.setGroups(groups != null ? groups : new ArrayList<>());
+            }
         }
         Map<String, Object> result = new HashMap<>();
         result.put("list", contacts);
@@ -73,20 +85,31 @@ public class ContactController {
             @RequestParam(defaultValue = "6") int pageSize,
             @RequestParam(defaultValue = "0") int ctDelete) {
         if (userId == null || userId.trim().isEmpty()) return ApiResponse.error("用户ID不能为空");
+        // 限制关键词长度（防止 LIKE 查询性能问题）
+        if (keyword != null && keyword.length() > 200) keyword = keyword.substring(0, 200);
+        // 限制 pageSize 上限
+        int safePageSize = Math.min(pageSize, 100);
         List<Contact> allResults = dbUtil.searchContact(userId, keyword, ctDelete);
-        // 为搜索结果加载分组信息
-        for (Contact c : allResults) {
-            c.setGroups(dbUtil.getContactGroups(c.getCtId()));
-        }
+        // 先分页再批量加载分组信息（避免为未展示的结果加载分组）
         int total = allResults.size();
-        int totalPage = (int) Math.ceil((double) total / pageSize);
-        int fromIndex = (page - 1) * pageSize;
-        int toIndex = Math.min(fromIndex + pageSize, total);
+        int totalPage = safePageSize > 0 ? (int) Math.ceil((double) total / safePageSize) : 1;
+        int fromIndex = (page - 1) * safePageSize;
+        int toIndex = Math.min(fromIndex + safePageSize, total);
         List<Contact> pagedResults = fromIndex >= total ? new ArrayList<>() : allResults.subList(fromIndex, toIndex);
+        // 批量加载当前页的分组信息
+        if (!pagedResults.isEmpty()) {
+            List<String> ctIds = new ArrayList<>();
+            for (Contact c : pagedResults) ctIds.add(c.getCtId());
+            Map<String, List<GroupInfo>> groupsMap = dbUtil.getContactGroupsBatch(ctIds);
+            for (Contact c : pagedResults) {
+                List<GroupInfo> groups = groupsMap.get(c.getCtId());
+                c.setGroups(groups != null ? groups : new ArrayList<>());
+            }
+        }
         Map<String, Object> result = new HashMap<>();
         result.put("list", pagedResults);
         result.put("currentPage", page);
-        result.put("pageSize", pageSize);
+        result.put("pageSize", safePageSize);
         result.put("totalPage", totalPage);
         result.put("totalCount", total);
         return ApiResponse.success(result);
@@ -100,7 +123,7 @@ public class ContactController {
         }
         List<Contact> allResults = dbUtil.advancedSearchContact(req);
         int total = allResults.size();
-        int pageSize = req.getPageSize() > 0 ? req.getPageSize() : 10;
+        int pageSize = req.getPageSize() > 0 ? Math.min(req.getPageSize(), 100) : 10;
         int page = req.getPage() > 0 ? req.getPage() : 1;
         int totalPage = (int) Math.ceil((double) total / pageSize);
         int fromIndex = (page - 1) * pageSize;

@@ -83,13 +83,15 @@
             <label class="form-label">微信</label>
             <input v-model="form.ctWx" class="form-input" maxlength="11" />
           </div>
-          <div class="form-group">
-            <label class="form-label">邮编</label>
-            <input v-model="form.ctYb" class="form-input" maxlength="6" />
-          </div>
-          <div class="form-group">
-            <label class="form-label">出生日期</label>
-            <input v-model="form.ctBirth" class="form-input" type="date" />
+          <div class="form-row-2">
+            <div class="form-group">
+              <label class="form-label">邮编</label>
+              <input v-model="form.ctYb" class="form-input" maxlength="6" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">出生日期</label>
+              <input v-model="form.ctBirth" class="form-input" type="date" />
+            </div>
           </div>
         </div>
         <div class="form-group">
@@ -171,6 +173,7 @@ import api from '../api'
 import { toast } from '../utils/toast'
 import { confirm } from '../utils/confirm'
 import { registerSaveShortcut, unregisterSaveShortcut } from '../composables/useKeyboardShortcuts'
+import { detailFormState, resetDetailFormState } from '../store/detailForm'
 
 export default {
   name: 'DetailCt',
@@ -218,6 +221,8 @@ export default {
     }
   },
   created() {
+    resetDetailFormState()
+    detailFormState.saveHandler = () => this.handleUpdate()
     this.userId = sessionStorage.getItem('userId')
     if (!this.userId) {
       this.$router.push('/Login')
@@ -237,6 +242,12 @@ export default {
     this.loadDetail()
   },
   methods: {
+    _checkGroupsChanged() {
+      if (!this._initialContactGroups) return false
+      const current = this.contactGroups.map(g => g.groupId)
+      if (current.length !== this._initialContactGroups.length) return true
+      return current.some((id, i) => id !== this._initialContactGroups[i])
+    },
     getAvatarUrl(ctId) {
       if (this.picName) {
         return `/uploads/${this.picName}`
@@ -251,6 +262,7 @@ export default {
           this.contact = res.data.contact
           this.picName = res.data.picName
           this.contactGroups = res.data.contact.groups || []
+          this._initialFormSnapshot = null
           this.form = {
             ctName: this.contact.ctName || '',
             ctMf: this.contact.ctMf || '',
@@ -263,6 +275,10 @@ export default {
             ctAd: this.contact.ctAd || '',
             ctFavorite: this.contact.ctFavorite != null ? this.contact.ctFavorite : 0
           }
+          // 记录初始快照，用于脏检测
+          this._initialFormSnapshot = { ...this.form }
+          this._initialContactGroups = this.contactGroups.map(g => g.groupId)
+          detailFormState.isDirty = false
         } else {
           toast.error(res.message || '加载详情失败')
         }
@@ -467,6 +483,9 @@ export default {
             }
           }
           toast.success('更新成功！')
+          detailFormState.isDirty = false
+          this._initialFormSnapshot = { ...this.form }
+          this._initialContactGroups = this.contactGroups.map(g => g.groupId)
           setTimeout(() => this.loadDetail(), 500)
         } else {
           toast.error(res.message || '更新失败')
@@ -506,6 +525,46 @@ export default {
   },
   beforeDestroy() {
     unregisterSaveShortcut(this.handleUpdate)
+    resetDetailFormState()
+  },
+  beforeRouteLeave(to, from, next) {
+    if (detailFormState.isDirty) {
+      confirm.show({
+        message: '您有未保存的修改，确定要放弃吗？',
+        type: 'warning',
+        confirmText: '放弃修改',
+        cancelText: '继续编辑'
+      }).then(ok => {
+        if (ok) {
+          detailFormState.isDirty = false
+          next()
+        } else {
+          next(false)
+        }
+      })
+    } else {
+      next()
+    }
+  },
+  watch: {
+    form: {
+      handler() {
+        if (!this._initialFormSnapshot || !this.contact) return
+        const formChanged = Object.keys(this.form).some(k => this.form[k] !== this._initialFormSnapshot[k])
+        const groupsChanged = this._checkGroupsChanged()
+        detailFormState.isDirty = formChanged || groupsChanged
+      },
+      deep: true
+    },
+    contactGroups: {
+      handler() {
+        if (!this._initialFormSnapshot || !this.contact) return
+        const formChanged = Object.keys(this.form).some(k => this.form[k] !== this._initialFormSnapshot[k])
+        const groupsChanged = this._checkGroupsChanged()
+        detailFormState.isDirty = formChanged || groupsChanged
+      },
+      deep: true
+    }
   }
 }
 </script>
@@ -561,5 +620,32 @@ export default {
     0 2px 8px rgba(0,0,0,0.2),
     inset 0 1px 0 rgba(255,255,255,0.05);
   border-color: rgba(234, 67, 53, 0.3);
+}
+
+/* ── 手机模式直接使用超小屏紧凑排列 ── */
+@media (max-width: 767px) {
+  .card { padding: 10px 12px; margin-bottom: 8px; }
+  .form-group { margin-bottom: 8px; }
+  .form-label { font-size: 12px; margin-bottom: 3px; }
+  .form-input, .form-select, .form-textarea { padding: 8px 10px; font-size: 13px; }
+  .btn { padding: 8px 14px; font-size: 13px; }
+  .btn-sm { padding: 4px 10px; font-size: 11px; min-height: 28px; }
+  .grid-2 { grid-template-columns: 1fr; gap: 8px; }
+  .form-row-2 { display: flex; gap: 8px; }
+  .form-row-2 > .form-group { flex: 1; }
+  .avatar-hint-text { display: none; }
+  .uwp-add-card { gap: 8px; }
+  .uwp-add-avatar { gap: 8px; margin-bottom: 8px; }
+  .uwp-add-avatar .avatar { width: 60px; height: 60px; }
+  /* 电话/短信/邮箱图标按钮与输入框等高 */
+  .icon-only-btn {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
 }
 </style>

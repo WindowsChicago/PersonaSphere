@@ -18,7 +18,6 @@
             :checked="localVisible.includes(cap.key)"
             @change="toggleCapsule(cap.key)"
           />
-          <span class="capsule-color" :style="{ background: cap.color }"></span>
           <span class="capsule-label">{{ cap.label }}</span>
           <span class="capsule-drag">⠿</span>
         </div>
@@ -115,7 +114,6 @@ export default {
   border-radius: var(--item-radius, 0);
 }
 .capsule-item:active { cursor: grabbing; }
-.capsule-color { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
 .capsule-label { flex: 1; color: var(--text-primary); }
 .capsule-drag { color: var(--text-muted); font-size: 16px; }
 .settings-actions { margin-top: 12px; display: flex; justify-content: flex-end; }

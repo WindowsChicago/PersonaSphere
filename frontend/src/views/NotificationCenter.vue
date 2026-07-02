@@ -1,5 +1,10 @@
 <template>
-  <div class="page-container">
+  <div class="notif-ios-wrapper">
+    <!-- iOS 通知中心遮罩背景（仅手机模式） -->
+    <div class="notif-ios-backdrop" @click.self="closeOnBackdrop"></div>
+    <div class="page-container">
+    <!-- 拖动指示条（手机模式 iOS 风格） -->
+    <div class="notif-ios-handle-bar"></div>
     <!-- 汇总统计条 -->
     <div class="notif-summary-row">
       <div class="notif-stat-card" :class="['stat-today', { 'lg-rounded': themeStore.themeMode === 'liquidGlass' }]" @click="scrollToSection('today')">
@@ -124,6 +129,7 @@
         </div>
       </div>
     </div>
+    </div>
   </div>
 </template>
 
@@ -161,6 +167,12 @@ export default {
     window.removeEventListener('resize', this._resizeHandler)
   },
   methods: {
+    closeOnBackdrop() {
+      // 手机模式下点击遮罩背景返回上一页
+      if (window.innerWidth < 768) {
+        this.$router.back()
+      }
+    },
     async loadData() {
       await Promise.all([
         this.loadUpcomingMatters(),
@@ -339,10 +351,10 @@ export default {
 .bc-badge.tomorrow { background: #fff3e0; color: #e67e22; }
 
 /* ─── 液态玻璃圆角（只在 liquidGlass 模式下生效）─── */
-.lg-rounded.notif-stat-card { border-radius: 20px; border-left-width: 0; }
-.lg-rounded.timeline-item { border-radius: 16px; }
-.lg-rounded.upcoming-card { border-radius: 16px; }
-.lg-rounded.birthday-card { border-radius: 16px; }
+.lg-rounded.notif-stat-card { border-radius: 28px; border-left-width: 0; }
+.lg-rounded.timeline-item { border-radius: 28px; }
+.lg-rounded.upcoming-card { border-radius: 28px; }
+.lg-rounded.birthday-card { border-radius: 28px; }
 .lg-rounded .tl-repeat { border-radius: 6px; }
 .lg-rounded .bc-badge { border-radius: 12px; }
 .lg-rounded .bc-avatar .avatar { border-radius: 50%; }
@@ -354,5 +366,48 @@ export default {
   .notif-stat-card { padding: 12px 8px; }
   .notif-stat-value { font-size: 22px; }
   .upcoming-grid { grid-template-columns: 1fr; }
+}
+
+/* ═══════════════════════════════════════════════
+   iOS 通知中心 — 背景遮罩 & 拖动条
+   ═══════════════════════════════════════════════ */
+
+/* 遮罩背景：手机模式下出现在页面背后，半透明模糊 */
+.notif-ios-backdrop {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .notif-ios-backdrop {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 1;
+    pointer-events: auto;
+  }
+
+  /* 通知中心容器需要高于遮罩 */
+  .page-container {
+    position: relative;
+    z-index: 2;
+  }
+
+  /* iOS 风格顶部拖动指示条 */
+  .notif-ios-handle-bar {
+    display: block;
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(128, 128, 128, 0.4);
+    margin: 8px auto 12px;
+    position: relative;
+    z-index: 2;
+  }
 }
 </style>

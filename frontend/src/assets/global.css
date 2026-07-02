@@ -130,11 +130,13 @@ img.img-save-allowed {
 /* --- 表单 --- */
 .form-group { margin-bottom: 12px; }
 
-/* 姓名+性别：桌面端由 grid-2 分列，移动端 flex 并排 */
+/* 姓名+性别：flex 并排占一格，电话自动顶上右半行 */
 .form-row-2 {
-  display: contents;
+  display: flex;
+  gap: 8px;
 }
 .form-row-2 > .form-group {
+  flex: 1;
   min-width: 0;
 }
 
@@ -238,6 +240,14 @@ img.img-save-allowed {
 .theme-metro .btn-outline:hover {
   background: var(--theme-primary-hover);
 }
+
+/* Metro 主题：小组件标题栏按钮与液态玻璃大小完全一致 */
+.theme-metro .section-title .btn-outline {
+  padding: 5px 14px;
+  font-size: 12px;
+  min-height: 30px;
+}
+
 .theme-metro .btn-fav { border-radius: 0; }
 .theme-metro .btn-fav.is-fav { background: #f59e0b; color: #fff; }
 .theme-metro.dark-mode .btn-fav { border-color: rgba(255,255,255,0.12); color: var(--text-muted); }
@@ -714,12 +724,22 @@ tr.clickable-row.touch-pressed {
 /* ── 联系人名字标签 ── */
 .theme-liquid-glass .tl-contact-name {
   background: var(--theme-primary-glass) !important;
-  border-radius: 6px !important;
+  border-radius: 999px !important;
   padding: 1px 10px !important;
   font-size: 12px;
   font-weight: 600;
   color: var(--theme-primary);
   line-height: 22px;
+}
+
+/* ── 循环类型 & 状态徽章（胶囊） ── */
+.theme-liquid-glass .repeat-badge {
+  border-radius: 999px !important;
+  padding: 0 8px;
+}
+.theme-liquid-glass .tl-card .badge {
+  border-radius: 999px !important;
+  padding: 0 10px;
 }
 
 /* ── 时间线节点（圆点） ── */
@@ -985,6 +1005,10 @@ tr.clickable-row.touch-pressed {
   align-items: center;
   padding-top: 8px;
 }
+.uwp-add-avatar .avatar {
+  width: 120px;
+  height: 120px;
+}
 .uwp-add-form { flex: 1; min-width: 0; }
 
 /* 头像区内部布局：左侧头像+文字，右侧按钮组 */
@@ -1099,6 +1123,7 @@ tr.clickable-row.touch-pressed {
   table th, table td { padding: 6px 4px; font-size: 11px; }
   table th { font-size: 11px; }
   .avatar { width: 44px; height: 44px; }
+  .uwp-add-avatar .avatar { width: 60px; height: 60px; }
   .avatar-sm { width: 28px; height: 28px; }
   .pagination { margin-top: 8px; gap: 2px; }
   .pagination button { padding: 4px 8px; font-size: 11px; min-width: 28px; }
@@ -1667,12 +1692,14 @@ html.dark-mode {
 .theme-liquid-glass .form-textarea::placeholder {
   color: #aaa;
   opacity: 1;
+  font-weight: 300;
 }
 .theme-liquid-glass.dark-mode .form-input::placeholder,
 .theme-liquid-glass.dark-mode .form-select::placeholder,
 .theme-liquid-glass.dark-mode .form-textarea::placeholder {
   color: #6e6e6e;
   opacity: 1;
+  font-weight: 300;
 }
 /* 液态玻璃：禁用输入框 */
 .theme-liquid-glass .form-input:disabled {
@@ -1962,6 +1989,14 @@ html.dark-mode {
     inset 0 1px 0 rgba(255,255,255,0.9),
     inset 0 -1px 0 var(--theme-primary-glass-heavy);
   transform: translateY(-2px);
+}
+
+/* 液态玻璃主题：小组件标题栏"查看全部"按钮缩小 */
+.theme-liquid-glass .section-title .btn-outline {
+  padding: 5px 14px;
+  font-size: 12px;
+  min-height: 30px;
+  border-radius: 100px;
 }
 
 /* --- 强调按钮（紫色）：与 btn-primary 结构完全一致，仅颜色不同 --- */
@@ -2331,9 +2366,11 @@ html.theme-liquid-glass .btn-accent:hover {
 .theme-liquid-glass .metro-search-input::placeholder {
   color: #aaa;
   opacity: 1;
+  font-weight: 300;
 }
 .theme-liquid-glass.dark-mode .metro-search-input::placeholder {
   color: #777;
+  font-weight: 300;
 }
 
 /* 搜索图标 */
@@ -3842,10 +3879,10 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
 @media (max-width: 768px) {
   /* ---- 布局：收紧间距 ---- */
   .theme-liquid-glass .card {
-    border-radius: 18px; padding: 16px; margin-bottom: 14px;
+    border-radius: 28px; padding: 16px; margin-bottom: 14px;
     contain-intrinsic-size: auto 150px;
   }
-  .theme-liquid-glass .card::before { border-radius: 18px; }
+  .theme-liquid-glass .card::before { border-radius: 28px; }
   .theme-liquid-glass .card:hover { transform: none; }
 
   .theme-liquid-glass .btn { padding: 10px 22px; font-size: 13px; }
@@ -3889,8 +3926,11 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
 @media (max-width: 480px) {
   /* ---- 超小屏：极致紧凑布局 ---- */
   .theme-liquid-glass .card {
-    border-radius: 16px; padding: 14px 16px; margin-bottom: 10px;
+    border-radius: 28px; padding: 14px 16px; margin-bottom: 10px;
     contain-intrinsic-size: auto 120px;
+  }
+  .theme-liquid-glass .card::before {
+    border-radius: 28px;
   }
 
   .theme-liquid-glass .metro-header {
@@ -3926,7 +3966,7 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
 
   /* 搜索栏 & 天气 */
   .theme-liquid-glass .search-bar { margin-bottom: 8px; gap: 6px; }
-  .theme-liquid-glass .weather-card { margin-bottom: 8px; padding: 10px 12px; border-radius: 22px; }
+  .theme-liquid-glass .weather-card { margin-bottom: 8px; padding: 10px 12px; border-radius: 28px; }
 }
 
 /* ============================================
@@ -4225,7 +4265,7 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
   background: rgba(255,255,255,calc(0.62 * var(--glass-opacity-scale)));
   backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(190%);
   -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale))) saturate(190%);
-  border-radius: 24px;
+  border-radius: 28px;
   border: 1px solid transparent;
   background-clip: padding-box;
   box-shadow:
@@ -4240,7 +4280,7 @@ html.theme-liquid-glass.dark-mode .metro-header::after {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 24px;
+  border-radius: 28px;
   padding: 1px;
   background: linear-gradient(
     140deg,

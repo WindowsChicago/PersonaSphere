@@ -74,47 +74,45 @@ export const WIDGET_TYPES = {
   }
 }
 
-// 桌面端宽度等级映射 (flex-basis 百分比)
+// 桌面端宽度等级映射 → CSS Grid 列数 (grid-column: span N)
 export const SIZE_MAP = {
-  short: { basis: 1, maxPerRow: 4, label: '短', flexBasis: 'calc(25% - 12px)' },
-  medium: { basis: 2, maxPerRow: 2, label: '中', flexBasis: 'calc(50% - 8px)' },
-  long: { basis: 4, maxPerRow: 1, label: '长', flexBasis: '100%' }
+  short: { basis: 1, maxPerRow: 4, label: '短', span: 1 },
+  medium: { basis: 2, maxPerRow: 2, label: '中', span: 2 },
+  threeQuarter: { basis: 3, maxPerRow: 1, label: '¾', span: 3 },
+  long: { basis: 4, maxPerRow: 1, label: '长', span: 4 }
 }
 
 // 手机端宽度等级映射
 export const MOBILE_SIZE_MAP = {
-  short: { basis: 1, maxPerRow: 2, label: '短', flexBasis: 'calc(50% - 6px)' },
-  medium: { basis: 2, maxPerRow: 1, label: '中', flexBasis: '100%' },
-  long: { basis: 2, maxPerRow: 1, label: '长', flexBasis: '100%' }
+  short: { basis: 1, maxPerRow: 2, label: '短', span: 1 },
+  medium: { basis: 2, maxPerRow: 1, label: '中', span: 2 },
+  long: { basis: 2, maxPerRow: 1, label: '长', span: 2 }
 }
 
-// 默认布局（与现有 Home.vue 完全一致）
+// 默认布局（自由桌面：每行4个卡位，可空置）
 const DEFAULT_WIDGETS = [
   {
     id: 'weather',
     type: 'weather',
     title: '天气',
-    visible: true,
-    desktop: { row: 0, widthLevel: 'short', flexBasis: null, order: 0 },
-    mobile: { row: 0, widthLevel: 'long', flexBasis: null, order: 0 },
+    desktop: { row: 0, column: 0, widthLevel: 'short', flexBasis: null, order: 0, visible: true },
+    mobile: { row: 0, column: 0, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
     settings: { forecastDays: 3 }
   },
   {
     id: 'stats',
     type: 'stats',
     title: '统计面板',
-    visible: true,
-    desktop: { row: 0, widthLevel: 'medium', flexBasis: null, order: 1 },
-    mobile: { row: 1, widthLevel: 'long', flexBasis: null, order: 1 },
+    desktop: { row: 0, column: 1, widthLevel: 'medium', flexBasis: null, order: 1, visible: true },
+    mobile: { row: 1, column: 0, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
     settings: { visibleCapsules: ['contacts', 'favorites', 'pending', 'today', 'completed', 'blocked'], capsuleOrder: ['contacts', 'favorites', 'pending', 'today', 'completed', 'blocked'] }
   },
   {
     id: 'quickActions',
     type: 'quickActions',
     title: '快捷操作',
-    visible: true,
-    desktop: { row: 1, widthLevel: 'long', flexBasis: null, order: 0 },
-    mobile: { row: 2, widthLevel: 'long', flexBasis: null, order: 0 },
+    desktop: { row: 1, column: 0, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
+    mobile: { row: 2, column: 0, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
     settings: {
       actions: [
         { id: 'contactList', label: '联系人列表', icon: 'contacts', color: '#1a73e8', router: '/ContactList' },
@@ -128,27 +126,24 @@ const DEFAULT_WIDGETS = [
     id: 'recentContacts',
     type: 'recentContacts',
     title: '最近联系人',
-    visible: true,
-    desktop: { row: 2, widthLevel: 'short', flexBasis: null, order: 0 },
-    mobile: { row: 3, widthLevel: 'long', flexBasis: null, order: 0 },
+    desktop: { row: 2, column: 0, widthLevel: 'short', flexBasis: null, order: 0, visible: true },
+    mobile: { row: 3, column: 0, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
     settings: { maxRows: 4 }
   },
   {
     id: 'upcomingMatters',
     type: 'upcomingMatters',
     title: '近期事项',
-    visible: true,
-    desktop: { row: 2, widthLevel: 'short', flexBasis: null, order: 1 },
-    mobile: { row: 4, widthLevel: 'long', flexBasis: null, order: 0 },
+    desktop: { row: 2, column: 1, widthLevel: 'short', flexBasis: null, order: 1, visible: true },
+    mobile: { row: 4, column: 0, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
     settings: { maxRows: 5, maxDays: 30 }
   },
   {
     id: 'birthdays',
     type: 'birthdays',
     title: '近期生日',
-    visible: true,
-    desktop: { row: 3, widthLevel: 'long', flexBasis: null, order: 0 },
-    mobile: { row: 5, widthLevel: 'long', flexBasis: null, order: 0 },
+    desktop: { row: 3, column: 0, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
+    mobile: { row: 5, column: 0, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
     settings: { maxRows: 10, maxDays: 30 }
   }
 ]
@@ -158,17 +153,41 @@ function loadLayout() {
     const saved = localStorage.getItem(STORAGE_KEY)
     if (saved) {
       const data = JSON.parse(saved)
-      // 迁移：将旧的像素数字 flexBasis 转成百分比字符串
       if (Array.isArray(data)) {
+        // 迁移旧数据：补充 column 字段 + 清理旧 flexBasis + 迁移 visible 到各模式
         data.forEach(w => {
+          // 旧版顶层 visible → 迁移到 desktop/mobile 子对象
+          if (w.visible != null) {
+            ;['desktop', 'mobile'].forEach(model => {
+              if (w[model]) {
+                w[model].visible = w.visible
+              }
+            })
+            delete w.visible
+          }
           ;['desktop', 'mobile'].forEach(model => {
-            const fb = w[model]?.flexBasis
-            if (fb != null && typeof fb === 'number') {
-              // 旧版像素值 → 转为基于等级的百分比
-              delete w[model].flexBasis
+            const m = w[model]
+            if (!m) return
+            // 旧版像素 flexBasis → 清除
+            if (m.flexBasis != null && typeof m.flexBasis === 'number') {
+              delete m.flexBasis
+            }
+            // 若没有 column，标记为 -1 让 _autoAssignAllColumns 统一计算
+            if (m.column == null) {
+              m.column = -1
+            }
+            // 若没有 visible，默认 true
+            if (m.visible == null) {
+              m.visible = true
             }
           })
         })
+        // Fix 2: 只在有未分配 column 的 widget 时才执行自动分配，
+        // 避免每次都覆盖用户手动调整的 column 位置
+        const needsDesktopAssign = data.some(w => w.desktop?.column === -1)
+        const needsMobileAssign = data.some(w => w.mobile?.column === -1)
+        if (needsDesktopAssign) _autoAssignAllColumns(data, false)
+        if (needsMobileAssign) _autoAssignAllColumns(data, true)
       }
       return data
     }
@@ -194,99 +213,275 @@ export function getWidget(id) {
   return widgets.list.find(w => w.id === id)
 }
 
-// 获取所有可见小组件，按行分组
+// ============================================
+// 栅格（Grid）辅助函数 — 自由桌面 4 列卡位
+// ============================================
+
+// 获取小组件的栅格列跨越数
+function _getGridColumnSpan(w, isMobile) {
+  const model = isMobile ? 'mobile' : 'desktop'
+  const level = w[model]?.widthLevel || 'short'
+  const sizeMap = isMobile ? MOBILE_SIZE_MAP : SIZE_MAP
+  return sizeMap[level]?.span || 1
+}
+
+// 获取最大列数
+function _getMaxColumns(isMobile) {
+  return isMobile ? 2 : 4
+}
+
+// 计算某行中每个列位的占用状态
+function _getOccupiedColumns(rowWidgets, model) {
+  const occupied = new Set()
+  rowWidgets.forEach(w => {
+    const col = w[model].column ?? 0
+    const span = _getGridColumnSpan(w, model === 'mobile')
+    for (let i = col; i < col + span; i++) occupied.add(i)
+  })
+  return occupied
+}
+
+// 查找可用的列位置
+function _findFreeColumns(occupied, maxCols, span) {
+  const freeSlots = []
+  for (let start = 0; start <= maxCols - span; start++) {
+    let canFit = true
+    for (let c = start; c < start + span; c++) {
+      if (occupied.has(c)) { canFit = false; break }
+    }
+    if (canFit) freeSlots.push(start)
+  }
+  return freeSlots
+}
+
+// 自动为所有 widgets 计算 column（按 order 顺序从左到右填充）
+function _autoAssignAllColumns(data, isMobile) {
+  const model = isMobile ? 'mobile' : 'desktop'
+  const maxCols = _getMaxColumns(isMobile)
+  const visible = data.filter(w => w[model]?.visible && w[model] != null)
+  const rowMap = {}
+  visible.forEach(w => {
+    const r = w[model].row ?? 0
+    if (!rowMap[r]) rowMap[r] = []
+    rowMap[r].push(w)
+  })
+  Object.keys(rowMap).forEach(rk => {
+    const row = rowMap[Number(rk)]
+    row.sort((a, b) => (a[model].order || 0) - (b[model].order || 0))
+    const occupied = new Set()
+    row.forEach(w => {
+      const span = _getGridColumnSpan(w, isMobile)
+      if (w[model].column != null && w[model].column >= 0) {
+        // 已有 column，检查冲突；若冲突则重新分配
+        let conflict = false
+        for (let c = w[model].column; c < w[model].column + span; c++) {
+          if (occupied.has(c)) { conflict = true; break }
+        }
+        if (!conflict) {
+          for (let c = w[model].column; c < w[model].column + span; c++) occupied.add(c)
+          return
+        }
+      }
+      // 重新分配：找第一个空闲位置
+      const freeSlots = _findFreeColumns(occupied, maxCols, span)
+      if (freeSlots.length > 0) {
+        w[model].column = freeSlots[0]
+        for (let c = freeSlots[0]; c < freeSlots[0] + span; c++) occupied.add(c)
+      } else {
+        w[model].column = 0 // fallback
+      }
+    })
+  })
+}
+
+// 检测并解决栅格重叠（拖拽/切档后调用）
+function _resolveOverlaps(data, isMobile) {
+  const model = isMobile ? 'mobile' : 'desktop'
+  const maxCols = _getMaxColumns(isMobile)
+  const visible = data.filter(w => w[model]?.visible && w[model] != null)
+  // 按行分组
+  const rowMap = {}
+  visible.forEach(w => {
+    const r = w[model].row ?? 0
+    if (!rowMap[r]) rowMap[r] = []
+    rowMap[r].push(w)
+  })
+  let changed = false
+  // 找出当前最大行号
+  let maxRow = data.reduce((m, w) => Math.max(m, w[model]?.row ?? 0), 0)
+  Object.keys(rowMap).forEach(rk => {
+    const row = rowMap[Number(rk)]
+    // 按 column 排序
+    row.sort((a, b) => (a[model].column ?? 0) - (b[model].column ?? 0))
+    const occupied = new Set()
+    row.forEach(w => {
+      const span = _getGridColumnSpan(w, isMobile)
+      let col = w[model].column ?? 0
+      // 检查是否与已占用的列冲突
+      let conflict = false
+      for (let c = col; c < col + span; c++) {
+        if (occupied.has(c)) { conflict = true; break }
+      }
+      if (conflict) {
+        const currentRow = w[model].row
+        // 找下一个空闲位置
+        const freeSlots = _findFreeColumns(occupied, maxCols, span)
+        if (freeSlots.length > 0) {
+          col = freeSlots[0]
+          w[model].column = col
+          changed = true
+        } else if (span === maxCols) {
+          // long 组件放不下 → 覆盖全行，将该行中其他组件移到下一行
+          changed = true
+          const later = row.filter(x => {
+            if (x.id === w.id) return false
+            const xCol = x[model].column ?? 0
+            for (let c = xCol; c < xCol + _getGridColumnSpan(x, isMobile); c++) {
+              if (c < col + span && c >= col) return true
+            }
+            return false
+          })
+          if (later.length > 0) {
+            // 在 currentRow 正下方插入新行，将之后所有行下移
+            const insertRow = currentRow + 1
+            _shiftRowsDown(data, model, insertRow)
+            maxRow++
+            later.forEach(x => {
+              x[model].row = insertRow
+              x[model].column = 0
+              // Fix: 被推到新行时清除 flexBasis，防止百分比字符串在 CSS Grid 中计算出错误宽度
+              if (x[model]?.flexBasis != null) x[model].flexBasis = null
+            })
+          }
+          // 重新占位
+          for (let c = col; c < col + span; c++) occupied.add(c)
+          return
+        } else {
+          // 当前行没有空闲位 → 在 currentRow 正下方插入新行
+          changed = true
+          const insertRow = currentRow + 1
+          _shiftRowsDown(data, model, insertRow)
+          maxRow++
+          w[model].row = insertRow
+          w[model].column = 0
+          // Fix: 被推到新行时清除 flexBasis
+          if (w[model]?.flexBasis != null) w[model].flexBasis = null
+          // 重新占位（在新行）
+          for (let c = 0; c < span; c++) occupied.add(c)
+          return
+        }
+      }
+      for (let c = col; c < col + span; c++) occupied.add(c)
+    })
+  })
+  if (changed) saveLayout()
+}
+
+// 将 model 中所有 row >= fromRow 的组件下移一行
+function _shiftRowsDown(data, model, fromRow) {
+  data.forEach(w => {
+    const r = w[model]?.row
+    if (r != null && r >= fromRow) {
+      w[model].row = r + 1
+      // Fix: 被下移推走时清除 flexBasis
+      if (w[model]?.flexBasis != null) w[model].flexBasis = null
+    }
+  })
+}
+
+// ============================================
+// 导出函数
+// ============================================
+
+// 获取所有可见小组件，按行分组，每行按 column 排序
 export function getWidgetsByRow(isMobile = false) {
-  const visible = widgets.list.filter(w => w.visible)
+  const model = isMobile ? 'mobile' : 'desktop'
+  const visible = widgets.list.filter(w => w[model]?.visible)
   const rows = {}
   visible.forEach(w => {
-    const rowKey = isMobile ? w.mobile.row : w.desktop.row
+    // Fix 4: null 安全检查，防止缺失 model 数据时崩溃
+    const model = isMobile ? 'mobile' : 'desktop'
+    const pos = w[model]
+    if (!pos) return
+    const rowKey = pos.row
+    if (rowKey == null) return
     if (!rows[rowKey]) rows[rowKey] = []
     rows[rowKey].push(w)
   })
-  // 按行号排序
   const sorted = Object.keys(rows).sort((a, b) => a - b).map(k => rows[k])
-  // 每行内按 order 排序
   sorted.forEach(row => {
     row.sort((a, b) => {
       const model = isMobile ? 'mobile' : 'desktop'
+      const colA = a[model].column ?? 0
+      const colB = b[model].column ?? 0
+      if (colA !== colB) return colA - colB
       return (a[model].order || 0) - (b[model].order || 0)
     })
   })
   return sorted
 }
 
-// 获取某行的宽度配额使用情况
-export function getRowWidthUsage(row, isMobile = false) {
-  const sizeMap = isMobile ? MOBILE_SIZE_MAP : SIZE_MAP
-  let used = 0
-  row.forEach(w => {
-    const model = isMobile ? 'mobile' : 'desktop'
-    const level = w[model].widthLevel || 'short'
-    used += sizeMap[level].basis || 1
-  })
-  return used
-}
-
-// 检查某行能否放下指定尺寸的小组件
+// 检查某行指定列位是否可放置
 export function canAddToRow(row, sizeWidth, isMobile = false) {
+  const model = isMobile ? 'mobile' : 'desktop'
+  const maxCols = _getMaxColumns(isMobile)
   const sizeMap = isMobile ? MOBILE_SIZE_MAP : SIZE_MAP
-  const current = getRowWidthUsage(row, isMobile)
-  const need = sizeMap[sizeWidth].basis || 1
-  const maxUnits = isMobile ? 2 : 4
-  return current + need <= maxUnits
+  const need = sizeMap[sizeWidth]?.span || 1
+  // 收集当前占用
+  const rowWidgets = row.filter(w => w[model] != null)
+  const occupied = _getOccupiedColumns(rowWidgets, model)
+  const free = _findFreeColumns(occupied, maxCols, need)
+  return free.length > 0
 }
 
-// 转换小组件尺寸
+// 转换小组件尺寸（Grid版：切换后自动解决重叠）
 export function changeWidgetSize(id, newWidthLevel, isMobile = false) {
   const w = getWidget(id)
   if (!w || w._locked) return
   const model = isMobile ? 'mobile' : 'desktop'
-  const sizeMap = isMobile ? MOBILE_SIZE_MAP : SIZE_MAP
-  const oldLevel = w[model].widthLevel
-  if (oldLevel === newWidthLevel) return
+  if (w[model].widthLevel === newWidthLevel) return
 
-  // 检查同行能否放下
-  const rows = getWidgetsByRow(isMobile)
-  const row = rows.find(r => r.some(item => item.id === id))
-  if (!row) return
-
-  // 暂时移除该组件后检查
-  const others = row.filter(item => item.id !== id)
-  const sizeMapForCalc = isMobile ? MOBILE_SIZE_MAP : SIZE_MAP
-  let used = 0
-  others.forEach(item => {
-    const lvl = item[model].widthLevel || 'short'
-    used += sizeMapForCalc[lvl].basis || 1
-  })
-  const maxUnits = isMobile ? 2 : 4
-  const need = sizeMapForCalc[newWidthLevel].basis || 1
-  if (used + need > maxUnits) return // 放不下
-
+  const oldSpan = _getGridColumnSpan(w, isMobile)
   w[model].widthLevel = newWidthLevel
-  w[model].flexBasis = null // 重置自定义宽度
+  w[model].flexBasis = null
   saveLayout()
-  _reflowRows(isMobile)
+  // 解决可能的栅格重叠（仅当前模式，两端布局完全独立）
+  _resolveOverlaps(widgets.list, isMobile)
 }
 
-// 设置自定义 flex-basis (无极调节，桌面/手机独立)
+// 设置自定义 flex-basis（Grid版：转为 column 调整）
 export function setCustomWidth(id, flexBasis, isMobile = false) {
   const w = getWidget(id)
   if (!w) return
   const model = isMobile ? 'mobile' : 'desktop'
   w[model].flexBasis = flexBasis
-  // TODO: 调整同一行相邻组件宽度
   saveLayout()
-  _reflowRows(isMobile)
 }
 
-// 设置自定义行高 - 设置整行高度
-export function setRowHeight(rowIndex, height, isMobile = false) {
+// 设置自定义行高（含小组件类型感知的最小高度计算）
+export function setRowHeight(rowIndex, height, isMobile = false, themeMode) {
   const rows = getWidgetsByRow(isMobile)
   const model = isMobile ? 'mobile' : 'desktop'
   const row = rows[rowIndex]
   if (!row) return
-  const hasCalendar = row.some(w => w.type === 'calendarMini')
-  const minH = hasCalendar ? 280 : 100
+  // Fix 10: 与 Home.vue onRowHeightChanged 逻辑合并，统一在 store 中
+  const lgBonus = themeMode === 'liquidGlass' ? 24 : 0
+  const WEATHER_MINS = { short: 160, medium: 180, threeQuarter: 190, long: 200 }
+  const ROW_MIN_HEIGHTS = {
+    stats: 130, quickActions: 120, birthdays: 120,
+    upcomingMatters: 120, groupOverview: 120, recentContacts: 120
+  }
+  let minH = 100
+  row.forEach(w => {
+    if (w.type === 'calendarMini') {
+      minH = Math.max(minH, 280 + lgBonus)
+    } else if (w.type === 'weather') {
+      const level = w[model]?.widthLevel || 'short'
+      minH = Math.max(minH, WEATHER_MINS[level] || 160)
+    } else if (ROW_MIN_HEIGHTS[w.type]) {
+      minH = Math.max(minH, ROW_MIN_HEIGHTS[w.type] + lgBonus)
+    }
+  })
   row.forEach(w => {
     w[model].rowHeight = Math.max(minH, height)
   })
@@ -301,133 +496,41 @@ export function getRowHeight(row, isMobile = false, defaultHeight = 240) {
   return heights.length > 0 ? Math.max(...heights) : defaultHeight
 }
 
-// 获取某组件在行内所占的近似百分比宽度
-function _widgetPct(w, model, isMobile) {
-  const fb = w[model]?.flexBasis
-  if (fb != null) {
-    if (typeof fb === 'string') {
-      const m = fb.match(/calc\(([\d.]+)%/)
-      if (m) return parseFloat(m[1])
-    }
-    // 数字 flexBasis（旧版像素值）：保守估计为 100%，触发重排
-    return 100
-  }
-  const level = w[model]?.widthLevel || 'short'
-  if (isMobile) {
-    if (level === 'long' || level === 'medium') return 100
-    return 50 // short
-  }
-  if (level === 'long') return 100
-  if (level === 'medium') return 50
-  return 25 // short
-}
-
-// 检测每行宽度是否超限，超限则将最尾部部件移至下一行
+// 重排行（Grid版：只解决栅格重叠，仅当前模式）
 function _reflowRows(isMobile) {
-  const model = isMobile ? 'mobile' : 'desktop'
-  let changed = false
-  let maxRow = widgets.list.reduce((m, x) => Math.max(m, x[model]?.row ?? 0), 0)
-
-  // 反复扫描：每行总 pct > 100 时把最后一个移到新行，直至全部合规
-  for (let pass = 0; pass < 50; pass++) {
-    let overflowFound = false
-    const rows = {}
-    widgets.list.filter(x => x.visible).forEach(w => {
-      const r = w[model]?.row ?? 0
-      if (!rows[r]) rows[r] = []
-      rows[r].push(w)
-    })
-    const rowKeys = Object.keys(rows).map(Number).sort((a, b) => a - b)
-
-    for (const ri of rowKeys) {
-      const row = rows[ri]
-      let total = 0
-      row.forEach(w => { total += _widgetPct(w, model, isMobile) })
-      // 总百分比 > 100 时尾部组件换行
-      if (total > 100) {
-        // 把最后一个移出
-        const last = row[row.length - 1]
-        maxRow++
-        last[model].row = maxRow
-        last[model].order = 0
-        overflowFound = true
-        changed = true
-        break // 跳出 for 循环，重新扫描
-      }
-    }
-    if (!overflowFound) break
-  }
-
-  if (changed) saveLayout()
+  _resolveOverlaps(widgets.list, isMobile)
 }
 
-// 移动小组件到新行和位置
-export function moveWidgetToRow(id, targetRow, targetOrder, isMobile = false) {
+// 移动小组件到新行（指定目标列）
+export function moveWidgetToRow(id, targetRow, targetColumn, isMobile = false) {
   const model = isMobile ? 'mobile' : 'desktop'
   const w = getWidget(id)
   if (!w) return
-  w[model].row = targetRow
-  w[model].order = targetOrder
-  saveLayout()
-  _reflowRows(isMobile)
-}
-
-// 将组件宽度设为指定百分比（保留等级标识兼容性）
-function _setWidgetToPct(w, model, pct, isMobile) {
-  const clamped = Math.min(Math.max(pct, isMobile ? 50 : 25), 100)
-  const ratio = clamped / 100
-
-  // 接近标准等级时清除自定义宽度，直接用等级
-  if (!isMobile) {
-    if (clamped >= 99) { w[model].widthLevel = 'long'; w[model].flexBasis = null; return }
-    if (clamped >= 45 && clamped <= 55) { w[model].widthLevel = 'medium'; w[model].flexBasis = null; return }
-    if (clamped >= 20 && clamped <= 30) { w[model].widthLevel = 'short'; w[model].flexBasis = null; return }
-    // 非标准宽度 → 设置精确 flexBasis
-    const gap = 16
-    const gapCorr = (gap * (1 - ratio)).toFixed(0)
-    w[model].flexBasis = `calc(${clamped.toFixed(1)}% - ${gapCorr}px)`
-    if (ratio < 0.375) w[model].widthLevel = 'short'
-    else if (ratio < 0.75) w[model].widthLevel = 'medium'
-    else w[model].widthLevel = 'long'
-  } else {
-    if (clamped >= 99) { w[model].widthLevel = 'long'; w[model].flexBasis = null; return }
-    if (clamped >= 45 && clamped <= 55) { w[model].widthLevel = 'short'; w[model].flexBasis = null; return }
-    const gap = 10
-    const gapCorr = (gap * (1 - ratio)).toFixed(0)
-    w[model].flexBasis = `calc(${clamped.toFixed(1)}% - ${gapCorr}px)`
-    w[model].widthLevel = ratio < 0.75 ? 'short' : 'long'
+  const oldRow = w[model].row
+  // Fix: 跨行移动时清除 flexBasis
+  if (oldRow !== targetRow && w[model]?.flexBasis != null) {
+    w[model].flexBasis = null
   }
+  w[model].row = targetRow
+  w[model].column = targetColumn ?? 0
+  saveLayout()
+  _resolveOverlaps(widgets.list, isMobile)
 }
 
-// 智能适配：检查卡片能否放入目标行，能则自动调整自身宽度填满剩余空间
-// 返回 true=可以放入, false=空间不足拒绝移动
-function _smartFitPlace(id, targetRow, isMobile) {
+// 设置小组件的列位置
+export function setWidgetColumn(id, column, isMobile = false) {
   const model = isMobile ? 'mobile' : 'desktop'
   const w = getWidget(id)
-  if (!w) return false
-
-  const all = widgets.list.filter(x => x.visible)
-  const rowTarget = all.filter(x => x.id !== id && x[model].row === targetRow)
-
-  // 空行 → 直接放入，保持原始宽度
-  if (rowTarget.length === 0) return true
-
-  // 计算目标行现有卡片的总百分比宽度（支持非标准自定义宽度）
-  let totalPct = 0
-  rowTarget.forEach(x => { totalPct += _widgetPct(x, model, isMobile) })
-
-  const remaining = 100 - totalPct
-  const minPct = isMobile ? 50 : 25  // 最小宽度 = short 等级
-
-  // 剩余空间连最小宽度都放不下 → 拒绝移动
-  if (remaining < minPct - 0.5) return false
-
-  // ✅ 自适应：将移动卡片的宽度设为恰好填满剩余空间
-  _setWidgetToPct(w, model, remaining, isMobile)
-  return true
+  if (!w) return
+  const maxCols = _getMaxColumns(isMobile)
+  const span = _getGridColumnSpan(w, isMobile)
+  const clampedCol = Math.max(0, Math.min(column, maxCols - span))
+  w[model].column = clampedCol
+  saveLayout()
+  _resolveOverlaps(widgets.list, isMobile)
 }
 
-// 交换两个小组件的位置（拖拽放置时调用，双向检查能否适配）
+// 交换两个小组件的位置（栅格版：交换 row + column）
 export function swapWidgets(sourceId, targetId, isMobile = false) {
   const model = isMobile ? 'mobile' : 'desktop'
   const src = getWidget(sourceId)
@@ -435,83 +538,102 @@ export function swapWidgets(sourceId, targetId, isMobile = false) {
   if (!src || !tgt) return
 
   const srcRow = src[model].row
+  const srcCol = src[model].column ?? 0
   const tgtRow = tgt[model].row
+  const tgtCol = tgt[model].column ?? 0
 
-  // 双向智能适配检查
-  if (!_smartFitPlace(sourceId, tgtRow, isMobile)) return
-  if (!_smartFitPlace(targetId, srcRow, isMobile)) return
+  // Fix: 跨行交换时清除双方的 flexBasis，避免百分比字符串在 CSS Grid 中
+  // 相对于网格单元格而非整行宽度计算出错误宽度
+  if (srcRow !== tgtRow) {
+    if (src[model]?.flexBasis != null) src[model].flexBasis = null
+    if (tgt[model]?.flexBasis != null) tgt[model].flexBasis = null
+  }
 
-  // 交换 row 和 order
-  const srcOrder = src[model].order
   src[model].row = tgtRow
-  src[model].order = tgt[model].order
+  src[model].column = tgtCol
   tgt[model].row = srcRow
+  tgt[model].column = srcCol
+
+  // Fix 3: 同步交换 order，确保 _autoAssignAllColumns 按新顺序排列
+  const srcOrder = src[model].order ?? 0
+  const tgtOrder = tgt[model].order ?? 0
+  src[model].order = tgtOrder
   tgt[model].order = srcOrder
+
   saveLayout()
-  _reflowRows(isMobile)
+  _resolveOverlaps(widgets.list, isMobile)
 }
 
-// 将小组件插入到某行的指定位置（推挤后续组件，永远不建新行，自动缩容适配）
-export function insertWidgetAtRow(id, targetRow, targetOrder, isMobile = false) {
+// 将小组件插入到某行（Grid版：自动找空闲列位）
+export function insertWidgetAtRow(id, targetRow, targetColumn, isMobile = false) {
   const model = isMobile ? 'mobile' : 'desktop'
   const w = getWidget(id)
   if (!w) return
   const oldRow = w[model].row
-  const oldOrder = w[model].order
+  if (oldRow === targetRow && (w[model].column ?? 0) === targetColumn) return
 
-  if (oldRow === targetRow && oldOrder === targetOrder) return
+  const maxCols = _getMaxColumns(isMobile)
+  const span = _getGridColumnSpan(w, isMobile)
 
-  // 智能适配：检查能否放入目标行，能则自动调整宽度填满剩余空间
-  if (!_smartFitPlace(id, targetRow, isMobile)) return
+  // 检查目标行是否有空闲列位
+  const all = widgets.list.filter(x => x[model]?.visible)
+  const rowTarget = all.filter(x => x.id !== id && x[model].row === targetRow)
+  const occupied = _getOccupiedColumns(rowTarget, model)
+  const freeSlots = _findFreeColumns(occupied, maxCols, span)
 
-  // 重新读取（缩容可能改变了 order 分布）
-  const all = widgets.list.filter(x => x.visible)
+  if (freeSlots.length === 0) return // 放不下
 
-  // 从原行取出，调整原行剩余组件的 order
-  all.forEach(x => {
-    if (x.id !== id && x[model].row === oldRow && x[model].order > oldOrder) {
-      x[model].order--
+  // 若指定了有效的 targetColumn 且可用，则使用；否则用第一个空闲位
+  let targetCol = targetColumn ?? freeSlots[0]
+  if (targetCol >= 0 && targetCol + span <= maxCols) {
+    let canUse = true
+    for (let c = targetCol; c < targetCol + span; c++) {
+      if (occupied.has(c)) { canUse = false; break }
     }
-  })
+    if (!canUse) targetCol = freeSlots[0]
+  } else {
+    targetCol = freeSlots[0]
+  }
 
-  // 插入目标行：目标位置及之后的 order +1
-  all.forEach(x => {
-    if (x.id !== id && x[model].row === targetRow && x[model].order >= targetOrder) {
-      x[model].order++
-    }
-  })
+  // Fix: 跨行移动时清除旧的 flexBasis，避免百分比字符串在 CSS Grid 中
+  // 相对于网格单元格（而非整行宽度）计算出错误宽度
+  if (oldRow !== targetRow && w[model]?.flexBasis != null) {
+    w[model].flexBasis = null
+  }
 
   w[model].row = targetRow
-  w[model].order = targetOrder
+  w[model].column = targetCol
   saveLayout()
-  _reflowRows(isMobile)
+  _resolveOverlaps(widgets.list, isMobile)
 }
 
-// 在行内重新排序
+// 在行内重新排序（Grid版：重新分配 column）
 export function reorderInRow(id, newOrder, isMobile = false) {
   const model = isMobile ? 'mobile' : 'desktop'
   const w = getWidget(id)
   if (!w) return
   w[model].order = newOrder
   saveLayout()
+  _autoAssignAllColumns(widgets.list, isMobile)
 }
 
-// 切换小组件可见性
-export function toggleWidgetVisibility(id) {
+// 切换小组件可见性（按模式）
+export function toggleWidgetVisibility(id, isMobile = false) {
   const w = getWidget(id)
   if (!w) return
-  w.visible = !w.visible
+  const model = isMobile ? 'mobile' : 'desktop'
+  w[model].visible = !w[model].visible
   saveLayout()
 }
 
-// 获取不可见的小组件（可添加）
-export function getInvisibleWidgets() {
+// 获取不可见的小组件（按模式）
+export function getInvisibleWidgets(isMobile = false) {
+  const model = isMobile ? 'mobile' : 'desktop'
   const allTypes = Object.keys(WIDGET_TYPES)
   const invisible = []
   allTypes.forEach(type => {
     const existing = widgets.list.find(w => w.type === type)
     if (!existing) {
-      // 从未添加过的，返回模板
       const tpl = WIDGET_TYPES[type]
       invisible.push({
         id: type,
@@ -519,33 +641,146 @@ export function getInvisibleWidgets() {
         title: tpl.title,
         visible: false
       })
-    } else if (!existing.visible) {
+    } else if (!existing[model]?.visible) {
       invisible.push(existing)
     }
   })
   return invisible
 }
 
-// 添加小组件到桌面
+// 添加小组件（Grid版：自动找空闲行和列，两端均可见）
 export function addWidget(type) {
   const existing = widgets.list.find(w => w.type === type)
   if (existing) {
-    existing.visible = true
+    // 重新添加：重置为默认尺寸并找新的空闲位置，而不是沿用旧的位置和大小
+    const tpl = WIDGET_TYPES[type]
+    if (tpl) {
+      const desktopAll = widgets.list.filter(x => x.desktop?.visible && x.id !== existing.id)
+      const mobileAll = widgets.list.filter(x => x.mobile?.visible && x.id !== existing.id)
+
+      // 桌面端：找空闲位置
+      const maxCols = 4
+      let targetRow = -1
+      let targetCol = 0
+      for (let r = 0; r <= 10; r++) {
+        const rowWidgets = desktopAll.filter(x => (x.desktop?.row ?? 0) === r)
+        const occupied = _getOccupiedColumns(rowWidgets, 'desktop')
+        const span = _getGridColumnSpan({ desktop: { widthLevel: tpl.defaultSize } }, false)
+        const free = _findFreeColumns(occupied, maxCols, span)
+        if (free.length > 0) {
+          targetRow = r
+          targetCol = free[0]
+          break
+        }
+      }
+      if (targetRow < 0) {
+        const maxRow = widgets.list.reduce((max, w) => Math.max(max, w.desktop?.row ?? 0, w.mobile?.row ?? 0), -1)
+        targetRow = maxRow + 1
+      }
+
+      // 手机端：找空闲位置
+      const mobileMaxCols = 2
+      let mobileTargetRow = 0
+      let mobileTargetCol = 0
+      for (let r = 0; r <= 10; r++) {
+        const rowWidgets = mobileAll.filter(x => (x.mobile?.row ?? 0) === r)
+        const occupied = _getOccupiedColumns(rowWidgets, 'mobile')
+        const span = _getGridColumnSpan({ mobile: { widthLevel: 'long' } }, true)
+        const free = _findFreeColumns(occupied, mobileMaxCols, span)
+        if (free.length > 0) {
+          mobileTargetRow = r
+          mobileTargetCol = free[0]
+          break
+        }
+      }
+      if (mobileTargetRow === 0 && mobileTargetCol === 0) {
+        const rowWidgets = mobileAll.filter(x => (x.mobile?.row ?? 0) === 0)
+        const occupied = _getOccupiedColumns(rowWidgets, 'mobile')
+        const span = _getGridColumnSpan({ mobile: { widthLevel: 'long' } }, true)
+        const free = _findFreeColumns(occupied, mobileMaxCols, span)
+        if (free.length === 0) {
+          mobileTargetRow = widgets.list.reduce((max, w) => Math.max(max, w.mobile?.row ?? 0), -1) + 1
+        }
+      }
+
+      // 应用新的布局（全新开始）
+      existing.desktop.row = targetRow
+      existing.desktop.column = targetCol
+      existing.desktop.widthLevel = tpl.defaultSize
+      existing.desktop.flexBasis = null
+      existing.desktop.order = 0
+      delete existing.desktop.rowHeight
+
+      existing.mobile.row = mobileTargetRow
+      existing.mobile.column = mobileTargetCol
+      existing.mobile.widthLevel = 'long'
+      existing.mobile.flexBasis = null
+      existing.mobile.order = 0
+      delete existing.mobile.rowHeight
+    }
+
+    existing.desktop.visible = true
+    existing.mobile.visible = true
     saveLayout()
     return existing
   }
-  // 创建新实例
   const tpl = WIDGET_TYPES[type]
   if (!tpl) return null
-  // 找一个空行或最后一行
-  const lastRow = widgets.list.reduce((max, w) => Math.max(max, w.desktop.row, w.mobile.row), -1)
+
+  // 找有空闲列位的行，或新行（桌面端，仅考虑桌面可见组件）
+  const maxCols = 4
+  const desktopAll = widgets.list.filter(x => x.desktop?.visible)
+  let targetRow = -1
+  let targetCol = 0
+  for (let r = 0; r <= 10; r++) {
+    const rowWidgets = desktopAll.filter(x => (x.desktop?.row ?? 0) === r)
+    const occupied = _getOccupiedColumns(rowWidgets, 'desktop')
+    const span = _getGridColumnSpan({ desktop: { widthLevel: tpl.defaultSize } }, false)
+    const free = _findFreeColumns(occupied, maxCols, span)
+    if (free.length > 0) {
+      targetRow = r
+      targetCol = free[0]
+      break
+    }
+  }
+  if (targetRow < 0) {
+    const maxRow = widgets.list.reduce((max, w) => Math.max(max, w.desktop?.row ?? 0, w.mobile?.row ?? 0), -1)
+    targetRow = maxRow + 1
+  }
+
+  // Fix 4: 同时计算手机端的行和列位置（仅考虑手机可见组件）
+  const mobileMaxCols = 2
+  const mobileAll = widgets.list.filter(x => x.mobile?.visible)
+  let mobileTargetRow = 0
+  let mobileTargetCol = 0
+  for (let r = 0; r <= 10; r++) {
+    const rowWidgets = mobileAll.filter(x => (x.mobile?.row ?? 0) === r)
+    const occupied = _getOccupiedColumns(rowWidgets, 'mobile')
+    const span = _getGridColumnSpan({ mobile: { widthLevel: 'long' } }, true)
+    const free = _findFreeColumns(occupied, mobileMaxCols, span)
+    if (free.length > 0) {
+      mobileTargetRow = r
+      mobileTargetCol = free[0]
+      break
+    }
+  }
+  if (mobileTargetRow === 0 && mobileTargetCol === 0) {
+    // 检查第0行是否真的有空位
+    const rowWidgets = mobileAll.filter(x => (x.mobile?.row ?? 0) === 0)
+    const occupied = _getOccupiedColumns(rowWidgets, 'mobile')
+    const span = _getGridColumnSpan({ mobile: { widthLevel: 'long' } }, true)
+    const free = _findFreeColumns(occupied, mobileMaxCols, span)
+    if (free.length === 0) {
+      mobileTargetRow = widgets.list.reduce((max, w) => Math.max(max, w.mobile?.row ?? 0), -1) + 1
+    }
+  }
+
   const newWidget = {
     id: type + '_' + Date.now(),
     type: type,
     title: tpl.title,
-    visible: true,
-    desktop: { row: lastRow + 1, widthLevel: tpl.defaultSize, flexBasis: null, order: 0 },
-    mobile: { row: lastRow + 1, widthLevel: 'long', flexBasis: null, order: 0 },
+    desktop: { row: targetRow, column: targetCol, widthLevel: tpl.defaultSize, flexBasis: null, order: 0, visible: true },
+    mobile: { row: mobileTargetRow, column: mobileTargetCol, widthLevel: 'long', flexBasis: null, order: 0, visible: true },
     settings: {}
   }
   widgets.list.push(newWidget)
@@ -553,11 +788,12 @@ export function addWidget(type) {
   return newWidget
 }
 
-// 删除小组件（隐藏）
-export function removeWidget(id) {
+// 删除小组件（仅隐藏当前模式）
+export function removeWidget(id, isMobile = false) {
   const w = getWidget(id)
   if (!w) return
-  w.visible = false
+  const model = isMobile ? 'mobile' : 'desktop'
+  w[model].visible = false
   saveLayout()
 }
 
@@ -569,7 +805,7 @@ export function updateWidgetSettings(id, settings) {
   saveLayout()
 }
 
-// 获取桌面所有小组件的设置按钮回调
+// 获取小组件设置
 export function getWidgetSettings(id) {
   const w = getWidget(id)
   return w ? w.settings : {}
@@ -584,7 +820,7 @@ export function toggleEditMode() {
   }
 }
 
-// 对外暴露的行宽校验：检查每行是否超限，超限自动重排
+// 对外暴露的重排
 export function reflowRows(isMobile = false) {
   _reflowRows(isMobile)
 }
@@ -595,9 +831,60 @@ export function resetLayout() {
   saveLayout()
 }
 
+// 按模式恢复默认布局（PC/手机独立，互不影响）
+export function resetLayoutForMode(isMobile = false) {
+  const model = isMobile ? 'mobile' : 'desktop'
+  const defaults = JSON.parse(JSON.stringify(DEFAULT_WIDGETS))
+
+  // 构建默认 widgets 的 id→默认配置 映射
+  const defaultMap = {}
+  defaults.forEach(dw => { defaultMap[dw.id] = dw })
+
+  // 更新当前列表中每个 widget 的对应模式属性
+  widgets.list.forEach(w => {
+    const def = defaultMap[w.id]
+    if (def && def[model]) {
+      w[model] = JSON.parse(JSON.stringify(def[model]))
+    }
+  })
+
+  // 移除当前列表中多余的 widget（默认布局中没有的），只删除当前模式可见的
+  const defaultIds = new Set(defaults.map(d => d.id))
+  widgets.list = widgets.list.filter(w => {
+    if (!defaultIds.has(w.id)) {
+      // 如果该 widget 在另一个模式中可见，保留（只清除当前模式数据）
+      const otherModel = isMobile ? 'desktop' : 'mobile'
+      if (w[otherModel]?.visible) {
+        // 在当前模式标记为不可见
+        if (w[model]) w[model].visible = false
+        return true
+      }
+      return false
+    }
+    return true
+  })
+
+  // 补充默认布局中有但当前列表中没有的 widget
+  defaults.forEach(dw => {
+    if (!widgets.list.find(w => w.id === dw.id)) {
+      const newWidget = JSON.parse(JSON.stringify(dw))
+      // 另一个模式标记为不可见（因为该 widget 只在此模式恢复）
+      const otherModel = isMobile ? 'desktop' : 'mobile'
+      if (newWidget[otherModel]) newWidget[otherModel].visible = false
+      widgets.list.push(newWidget)
+    }
+  })
+
+  // 自动分配 column
+  _autoAssignAllColumns(widgets.list, isMobile)
+  saveLayout()
+}
+
 function saveLayout() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(widgets.list))
+    // 通知 theme.js 同步到服务端
+    window.dispatchEvent(new CustomEvent('widgets-changed'))
   } catch (e) { /* ignore */ }
 }
 

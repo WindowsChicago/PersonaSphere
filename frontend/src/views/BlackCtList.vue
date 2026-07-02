@@ -1,7 +1,8 @@
 <template>
   <div class="page-container">
       <div class="card">
-        <div class="search-bar">
+        <!-- 桌面端搜索栏 -->
+        <div v-if="!isMobile" class="search-bar">
           <div class="lg-search-area">
             <div class="metro-search">
               <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -20,20 +21,44 @@
             <button class="lg-search-cancel" :class="{ visible: searchFocused }" @click="clearSearch" tabindex="-1"><span>✕</span></button>
           </div>
           <select v-model="genderFilter" class="form-select" @change="onSearchInput">
-            <option value="">全部</option>
+            <option value="">全部性别</option>
             <option value="男">男</option>
             <option value="女">女</option>
           </select>
         </div>
 
-        <!-- 手机端排序栏 -->
-        <div v-if="isMobile" class="mobile-sort-bar">
-          <select v-model="sortField" class="form-select" @change="sortAsc=true">
-            <option value="ctName">按姓名</option>
-            <option value="ctPhone">按电话</option>
-            <option value="ctMf">按性别</option>
-          </select>
-          <button class="btn btn-sm btn-secondary" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
+        <!-- 手机端：搜索栏单独一行 + 筛选/排序按钮均匀分布第二行 -->
+        <div v-if="isMobile" class="mobile-toolbar">
+          <div class="lg-search-area mobile-search-row">
+            <div class="metro-search">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input
+                ref="searchInput"
+                v-model="searchKeyword"
+                class="form-input metro-search-input"
+                :placeholder="searchPlaceholder"
+                data-full-placeholder="搜索姓名、电话、邮箱、地址..."
+                @input="onSearchInput"
+                @focus="onSearchFocus"
+                @blur="onSearchBlur"
+              />
+              <button v-if="searchKeyword" class="search-clear" @click="clearSearch">✕</button>
+            </div>
+            <button class="lg-search-cancel" :class="{ visible: searchFocused }" @click="clearSearch" tabindex="-1"><span>✕</span></button>
+          </div>
+          <div class="mobile-filter-row">
+            <select v-model="genderFilter" class="form-select mobile-filter-item" @change="onSearchInput">
+              <option value="">全部性别</option>
+              <option value="男">男</option>
+              <option value="女">女</option>
+            </select>
+            <select class="form-select mobile-filter-item" :value="sortField" @change="sortBy($event.target.value)">
+              <option value="ctName">按姓名</option>
+              <option value="ctPhone">按电话</option>
+              <option value="ctMf">按性别</option>
+            </select>
+            <button class="btn btn-sm btn-secondary mobile-filter-item" @click="sortBy(sortField)">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
+          </div>
         </div>
 
         <!-- 桌面端/手机端统一使用 Layout.vue 的浮动多选栏 -->
@@ -44,18 +69,16 @@
             <thead>
               <tr>
                 <th class="col-checkbox"><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
-                <th>头像</th>
-                <th class="sortable" @click="sortBy('ctName')">姓名<span class="sort-arrow">{{ sortIndicator('ctName') }}</span></th>
-                <th class="sortable" @click="sortBy('ctMf')">性别<span class="sort-arrow">{{ sortIndicator('ctMf') }}</span></th>
-                <th class="sortable" @click="sortBy('ctPhone')">电话<span class="sort-arrow">{{ sortIndicator('ctPhone') }}</span></th>
-                <th>操作</th>
+                <th class="sortable col-name" @click="sortBy('ctName')">姓名<span class="sort-arrow">{{ sortIndicator('ctName') }}</span></th>
+                <th class="sortable col-gender" @click="sortBy('ctMf')">性别<span class="sort-arrow">{{ sortIndicator('ctMf') }}</span></th>
+                <th class="sortable col-phone" @click="sortBy('ctPhone')">电话<span class="sort-arrow">{{ sortIndicator('ctPhone') }}</span></th>
+                <th class="sortable col-email" @click="sortBy('ctEm')">邮箱<span class="sort-arrow">{{ sortIndicator('ctEm') }}</span></th>
+                <th class="col-actions">操作</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="contactList.length === 0">
-                <td colspan="6" style="text-align:center;padding:40px;color:#999;">
-                  黑名单为空
-                </td>
+                <td colspan="6" class="table-empty">黑名单为空</td>
               </tr>
               <tr v-for="ct in filteredList" :key="ct.ctId" class="clickable-row"
                 @click="onRowClick(ct.ctId)"
@@ -66,23 +89,27 @@
                 @touchend="cancelLongPress"
                 @touchmove="cancelLongPress">
                 <td class="col-checkbox" @click.stop><input type="checkbox" :checked="selectedIds.has(ct.ctId)" @change="toggleSelect(ct.ctId)" /></td>
-                <td>
-                  <img class="avatar avatar-sm" :src="getAvatarUrl(ct)" alt="头像" @error="e => e.target.src = $contactAvatar(ct.ctName)" />
+                <td class="col-name">
+                  <div class="name-cell">
+                    <img class="avatar avatar-xs" :src="getAvatarUrl(ct)" alt="" @error="e => e.target.src = $contactAvatar(ct.ctName)" />
+                    <span class="name-text">{{ ct.ctName }}</span>
+                  </div>
                 </td>
-                <td>{{ ct.ctName }}</td>
-                <td>
-                  <span :class="ct.ctMf === '男' ? 'badge badge-male' : 'badge badge-female'">
-                    {{ ct.ctMf }}
-                  </span>
+                <td class="col-gender">
+                  <span :class="ct.ctMf === '男' ? 'badge badge-male' : 'badge badge-female'">{{ ct.ctMf }}</span>
                 </td>
-                <td>
+                <td class="col-phone">
                   <span class="contact-phone-link">{{ ct.ctPhone }}</span>
                 </td>
-                <td @click.stop>
-                  <div class="btn-group">
-                    <button class="btn btn-primary btn-sm btn-detail" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span> 详情</button>
-                    <button class="btn btn-success btn-sm" @click="restoreContact(ct.ctId)"><span v-html="$icons.restore"></span> 还原</button>
-                    <button class="btn btn-danger btn-sm" @click="hardDelete(ct.ctId)"><span v-html="$icons.trash"></span> 删除</button>
+                <td class="col-email">
+                  <span v-if="ct.ctEm" class="contact-phone-link" :title="ct.ctEm">{{ ct.ctEm }}</span>
+                  <span v-else class="cell-text cell-empty">-</span>
+                </td>
+                <td class="col-actions" @click.stop>
+                  <div class="table-actions">
+                    <button class="btn btn-primary btn-sm table-btn" @click="viewDetail(ct.ctId)"><span v-html="$icons.detail"></span><span class="btn-text">详情</span></button>
+                    <button class="btn btn-success btn-sm table-btn" @click="restoreContact(ct.ctId)"><span v-html="$icons.restore"></span><span class="btn-text">还原</span></button>
+                    <button class="btn btn-danger btn-sm table-btn" @click="hardDelete(ct.ctId)"><span v-html="$icons.trash"></span><span class="btn-text">删除</span></button>
                   </div>
                 </td>
               </tr>
@@ -167,7 +194,7 @@ export default {
       userId: '',
       contactList: [],
       currentPage: 1,
-      pageSize: 10, // 每页显示条数
+      pageSize: 10,
       totalPage: 0,
       totalCount: 0,
       searchKeyword: '',
@@ -223,17 +250,11 @@ export default {
         })
         return list
       }
-      // 普通模式：只对当前页做性别过滤
+      // 普通模式：服务端已按sortField排序返回，仅做性别过滤
       let list = [...this.contactList]
       if (this.genderFilter) {
         list = list.filter(ct => ct.ctMf === this.genderFilter)
       }
-      list.sort((a, b) => {
-        let valA = (a[this.sortField] || '').toString()
-        let valB = (b[this.sortField] || '').toString()
-        const cmp = valA.localeCompare(valB, 'zh-CN')
-        return this.sortAsc ? cmp : -cmp
-      })
       return list
     }
   },
@@ -248,7 +269,7 @@ export default {
     window.addEventListener('resize', this.handleResize)
   },
   mounted() {
-    this.updateSearchPlaceholder()
+    this.$nextTick(() => this.updateSearchPlaceholder())
   },
   beforeUnmount() {
     window.removeEventListener('resize', this.handleResize)
@@ -266,7 +287,7 @@ export default {
     },
     async loadBlackList() {
       try {
-        const res = await api.getContactList(this.userId, this.currentPage, this.pageSize, 1)
+        const res = await api.getContactList(this.userId, this.currentPage, this.pageSize, 1, '', this.sortField, this.sortAsc ? 'ASC' : 'DESC')
         if (res.code === 200) {
           this.contactList = res.data.list || []
           this.totalPage = res.data.totalPage || 0
@@ -320,6 +341,10 @@ export default {
         this.sortField = field
         this.sortAsc = true
       }
+      if (!this.searchKeyword.trim()) {
+        this.currentPage = 1
+        this.loadBlackList()
+      }
     },
     sortIndicator(field) {
       if (this.sortField !== field) return ''
@@ -364,7 +389,6 @@ export default {
       if (e.target.checked) this.filteredList.forEach(ct => this.selectedIds.add(ct.ctId))
       else this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
-      // 桌面端：全选时自动进入多选模式
       if (!this.isMobile && this.selectedIds.size > 0 && !this.multiSelectMode) {
         this.multiSelectMode = true
       }
@@ -528,6 +552,111 @@ export default {
 @media (max-width: 767px) {
   .col-checkbox { display: none; }
   .multi-select-active .col-checkbox { display: table-cell; }
+}
+
+/* --- 多选列紧凑间距 --- */
+th.col-checkbox,
+td.col-checkbox {
+  width: 38px;
+  min-width: 38px;
+  padding: 0 6px;
+  text-align: center;
+}
+td.col-checkbox input[type="checkbox"],
+th.col-checkbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--theme-primary, #1a73e8);
+}
+
+/* --- 桌面端表格列宽与布局优化 --- */
+@media (min-width: 768px) {
+  .col-name { width: 15%; }
+  .col-gender { width: 6%; }
+  .col-phone { width: 14%; }
+  .col-email { width: 28%; }
+  .col-actions { width: 28%; min-width: 210px; }
+
+  .table-container table th,
+  .table-container table td {
+    padding: 10px 12px;
+    font-size: 13.5px;
+  }
+
+  .table-empty {
+    text-align: center;
+    padding: 48px 16px !important;
+    color: #999;
+    font-size: 14px;
+  }
+
+  /* 姓名列：头像+姓名合并 */
+  .name-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .avatar-xs {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+  }
+  .name-text {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  /* 邮箱列沿用电话列样式：继承颜色，悬浮仅变色无下划线 */
+  .col-email .contact-phone-link {
+    font-size: 12.5px;
+    display: block;
+  }
+
+  /* 通用文本 */
+  .cell-text {
+    font-size: 12px;
+    color: var(--text-secondary, #666);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    max-width: 100%;
+  }
+  .cell-empty {
+    color: #ccc;
+  }
+
+  /* 操作按钮区 */
+  .table-actions {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .table-btn {
+    font-size: 12.5px;
+    padding: 5px 10px;
+    gap: 3px;
+    white-space: nowrap;
+    min-height: 32px;
+  }
+  .table-btn .btn-text {
+    font-size: 12.5px;
+  }
+
+  /* 排序箭头 */
+  .sort-arrow {
+    font-size: 10px;
+    margin-left: 2px;
+    color: var(--theme-primary, #1a73e8);
+  }
 }
 
 .sortable {
@@ -887,6 +1016,73 @@ export default {
     font-size: 12px;
   }
   /* 触控按钮尺寸由全局 CSS 统一管理（44×44px） */
+}
+
+/* ============================================
+   手机端：两行工具栏
+   第一行：搜索栏（全宽）
+   第二行：性别 / 排序 / 升序按钮（均匀分布）
+   ============================================ */
+.mobile-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* 两行左右对齐：统一直通全宽 */
+.mobile-search-row,
+.mobile-filter-row {
+  width: 100%;
+}
+
+/* 消除液态玻璃 lg-search-area 的默认 gap，未触发时搜索框与筛选行对齐 */
+.mobile-search-row {
+  gap: 0 !important;
+}
+
+/* 取消按钮滑出时增加间距，避免挤在一起 */
+.mobile-search-row:has(.lg-search-cancel.visible) {
+  gap: 10px !important;
+}
+
+/* 取消按钮高度与搜索栏一致 */
+.mobile-toolbar .lg-search-cancel {
+  height: 38px !important;
+}
+
+/* 第一行搜索框 */
+.mobile-toolbar .metro-search-input {
+  height: 38px !important;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+  font-size: 13px !important;
+  line-height: normal !important;
+}
+
+/* 第二行：三个控件均匀分布 */
+.mobile-filter-row {
+  display: flex;
+  gap: 8px;
+}
+
+.mobile-filter-item {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  font-size: 13px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  box-sizing: border-box;
+  text-align: center;
+  text-align-last: center;
+  white-space: nowrap;
+}
+
+/* 按钮文字不省略 */
+.mobile-filter-item.btn {
+  padding-left: 6px;
+  padding-right: 6px;
 }
 
 </style>

@@ -1,10 +1,10 @@
 <template>
   <div class="page-container">
       <div class="card">
-        <!-- 操作栏 -->
-        <div class="search-bar">
+        <!-- 桌面端操作栏 -->
+        <div v-if="!isMobile" class="search-bar">
           <div class="lg-search-area">
-            <div class="metro-search">
+            <div class="metro-search search-row-main">
               <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
               <input
                 ref="searchInput"
@@ -20,69 +20,113 @@
             </div>
             <button class="lg-search-cancel" :class="{ visible: searchFocused }" @click="clearSearch" tabindex="-1"><span>✕</span></button>
           </div>
-          <!-- 视图切换 -->
-          <div class="view-mode-toggle">
-            <button class="btn btn-sm" :class="viewMode === 'list' ? 'btn-primary' : 'btn-outline'" @click="switchViewMode('list')" title="列表视图">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-              <span class="btn-text">列表</span>
-            </button>
-            <button class="btn btn-sm" :class="viewMode === 'timeline' ? 'btn-primary' : 'btn-outline'" @click="switchViewMode('timeline')" title="时间线视图">
+          <div class="search-controls-row">
+            <select v-model="statusFilter" class="form-select" @change="loadMatters">
+              <option :value="0">待完成</option>
+              <option :value="1">已取消</option>
+              <option :value="2">已完成</option>
+              <option :value="-1">全部状态</option>
+            </select>
+            <select v-model="repeatFilter" class="form-select" @change="loadMatters">
+              <option value="">全部重复</option>
+              <option value="none">不重复</option>
+              <option value="daily">每天</option>
+              <option value="weekly">每周</option>
+              <option value="monthly">每月</option>
+              <option value="yearly">每年</option>
+            </select>
+            <button class="btn btn-sm btn-primary" @click="goTimeline" title="时间线视图">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M4 4l16 16M20 4l-16 16"/></svg>
               <span class="btn-text">时间线</span>
             </button>
+            <button class="btn btn-sm btn-accent" @click="$router.push('/Calendar')" title="日历视图">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              <span class="btn-text">日历</span>
+            </button>
+            <button class="btn btn-success btn-sm" @click="goAddMatter"><span v-html="$icons.add"></span> 添加</button>
           </div>
-          <button class="btn btn-sm btn-outline" @click="$router.push('/Calendar')" title="日历视图">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-            <span class="btn-text">日历</span>
-          </button>
-          <select v-if="viewMode === 'list'" v-model="statusFilter" class="form-select" @change="loadMatters">
-            <option :value="0">待完成</option>
-            <option :value="1">已取消</option>
-            <option :value="2">已完成</option>
-            <option :value="-1">全部</option>
-          </select>
-          <button class="btn btn-success btn-sm" @click="goAddMatter"><span v-html="$icons.add"></span> 添加</button>
         </div>
 
-        <!-- 手机端排序栏（列表模式） -->
-      <div v-if="isMobile && viewMode === 'list'" class="mobile-sort-bar">
-          <select v-model="sortKey" class="form-select" @change="sortAsc=true">
-            <option value="matterTime">按时间</option>
-            <option value="ctName">按联系人</option>
-            <option value="matter">按内容</option>
-            <option value="matterDelete">按状态</option>
-          </select>
-          <button class="btn btn-sm btn-secondary" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
+        <!-- 手机端：搜索栏 + 三个特型按钮第一行，筛选/排序第二行（类黑名单/联系人风格） -->
+        <div v-if="isMobile" class="mobile-toolbar">
+          <div class="mobile-search-row">
+            <div class="lg-search-area">
+              <div class="metro-search">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input
+                  ref="searchInput"
+                  v-model="searchKeyword"
+                  class="form-input metro-search-input"
+                  :placeholder="searchPlaceholder"
+                  data-full-placeholder="搜索事项..."
+                  @input="filterMatters"
+                  @focus="onSearchFocus"
+                  @blur="onSearchBlur"
+                />
+                <button v-if="searchKeyword" class="search-clear" @click="searchKeyword=''">✕</button>
+              </div>
+              <button class="lg-search-cancel" :class="{ visible: searchFocused }" @click="clearSearch" tabindex="-1"><span>✕</span></button>
+            </div>
+            <button class="btn btn-primary btn-sm mobile-top-btn" @click="goTimeline" title="时间线视图">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M4 4l16 16M20 4l-16 16"/></svg>
+            </button>
+            <button class="btn btn-accent btn-sm mobile-top-btn" @click="$router.push('/Calendar')" title="日历视图">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            </button>
+            <button class="btn btn-success btn-sm mobile-top-btn" @click="goAddMatter" title="添加事项"><span v-html="$icons.add"></span></button>
+          </div>
+          <div class="mobile-filter-row">
+            <select v-model="statusFilter" class="form-select mobile-filter-item" @change="loadMatters">
+              <option :value="0">待完成</option>
+              <option :value="1">已取消</option>
+              <option :value="2">已完成</option>
+              <option :value="-1">全部状态</option>
+            </select>
+            <select v-model="repeatFilter" class="form-select mobile-filter-item" @change="loadMatters">
+              <option value="">全部重复</option>
+              <option value="none">不重复</option>
+              <option value="daily">每天</option>
+              <option value="weekly">每周</option>
+              <option value="monthly">每月</option>
+              <option value="yearly">每年</option>
+            </select>
+            <select v-model="sortKey" class="form-select mobile-filter-item" @change="sortAsc=true">
+              <option value="matterTime">按时间</option>
+              <option value="ctName">按联系人</option>
+              <option value="matter">按内容</option>
+              <option value="matterDelete">按状态</option>
+            </select>
+            <button class="btn btn-sm btn-secondary mobile-filter-item" @click="sortAsc=!sortAsc">{{ sortAsc ? '↑ 升序' : '↓ 降序' }}</button>
+          </div>
         </div>
 
         <!-- 桌面端/手机端统一使用 Layout.vue 的浮动多选栏 -->
 
         <!-- 桌面端：表格视图（列表模式） -->
-        <div v-if="!isMobile && viewMode === 'list'" class="table-container">
+        <div v-if="!isMobile" class="table-container">
           <table :class="{ 'multi-select-active': multiSelectMode }">
             <thead>
               <tr>
                 <th class="col-checkbox"><input type="checkbox" @change="toggleSelectAll" :checked="allSelected" /></th>
-                <th class="sortable" @click="setSortKey('ctName')">
+                <th class="sortable col-contact" @click="setSortKey('ctName')">
                   联系人<span class="sort-arrow">{{ sortArrow('ctName') }}</span>
                 </th>
-                <th class="sortable" @click="setSortKey('matterTime')">
+                <th class="sortable col-time" @click="setSortKey('matterTime')">
                   事项时间<span class="sort-arrow">{{ sortArrow('matterTime') }}</span>
                 </th>
-                <th class="sortable" @click="setSortKey('matter')">
+                <th class="sortable col-content" @click="setSortKey('matter')">
                   事项内容<span class="sort-arrow">{{ sortArrow('matter') }}</span>
                 </th>
-                <th class="sortable" @click="setSortKey('matterDelete')">
+                <th class="col-repeat">重复</th>
+                <th class="sortable col-status" @click="setSortKey('matterDelete')">
                   状态<span class="sort-arrow">{{ sortArrow('matterDelete') }}</span>
                 </th>
-                <th>操作</th>
+                <th class="col-actions">操作</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="filteredList.length === 0">
-                <td colspan="6" style="text-align:center;padding:40px;color:#999;">
-                  暂无事项数据
-                </td>
+                <td colspan="7" class="table-empty">暂无事项数据</td>
               </tr>
               <tr v-for="item in pagedList" :key="item.matterId" class="clickable-row"
                 @click="onRowClick(item.matterId)"
@@ -93,38 +137,40 @@
                 @touchend="cancelLongPress"
                 @touchmove="cancelLongPress">
                 <td class="col-checkbox" @click.stop><input type="checkbox" :checked="selectedIds.has(item.matterId)" @change="toggleSelect(item.matterId)" /></td>
-                <td>{{ item.ctName }}</td>
-                <td>{{ formatTime(item.matterTime) }}</td>
-                <td>
-                  <span class="matter-text-cell">{{ item.matter }}</span>
-                  <span v-if="item.repeatType && item.repeatType !== 'none' && item.repeatType !== 'null'" class="repeat-badge">{{ repeatLabel(item.repeatType) }}</span>
+                <td class="col-contact">
+                  <span class="contact-name-cell">{{ item.ctName }}</span>
                 </td>
-                <td>
+                <td class="col-time">
+                  <span class="time-cell">{{ formatTime(item.matterTime) }}</span>
+                </td>
+                <td class="col-content">
+                  <span class="content-cell" :title="item.matter">{{ item.matter }}</span>
+                </td>
+                <td class="col-repeat">
+                  <span v-if="item.repeatType && item.repeatType !== 'none' && item.repeatType !== 'null'" class="repeat-badge-sm">{{ repeatLabel(item.repeatType) }}</span>
+                  <span v-else class="cell-empty">-</span>
+                </td>
+                <td class="col-status">
                   <span v-if="item.matterDelete === 0" class="badge badge-pending">待完成</span>
                   <span v-else-if="item.matterDelete === 1" class="badge badge-cancelled">已取消</span>
                   <span v-else-if="item.matterDelete === 2" class="badge badge-done">已完成</span>
                 </td>
-                <td @click.stop>
+                <td class="col-actions" @click.stop>
                   <div class="table-actions">
-                    <button
-                      class="btn btn-primary btn-sm table-btn btn-detail"
-                      @click="viewDetail(item.matterId)"
-                    ><span v-html="$icons.detail"></span><span class="btn-text">详情</span></button>
-                    <button
-                      v-if="item.matterDelete === 0"
-                      class="btn btn-success btn-sm table-btn"
-                      @click="completeMatter(item.matterId)"
-                    ><span v-html="$icons.complete"></span><span class="btn-text">完成</span></button>
-                    <button
-                      v-if="item.matterDelete === 0"
-                      class="btn btn-danger btn-sm table-btn"
-                      @click="cancelMatter(item.matterId)"
-                    ><span v-html="$icons.cancel"></span><span class="btn-text">取消</span></button>
-                    <button
-                      v-if="item.matterDelete !== 0"
-                      class="btn btn-danger btn-sm table-btn"
-                      @click="hardDeleteMatter(item.matterId)"
-                    ><span v-html="$icons.trash"></span><span class="btn-text">删除</span></button>
+                    <button class="btn btn-primary btn-sm table-btn" @click="viewDetail(item.matterId)">
+                      <span v-html="$icons.detail"></span><span class="btn-text">详情</span>
+                    </button>
+                    <template v-if="item.matterDelete === 0">
+                      <button class="btn btn-success btn-sm table-btn" @click="completeMatter(item.matterId)">
+                        <span v-html="$icons.complete"></span><span class="btn-text">完成</span>
+                      </button>
+                      <button class="btn btn-danger btn-sm table-btn" @click="cancelMatter(item.matterId)">
+                        <span v-html="$icons.cancel"></span><span class="btn-text">取消</span>
+                      </button>
+                    </template>
+                    <button v-if="item.matterDelete !== 0" class="btn btn-danger btn-sm table-btn" @click="hardDeleteMatter(item.matterId)">
+                      <span v-html="$icons.trash"></span><span class="btn-text">删除</span>
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -133,7 +179,7 @@
         </div>
 
         <!-- 手机端：卡片列表视图（列表模式） -->
-        <div v-if="isMobile && viewMode === 'list'" class="mobile-card-list">
+        <div v-if="isMobile" class="mobile-card-list">
           <div v-if="pagedList.length === 0" class="mobile-empty">暂无事项数据</div>
           <div
             v-for="item in pagedList"
@@ -183,8 +229,8 @@
             </div>
           </div>
         </div>
-        <!-- 分页（列表模式） -->
-        <div class="pagination" v-if="viewMode === 'list' && pagedList.length > 0">
+        <!-- 分页 -->
+        <div class="pagination" v-if="pagedList.length > 0">
           <span class="pagination-info">共 {{ totalCount }} 条</span>
           <div class="pagination-controls">
             <select v-if="!searchKeyword.trim()" v-model="pageSize" class="pagination-select" @change="onPageSizeChange">
@@ -204,104 +250,6 @@
               <button :disabled="currentPage >= totalPage" @click="changePage(currentPage + 1)">下一页</button>
               <span class="page-info">{{ currentPage }} / {{ totalPage }} 页</span>
             </template>
-          </div>
-        </div>
-      </div>
-
-      <!-- ========== 时间线视图（桌面 + 手机共用） ========== -->
-      <div v-if="viewMode === 'timeline'" class="timeline-container">
-        <!-- 时间线统计 -->
-        <div class="timeline-stats" v-if="timelineGroups.length > 0">
-          共 <strong>{{ timelineTotal }}</strong> 条事项记录
-        </div>
-
-        <!-- 空状态 -->
-        <div v-if="timelineGroups.length === 0" class="timeline-empty">
-          <div class="empty-icon">
-            <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3">
-              <circle cx="12" cy="12" r="10"/>
-              <polyline points="12 6 12 12 16 14"/>
-            </svg>
-          </div>
-          <p>{{ ctId ? '该联系人暂无事项记录' : '暂无事项记录' }}</p>
-        </div>
-
-        <!-- 时间线主体 -->
-        <div v-else class="timeline-body">
-          <div v-for="(dayGroup, di) in timelineGroups" :key="di" class="timeline-day-group">
-            <!-- 日期分隔标题 -->
-            <div class="timeline-date-header">
-              <span class="timeline-date-badge">{{ formatDateHeader(dayGroup.date) }}</span>
-              <span class="timeline-date-count">{{ dayGroup.items.length }} 项</span>
-            </div>
-
-            <!-- 该日期下的时间线项 -->
-            <div class="timeline-items">
-              <div
-                v-for="(item, ii) in dayGroup.items"
-                :key="item.matterId"
-                class="timeline-item"
-                :class="{
-                  'status-pending': item.matterDelete === 0,
-                  'status-cancelled': item.matterDelete === 1,
-                  'status-done': item.matterDelete === 2
-                }"
-              >
-                <!-- 时间线连接线和节点 -->
-                <div class="tl-line-col">
-                  <div class="tl-dot" :class="{
-                    'dot-pending': item.matterDelete === 0,
-                    'dot-cancelled': item.matterDelete === 1,
-                    'dot-done': item.matterDelete === 2
-                  }"></div>
-                  <div v-if="!(di === timelineGroups.length - 1 && ii === dayGroup.items.length - 1)" class="tl-line"></div>
-                </div>
-
-                <!-- 内容卡片 -->
-                <div class="tl-card" @click="viewDetail(item.matterId)">
-                  <div class="tl-card-header">
-                    <span class="tl-time">{{ formatTimelineTime(item.matterTime) }}</span>
-                    <span v-if="!ctId && item.ctName" class="tl-contact-name">{{ item.ctName }}</span>
-                    <span v-if="item.repeatType && item.repeatType !== 'none' && item.repeatType !== 'null'" class="repeat-badge">{{ repeatLabel(item.repeatType) }}</span>
-                    <span v-if="item.matterDelete === 0" class="badge badge-pending">待完成</span>
-                    <span v-else-if="item.matterDelete === 1" class="badge badge-cancelled">已取消</span>
-                    <span v-else-if="item.matterDelete === 2" class="badge badge-done">已完成</span>
-                  </div>
-                  <div class="tl-card-body">
-                    <p class="tl-matter-text">{{ item.matter }}<span v-if="item.recurringInstance" class="recurring-icon" title="重复展开">↻</span></p>
-                  </div>
-                  <div class="tl-card-actions" @click.stop>
-                    <button class="btn btn-sm btn-outline" @click="viewDetail(item.matterId)" title="查看详情">
-                      <span v-html="$icons.detail"></span> 详情
-                    </button>
-                    <button
-                      v-if="item.matterDelete === 0"
-                      class="btn btn-sm btn-success"
-                      @click="completeMatter(item.matterId)"
-                      title="标记完成"
-                    >
-                      <span v-html="$icons.complete"></span> 完成
-                    </button>
-                    <button
-                      v-if="item.matterDelete === 0"
-                      class="btn btn-sm btn-warning"
-                      @click="cancelMatter(item.matterId)"
-                      title="取消事项"
-                    >
-                      <span v-html="$icons.cancel"></span> 取消
-                    </button>
-                    <button
-                      v-if="item.matterDelete !== 0"
-                      class="btn btn-sm btn-danger"
-                      @click="hardDeleteMatter(item.matterId)"
-                      title="删除"
-                    >
-                      <span v-html="$icons.trash"></span> 删除
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -330,6 +278,7 @@ export default {
       searchTimer: null,
       searchResults: [],
       statusFilter: 0,
+      repeatFilter: '',
       currentPage: 1,
       pageSize: 10,
       totalPage: 0,
@@ -338,46 +287,12 @@ export default {
       sortAsc: true,
       selectedIds: new Set(),
       isMobile: window.innerWidth < 768,
-      multiSelectMode: false,
-      // 时间线模式
-      viewMode: 'list'
+      multiSelectMode: false
     }
   },
   computed: {
-    /** 时间线分组数据（按日期分组、时间倒序） */
-    timelineGroups() {
-      const grouped = {}
-      let items = this.searchKeyword.trim()
-        ? [...(this.searchResults || [])]
-        : [...this.matterList]
-      if (items.length === 0) return []
-      items.sort((a, b) => {
-        const ta = a.matterTime || ''
-        const tb = b.matterTime || ''
-        return tb.localeCompare(ta)
-      })
-      for (const item of items) {
-        let dateKey = item.matterTime
-        if (dateKey && dateKey.length >= 10) {
-          dateKey = dateKey.substring(0, 10)
-        } else {
-          dateKey = '未知日期'
-        }
-        if (!grouped[dateKey]) grouped[dateKey] = []
-        grouped[dateKey].push(item)
-      }
-      const sortedDates = Object.keys(grouped).sort((a, b) => {
-        if (a === '未知日期') return 1
-        if (b === '未知日期') return -1
-        return b.localeCompare(a)
-      })
-      return sortedDates.map(date => ({ date, items: grouped[date] }))
-    },
-    timelineTotal() {
-      return this.timelineGroups.reduce((sum, g) => sum + g.items.length, 0)
-    },
     allSelected() {
-      const visibleList = this.viewMode === 'timeline' ? this.filteredList : this.pagedList
+      const visibleList = this.pagedList
       return visibleList.length > 0 && visibleList.every(m => this.selectedIds.has(m.matterId))
     },
     selectedCount() { return this.selectedIds.size },
@@ -400,6 +315,14 @@ export default {
       } else {
         list = [...this.matterList]
       }
+      // 按重复类型筛选
+      if (this.repeatFilter !== '') {
+        if (this.repeatFilter === 'none') {
+          list = list.filter(item => !item.repeatType || item.repeatType === 'none' || item.repeatType === 'null')
+        } else {
+          list = list.filter(item => item.repeatType === this.repeatFilter)
+        }
+      }
       // 排序
       list.sort((a, b) => {
         let cmp = 0
@@ -417,9 +340,8 @@ export default {
       })
       return list
     },
-    /** 分页后的列表（列表模式使用，时间线模式不分页） */
+    /** 分页后的列表 */
     pagedList() {
-      if (this.viewMode === 'timeline') return this.filteredList
       const list = this.filteredList
       this.totalCount = list.length
       if (this.pageSize === -1) {
@@ -453,12 +375,11 @@ export default {
     }
     if (this.isMobile) this.pageSize = -1
     this.ctId = this.$route.query.ctId || ''
-    this.viewMode = this.$route.query.viewMode === 'timeline' ? 'timeline' : 'list'
     this.loadMatters()
     window.addEventListener('resize', this.handleResize)
   },
   mounted() {
-    this.updateSearchPlaceholder()
+    this.$nextTick(() => this.updateSearchPlaceholder())
   },
   beforeUnmount() {
     window.removeEventListener('resize', this.handleResize)
@@ -478,9 +399,7 @@ export default {
       this.currentPage = 1
       try {
         let res
-        // 时间线模式：始终加载全部状态
-        const effectiveFilter = this.viewMode === 'timeline' ? -1 : this.statusFilter
-        if (effectiveFilter === -1) {
+        if (this.statusFilter === -1) {
           // 加载全部状态，分三次请求
           this.matterList = []
           const statuses = [0, 1, 2]
@@ -494,71 +413,17 @@ export default {
           }
         } else {
           res = this.ctId
-            ? await api.getMattersByContact(this.ctId, effectiveFilter)
-            : await api.getMattersByUser(this.userId, effectiveFilter)
+            ? await api.getMattersByContact(this.ctId, this.statusFilter)
+            : await api.getMattersByUser(this.userId, this.statusFilter)
           if (res.code === 200) {
             this.matterList = res.data || []
           }
-        }
-        // 时间线模式：展开重复事项
-        if (this.viewMode === 'timeline') {
-          this.matterList = this.expandRecurringMatters(this.matterList)
         }
       } catch (e) {
         console.error('加载事项失败:', e)
       }
     },
 
-    /**
-     * 展开重复事项，为待完成的重复事项生成虚拟实例
-     * 展开范围：从原始日期到今日+30天，受 repeatEnd 限制
-     */
-    expandRecurringMatters(list) {
-      const result = []
-      const now = new Date()
-      const maxEnd = new Date(now)
-      maxEnd.setDate(maxEnd.getDate() + 30) // 最多展开到未来30天
-
-      for (const m of list) {
-        result.push(m) // 保留原始事项
-        const repeatType = m.repeatType
-        if (!repeatType || repeatType === 'none' || repeatType === 'null') continue
-        // 仅展开待完成事项
-        if (m.matterDelete !== 0) continue
-        if (!m.matterTime || m.matterTime.length < 10) continue
-
-        const startDate = new Date(m.matterTime.substring(0, 10))
-        const repeatEnd = m.repeatEnd ? new Date(m.repeatEnd.substring(0, 10)) : null
-        const effectiveEnd = repeatEnd && repeatEnd < maxEnd ? repeatEnd : maxEnd
-
-        const timePart = m.matterTime.length >= 11 ? m.matterTime.substring(11) : '00:00:00'
-        let cursor = new Date(startDate)
-        let step = 0
-        const maxSteps = 400
-
-        while (step++ < maxSteps) {
-          let next = null
-          switch (repeatType) {
-            case 'daily': next = new Date(cursor); next.setDate(next.getDate() + 1); break
-            case 'weekly': next = new Date(cursor); next.setDate(next.getDate() + 7); break
-            case 'monthly': next = new Date(cursor); next.setMonth(next.getMonth() + 1); break
-            case 'yearly': next = new Date(cursor); next.setFullYear(next.getFullYear() + 1); break
-            default: next = null
-          }
-          if (!next || next > effectiveEnd) break
-          cursor = next
-          const y = cursor.getFullYear()
-          const mo = String(cursor.getMonth() + 1).padStart(2, '0')
-          const d = String(cursor.getDate()).padStart(2, '0')
-          result.push({
-            ...m,
-            matterTime: `${y}-${mo}-${d} ${timePart}`,
-            recurringInstance: true
-          })
-        }
-      }
-      return result
-    },
     onSearchFocus() {
       this.searchFocused = true
     },
@@ -639,7 +504,7 @@ export default {
       }
     },
     toggleSelectAll(e) {
-      const target = this.viewMode === 'timeline' ? this.filteredList : this.pagedList
+      const target = this.pagedList
       if (e.target.checked) target.forEach(m => this.selectedIds.add(m.matterId))
       else this.selectedIds.clear()
       this.selectedIds = new Set(this.selectedIds)
@@ -756,40 +621,10 @@ export default {
       const map = { daily: '每天', weekly: '每周', monthly: '每月', yearly: '每年' }
       return map[type] || type
     },
-    /** 切换视图模式（列表 / 时间线） */
-    switchViewMode(mode) {
-      if (this.viewMode === mode) return
-      this.viewMode = mode
-      this.selectedIds.clear()
-      this.selectedIds = new Set(this.selectedIds)
-      this.loadMatters()
-    },
-    /** 时间线：格式化日期头部（今天/昨天/N天前/完整日期） */
-    formatDateHeader(dateStr) {
-      if (!dateStr || dateStr === '未知日期') return '未知日期'
-      const d = new Date(dateStr)
-      const now = new Date()
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-      const target = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-      const diffDays = Math.floor((today - target) / (1000 * 60 * 60 * 24))
-
-      if (diffDays === 0) return '今天'
-      if (diffDays === 1) return '昨天'
-      if (diffDays === -1) return '明天'
-      if (diffDays > 0 && diffDays < 7) return `${diffDays}天前`
-
-      const year = d.getFullYear()
-      const month = String(d.getMonth() + 1).padStart(2, '0')
-      const day = String(d.getDate()).padStart(2, '0')
-      const weekdays = ['日', '一', '二', '三', '四', '五', '六']
-      const weekday = weekdays[d.getDay()]
-      return `${year}年${month}月${day}日 周${weekday}`
-    },
-    /** 时间线：格式化时间（仅显示 HH:mm） */
-    formatTimelineTime(timeStr) {
-      if (!timeStr) return ''
-      if (timeStr.length >= 16) return timeStr.substring(11, 16)
-      return timeStr
+    goTimeline() {
+      const query = {}
+      if (this.ctId) query.ctId = this.ctId
+      this.$router.push({ path: '/MatterTimeline', query })
     },
     goAddMatter() {
       const query = {}
@@ -849,10 +684,147 @@ export default {
 </script>
 
 <style scoped>
+/* 液态玻璃：搜索栏未触发时消除间隙，触发后增加与取消按钮的间距 */
+.theme-liquid-glass .lg-search-area {
+  gap: 0;
+}
+.theme-liquid-glass .lg-search-area:has(.lg-search-cancel.visible) {
+  gap: 10px;
+}
+
+/* 功能行：筛选 + 操作按钮 */
+.search-controls-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* 搜索框撑满容器（参考 ContactList） */
+.search-bar .form-input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 13px;
+  height: 34px;
+  box-sizing: border-box;
+}
+
 /* --- 手机模式：默认隐藏多选列，长按后显示 --- */
 @media (max-width: 767px) {
   .col-checkbox { display: none; }
   .multi-select-active .col-checkbox { display: table-cell; }
+}
+
+/* --- 多选列紧凑间距 --- */
+th.col-checkbox,
+td.col-checkbox {
+  width: 38px;
+  min-width: 38px;
+  padding: 0 6px;
+  text-align: center;
+}
+td.col-checkbox input[type="checkbox"],
+th.col-checkbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--theme-primary, #1a73e8);
+}
+
+/* --- 桌面端表格列宽与布局优化 --- */
+@media (min-width: 768px) {
+  .col-contact { width: 11%; }
+  .col-time { width: 13%; }
+  .col-content { width: 34%; }
+  .col-repeat { width: 7%; }
+  .col-status { width: 8%; }
+  .col-actions { width: 23%; min-width: 195px; }
+
+  .table-container table th,
+  .table-container table td {
+    padding: 10px 12px;
+    font-size: 13.5px;
+  }
+
+  .table-empty {
+    text-align: center;
+    padding: 48px 16px !important;
+    color: #999;
+    font-size: 14px;
+  }
+
+  /* 联系人名称 */
+  .contact-name-cell {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+  }
+
+  /* 时间列 */
+  .time-cell {
+    font-size: 12.5px;
+    color: var(--text-secondary, #666);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 事项内容列 */
+  .content-cell {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+    line-height: 1.4;
+  }
+
+  /* 重复标签小号版 */
+  .repeat-badge-sm {
+    display: inline-block;
+    font-size: 11.5px;
+    padding: 3px 7px;
+    border-radius: 0;
+    background: var(--theme-primary, #1a73e8);
+    color: #fff;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  /* 空值占位 */
+  .cell-empty {
+    color: #ccc;
+    font-size: 12.5px;
+  }
+
+  /* 操作按钮区 */
+  .table-actions {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  .table-btn {
+    font-size: 12.5px;
+    padding: 5px 10px;
+    gap: 3px;
+    white-space: nowrap;
+    height: 34px;
+  }
+  .table-btn .btn-text {
+    font-size: 12.5px;
+  }
+
+  /* 排序箭头 */
+  .sort-arrow {
+    font-size: 10px;
+    margin-left: 2px;
+    color: var(--theme-primary, #1a73e8);
+  }
 }
 
 /* 可排序表头 */
@@ -910,9 +882,95 @@ export default {
   color: #555;
 }
 
+/* ============================================
+   手机端：两行工具栏
+   第一行：搜索栏 + 三个特型按钮（时间线/日历/添加）
+   第二行：状态 / 排序 / 升序（均匀分布，类黑名单风格）
+   ============================================ */
+.mobile-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+/* 第一行：搜索 + 三个特型按钮 */
+.mobile-search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* 第一行辅助按钮（时间线、日历、添加，仅图标）*/
+.mobile-top-btn {
+  flex-shrink: 0;
+  height: 38px;
+  min-width: 40px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mobile-top-btn:deep(svg) {
+  width: 18px !important;
+  height: 18px !important;
+  display: block;
+}
+
+/* 搜索框高度 */
+.mobile-toolbar .metro-search-input {
+  height: 38px !important;
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+  font-size: 13px !important;
+  line-height: normal !important;
+}
+
+/* 液态玻璃：消除默认 gap，触发后增加间距 */
+.mobile-toolbar .lg-search-area {
+  gap: 0;
+}
+.mobile-toolbar .lg-search-area:has(.lg-search-cancel.visible) {
+  gap: 10px;
+}
+.mobile-toolbar .lg-search-cancel {
+  height: 38px !important;
+}
+
+/* 第二行：控件均匀分布（3 项） */
+.mobile-filter-row {
+  display: flex;
+  gap: 4px;
+}
+
+.mobile-filter-item {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  font-size: 12px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+  box-sizing: border-box;
+  text-align: center;
+  text-align-last: center;
+  white-space: nowrap;
+}
+
+/* 按钮缩小内边距以适应更多项 */
+.mobile-filter-item.btn {
+  padding-left: 4px;
+  padding-right: 4px;
+  gap: 2px;
+}
+.mobile-filter-item.btn span {
+  font-size: 12px;
+}
+
 /* 搜索栏：输入框、下拉、按钮统一高度 */
 .search-bar .form-input,
-.search-bar .form-select {
+.search-bar .form-select,
+.search-bar .btn-sm {
   padding-top: 5px;
   padding-bottom: 5px;
   font-size: 13px;
@@ -935,6 +993,7 @@ export default {
 
 .table-btn {
   gap: 3px;
+  height: 34px;
 }
 
 .table-btn .btn-text {
@@ -1255,7 +1314,8 @@ export default {
 }
 
 /* 液态玻璃 — 半透明毛玻璃重复标签（圆角） */
-:root.theme-liquid-glass .repeat-badge {
+:root.theme-liquid-glass .repeat-badge,
+:root.theme-liquid-glass .repeat-badge-sm {
   border-radius: 12px;
   background: rgba(255,255,255,0.5);
   backdrop-filter: blur(8px);
@@ -1263,7 +1323,8 @@ export default {
   color: var(--text-primary);
   box-shadow: 0 2px 12px rgba(0,0,0,0.08);
 }
-:root.theme-liquid-glass.dark-mode .repeat-badge {
+:root.theme-liquid-glass.dark-mode .repeat-badge,
+:root.theme-liquid-glass.dark-mode .repeat-badge-sm {
   background: rgba(255,255,255,0.12);
   color: #fff;
   box-shadow: 0 2px 12px rgba(0,0,0,0.3);
@@ -1287,185 +1348,5 @@ export default {
 .mm-body .repeat-badge {
   margin-left: 0;
   margin-right: 6px;
-}
-
-/* ============================================
-   时间线视图样式
-   ============================================ */
-
-/* 视图切换按钮组 */
-.view-mode-toggle {
-  display: flex;
-  gap: 2px;
-  flex-shrink: 0;
-}
-.view-mode-toggle .btn {
-  gap: 4px;
-  padding: 4px 10px;
-  font-size: 12px;
-}
-
-/* 时间线容器 */
-.timeline-container {
-  margin-top: 12px;
-}
-
-/* 时间线统计 */
-.timeline-stats {
-  font-size: 13px;
-  color: var(--text-muted);
-  margin-bottom: 16px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-light);
-}
-
-/* 空状态 */
-.timeline-empty {
-  text-align: center;
-  padding: 60px 20px;
-  color: var(--text-muted);
-}
-.timeline-empty p {
-  margin: 16px 0;
-  font-size: 15px;
-}
-
-/* 日期分组 */
-.timeline-day-group {
-  margin-bottom: 24px;
-}
-.timeline-date-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-light);
-}
-.timeline-date-badge {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--theme-primary);
-}
-.timeline-date-count {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-/* 时间线项目（垂直时间轴） */
-.timeline-items {
-  position: relative;
-}
-.timeline-item {
-  display: flex;
-  gap: 16px;
-  margin-bottom: 4px;
-}
-
-/* 时间线列（竖线和圆点） */
-.tl-line-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 24px;
-  flex-shrink: 0;
-  padding-top: 6px;
-}
-.tl-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2.5px solid;
-  background: var(--bg-card);
-  z-index: 1;
-  flex-shrink: 0;
-  transition: background 0.3s, border-color 0.3s;
-}
-.dot-pending { border-color: var(--theme-primary, #0078D4); }
-.dot-cancelled { border-color: #f39c12; }
-.dot-done { border-color: #27ae60; }
-.tl-line {
-  width: 2px;
-  flex: 1;
-  min-height: 20px;
-  background: var(--border-light);
-}
-
-/* 内容卡片 */
-.tl-card {
-  flex: 1;
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  padding: 12px 16px;
-  margin-bottom: 12px;
-  cursor: pointer;
-  transition: background 0.3s, border-color 0.3s, box-shadow 0.2s;
-}
-.tl-card:hover {
-  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-}
-.tl-card-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 6px;
-}
-.tl-time {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-.tl-contact-name {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--theme-primary);
-  padding: 0 6px;
-  background: var(--bg-card-alt);
-  line-height: 20px;
-}
-.tl-card-body {
-  margin-bottom: 8px;
-}
-.tl-matter-text {
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--text-primary);
-  word-break: break-word;
-  margin: 0;
-}
-.tl-card-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-/* 状态样式 */
-.status-cancelled .tl-card {
-  opacity: 0.65;
-}
-.status-cancelled .tl-matter-text,
-.status-done .tl-matter-text {
-  text-decoration: line-through;
-}
-
-/* 徽章 */
-.badge { font-size: 11px; padding: 0 8px; line-height: 20px; display: inline-block; }
-.badge-pending { background: var(--theme-primary, #0078D4); color: #fff; }
-.badge-cancelled { background: #f39c12; color: #fff; }
-.badge-done { background: #27ae60; color: #fff; }
-
-/* 移动端适配 */
-@media (max-width: 768px) {
-  .tl-card {
-    padding: 10px 12px;
-  }
-  .tl-card-actions .btn .btn-text {
-    display: none;
-  }
-  .view-mode-toggle .btn-text {
-    display: none !important;
-  }
 }
 </style>

@@ -2,7 +2,7 @@
   <div class="quick-actions-widget" ref="widgetRef" @click="onWidgetClick">
     <div class="section-title">
       <span>快捷操作</span>
-      <button class="btn btn-sm btn-outline" @click.stop="openFolder">全部</button>
+      <button class="btn btn-sm btn-outline" @click.stop="openFolder">更多</button>
     </div>
     <div class="quick-actions-row" ref="gridRef" :style="gridStyle">
       <button
@@ -23,6 +23,7 @@
           <div
             class="folder-card"
             :class="{ 'lg-glass-folder': themeStore.themeMode === 'liquidGlass' }"
+            :style="folderOriginStyle"
             ref="folderCardRef"
             @click.stop
           >
@@ -75,7 +76,8 @@ export default {
       availableHeight: 0,
       titleHeight: 0,
       resizeObserver: null,
-      folderOpen: false
+      folderOpen: false,
+      folderOriginStyle: {}
     }
   },
   computed: {
@@ -164,12 +166,36 @@ export default {
     onWidgetClick(e) {
       if (this.hiddenCount > 0 && !this.folderOpen) {
         e.stopPropagation()
-        this.openFolder()
+        this.openFolder(e)
       }
     },
-    openFolder() {
+    openFolder(e) {
+      // 重置旧的 origin 样式，防止上一次打开的值污染本次动画起始点
+      this.folderOriginStyle = {}
       this.folderOpen = true
+      // 使用小组件卡片的中心作为缩放动画起始点，而非按钮点击位置
+      const widgetEl = this.$refs.widgetRef
+      if (widgetEl) {
+        const rect = widgetEl.getBoundingClientRect()
+        this._captureOrigin(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      }
       document.addEventListener('click', this.onDocumentClick)
+    },
+    _captureOrigin(cx, cy) {
+      // 使用 requestAnimationFrame 替代 $nextTick，确保在浏览器绘制前设置 transform-origin
+      this.$nextTick(() => {
+        requestAnimationFrame(() => {
+          const card = this.$refs.folderCardRef
+          if (!card) return
+          const rect = card.getBoundingClientRect()
+          const ox = ((cx - rect.left) / rect.width * 100).toFixed(2)
+          const oy = ((cy - rect.top) / rect.height * 100).toFixed(2)
+          this.folderOriginStyle = {
+            '--folder-origin-x': ox + '%',
+            '--folder-origin-y': oy + '%'
+          }
+        })
+      })
     },
     closeFolder() {
       this.folderOpen = false
@@ -281,24 +307,75 @@ export default {
   -webkit-backdrop-filter: blur(4px);
 }
 .folder-card {
-  background: var(--bg-card, #fff);
-  border-radius: 20px;
-  padding: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  padding: 16px 20px;
   min-width: 280px;
   max-width: 460px;
   width: 90vw;
-  box-shadow:
-    0 20px 60px rgba(0, 0, 0, 0.25),
-    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
   animation: folder-in 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   max-height: 80vh;
   overflow-y: auto;
 }
 .folder-card.lg-glass-folder {
-  background: rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  position: relative;
+  background: rgba(255,255,255,calc(0.58 * var(--glass-opacity-scale)));
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  border-radius: 28px !important;
+  border: 1px solid transparent !important;
+  background-clip: padding-box;
+  overflow: visible;
+  box-shadow:
+    0 8px 56px rgba(0,0,0,0.06),
+    0 2px 8px rgba(0,0,0,0.03),
+    inset 0 1px 0 rgba(255,255,255,0.95),
+    inset 1px 0 0 rgba(255,255,255,0.45),
+    inset 0 -1px 0 rgba(0,0,0,0.03),
+    inset -1px 0 0 rgba(0,0,0,0.015);
+  transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1),
+              box-shadow 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transform: translateZ(0);
+  will-change: transform;
+}
+.folder-card.lg-glass-folder > * {
+  position: relative;
+  z-index: 2;
+}
+.folder-card.lg-glass-folder::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  padding: 1px;
+  background: linear-gradient(140deg,
+    rgba(255,255,255,0.75) 0%,
+    rgba(255,255,255,0.35) 20%,
+    rgba(255,255,255,0.06) 45%,
+    rgba(0,0,0,0.04) 70%,
+    rgba(0,0,0,0.1) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+.folder-card.lg-glass-folder::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: 8%;
+  width: 50%;
+  height: 80%;
+  background: radial-gradient(ellipse at center,
+    rgba(255,255,255,0.3) 0%,
+    rgba(255,255,255,0.08) 35%,
+    transparent 65%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  transform: rotate(-6deg);
 }
 .folder-header {
   display: flex;
@@ -306,7 +383,6 @@ export default {
   justify-content: space-between;
   margin-bottom: 18px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.08));
 }
 .folder-title {
   font-size: 17px;
@@ -424,15 +500,40 @@ export default {
 /* 暗色模式 - 文件夹卡片 */
 .dark-mode .folder-card {
   background: var(--bg-card, #1e1e2e) !important;
-  box-shadow:
-    0 20px 60px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(255, 255, 255, 0.04) inset !important;
+  border-color: var(--border-light) !important;
 }
 .dark-mode .folder-card.lg-glass-folder {
-  background: rgba(30, 30, 46, 0.72) !important;
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  position: relative;
+  background: rgba(24,24,28,calc(0.55 * var(--glass-opacity-scale))) !important;
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  border-radius: 28px !important;
+  border: 1px solid transparent !important;
+  background-clip: padding-box;
+  overflow: visible;
+  box-shadow:
+    0 8px 48px rgba(0,0,0,0.4),
+    0 2px 8px rgba(0,0,0,0.25),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 1px 0 0 rgba(255,255,255,0.02),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    inset -1px 0 0 rgba(0,0,0,0.25);
+  transform: translateZ(0);
+  will-change: transform;
+}
+.dark-mode .folder-card.lg-glass-folder::before {
+  background: linear-gradient(140deg,
+    rgba(255,255,255,0.1) 0%,
+    rgba(255,255,255,0.04) 20%,
+    rgba(255,255,255,0.01) 45%,
+    rgba(0,0,0,0.3) 70%,
+    rgba(0,0,0,0.5) 100%);
+}
+.dark-mode .folder-card.lg-glass-folder::after {
+  background: radial-gradient(ellipse at center,
+    rgba(255,255,255,0.05) 0%,
+    rgba(255,255,255,0.015) 35%,
+    transparent 65%);
 }
 .dark-mode .folder-title {
   color: var(--text-primary, #e4e4e7) !important;
@@ -446,14 +547,112 @@ export default {
 
 /* 液态玻璃 - 文件夹卡片 */
 .theme-liquid-glass .folder-card.lg-glass-folder {
-  background: rgba(255, 255, 255, 0.55) !important;
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  position: relative;
+  background: rgba(255,255,255,calc(0.58 * var(--glass-opacity-scale))) !important;
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  border-radius: 28px !important;
+  border: 1px solid transparent !important;
+  background-clip: padding-box;
+  overflow: visible;
+  box-shadow:
+    0 8px 56px rgba(0,0,0,0.06),
+    0 2px 8px rgba(0,0,0,0.03),
+    inset 0 1px 0 rgba(255,255,255,0.95),
+    inset 1px 0 0 rgba(255,255,255,0.45),
+    inset 0 -1px 0 rgba(0,0,0,0.03),
+    inset -1px 0 0 rgba(0,0,0,0.015);
+  transform: translateZ(0);
+  will-change: transform;
+}
+.theme-liquid-glass .folder-card.lg-glass-folder::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  padding: 1px;
+  background: linear-gradient(140deg,
+    rgba(255,255,255,0.75) 0%,
+    rgba(255,255,255,0.35) 20%,
+    rgba(255,255,255,0.06) 45%,
+    rgba(0,0,0,0.04) 70%,
+    rgba(0,0,0,0.1) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+.theme-liquid-glass .folder-card.lg-glass-folder::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: 8%;
+  width: 50%;
+  height: 80%;
+  background: radial-gradient(ellipse at center,
+    rgba(255,255,255,0.3) 0%,
+    rgba(255,255,255,0.08) 35%,
+    transparent 65%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  transform: rotate(-6deg);
 }
 .dark-mode.theme-liquid-glass .folder-card.lg-glass-folder {
-  background: rgba(30, 30, 46, 0.72) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  position: relative;
+  background: rgba(24,24,28,calc(0.55 * var(--glass-opacity-scale))) !important;
+  backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(44px * var(--glass-blur-scale)));
+  border-radius: 28px !important;
+  border: 1px solid transparent !important;
+  background-clip: padding-box;
+  overflow: visible;
+  box-shadow:
+    0 8px 48px rgba(0,0,0,0.4),
+    0 2px 8px rgba(0,0,0,0.25),
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 1px 0 0 rgba(255,255,255,0.02),
+    inset 0 -1px 0 rgba(0,0,0,0.35),
+    inset -1px 0 0 rgba(0,0,0,0.25);
+  transform: translateZ(0);
+  will-change: transform;
+}
+.dark-mode.theme-liquid-glass .folder-card.lg-glass-folder::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  padding: 1px;
+  background: linear-gradient(140deg,
+    rgba(255,255,255,0.1) 0%,
+    rgba(255,255,255,0.04) 20%,
+    rgba(255,255,255,0.01) 45%,
+    rgba(0,0,0,0.3) 70%,
+    rgba(0,0,0,0.5) 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 1;
+}
+.dark-mode.theme-liquid-glass .folder-card.lg-glass-folder::after {
+  content: '';
+  position: absolute;
+  top: -25%;
+  left: 8%;
+  width: 50%;
+  height: 80%;
+  background: radial-gradient(ellipse at center,
+    rgba(255,255,255,0.05) 0%,
+    rgba(255,255,255,0.015) 35%,
+    transparent 65%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  transform: rotate(-6deg);
 }
 
 /* ── Metro 主题：文件夹 ── */
