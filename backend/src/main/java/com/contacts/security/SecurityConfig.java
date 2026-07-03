@@ -39,8 +39,8 @@ public class SecurityConfig {
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             // 配置路径权限
             .authorizeRequests(auth -> auth
-                // 登录 & 注册 -> 公开
-                .antMatchers("/api/user/login", "/api/user/register").permitAll()
+                // 登录 & 注册 & 用户检查 -> 公开
+                .antMatchers("/api/user/login", "/api/user/register", "/api/user/check").permitAll()
                 // 其他所有 /api/** 请求需要认证
                 .antMatchers("/api/**").authenticated()
                 // 非 API 路径放行（静态资源等）

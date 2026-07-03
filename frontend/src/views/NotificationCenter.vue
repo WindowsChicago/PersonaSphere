@@ -206,10 +206,14 @@ export default {
     },
     calcDays(timeStr) {
       if (!timeStr) return 99
+      // 提取事项日期（仅日期部分，忽略具体时间）
       const target = new Date(timeStr.replace(' ', 'T'))
-      const now = new Date()
-      const diff = target - now
-      return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)))
+      const td = new Date(target.getFullYear(), target.getMonth(), target.getDate())
+      // 今天日期（仅日期部分）
+      const today = new Date()
+      const tdToday = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+      const diff = td - tdToday
+      return Math.max(0, Math.round(diff / (1000 * 60 * 60 * 24)))
     },
     formatTimeHM(timeStr) {
       if (!timeStr) return ''

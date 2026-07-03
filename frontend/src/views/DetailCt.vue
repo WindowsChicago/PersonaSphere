@@ -387,11 +387,13 @@ export default {
         return
       }
       this.avatarFile = file
+      this.avatarPreview = ''
       const reader = new FileReader()
       reader.onload = (event) => {
         this.avatarPreview = event.target.result
       }
       reader.readAsDataURL(file)
+      detailFormState.isDirty = true
     },
     validate() {
       if (!this.form.ctName.trim()) {
@@ -504,11 +506,25 @@ export default {
         if (res.code === 200) {
           this.picName = ''
           this.avatarPreview = ''
+          this.avatarFile = null
+          // 清空 file input，允许再次选择同一文件
+          if (this.$refs.fileInput) {
+            this.$refs.fileInput.value = ''
+          }
           toast.success('头像已重置')
+          // 重新评估脏状态（头像已重置到服务器，若仅头像变更过则表单恢复干净）
+          this._recheckDirty()
         } else {
           toast.error(res.message || '重置失败')
         }
       } catch (e) { toast.error('重置失败') }
+    },
+    /** 重新检查表单脏状态（不含头像） */
+    _recheckDirty() {
+      if (!this._initialFormSnapshot || !this.contact) return
+      const formChanged = Object.keys(this.form).some(k => this.form[k] !== this._initialFormSnapshot[k])
+      const groupsChanged = this._checkGroupsChanged()
+      detailFormState.isDirty = formChanged || groupsChanged
     },
     goMatter() {
       this.$router.push({ path: '/Matter', query: { ctId: this.ctId } })

@@ -19,7 +19,8 @@
           </div>
           <div class="weather-days" :class="'weather-days-' + actualForecastDays">
             <div v-for="(day, idx) in weatherDays.slice(0, actualForecastDays)" :key="idx" class="weather-day">
-              <div style="font-size:13px;font-weight:500;">{{ day.label }}</div>
+              <div class="weather-day-name">{{ day.dayName }}</div>
+              <div class="weather-day-date">{{ day.dateText }}</div>
               <div class="weather-icon" v-html="day.icon"></div>
               <div class="weather-temp">{{ day.temp }}</div>
               <div style="font-size:10px;opacity:0.8;">{{ day.desc }}</div>
@@ -198,7 +199,8 @@ export default {
         if (d.date) { const p = d.date.split('-'); if (p.length === 3) dateStr = `${parseInt(p[1])}/${parseInt(p[2])}` }
         const desc = (d.nightDesc && d.nightDesc !== d.dayDesc) ? d.dayDesc + '转' + d.nightDesc : d.dayDesc
         return {
-          label: dateStr ? `${labels[i]} ${dateStr}` : labels[i],
+          dayName: labels[i],
+          dateText: dateStr,
           icon: getWeatherIcon(d.dayDesc, isMetro),
           temp: `${d.dayTemp ?? 0}°/${d.nightTemp ?? 0}°`,
           desc
@@ -260,12 +262,15 @@ export default {
   overflow: hidden;
   min-height: 100%;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
+  /* 独立 GPU 合成层，避免与父级 backdrop-filter 交互 */
+  transform: translateZ(0);
+  will-change: transform;
 }
 .weather-card.weather-lg-rounded {
   border-radius: 28px;
 }
 .weather-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-2px) translateZ(0);
   box-shadow: 0 4px 16px rgba(0,0,0,0.18);
 }
 .weather-body {
@@ -326,6 +331,17 @@ export default {
   text-align: center;
   padding: 4px 4px;
 }
+.weather-day-name {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.weather-day-date {
+  font-size: 11px;
+  opacity: 0.85;
+  line-height: 1.3;
+  min-height: 1.3em;
+}
 /* ── 中等宽度：加大字号和间距 ── */
 .weather-density-normal .weather-day {
   padding: 4px 8px;
@@ -363,8 +379,11 @@ export default {
 .weather-density-spacious .weather-days {
   gap: 6px;
 }
-.weather-density-spacious .weather-day > div:first-child {
+.weather-density-spacious .weather-day-name {
   font-size: 13px !important;
+}
+.weather-density-spacious .weather-day-date {
+  font-size: 11px !important;
 }
 .weather-density-spacious .weather-day > div:last-child {
   font-size: 11px !important;
@@ -448,8 +467,11 @@ export default {
   .weather-density-compact .weather-temp {
     font-size: 12px;
   }
-  .weather-density-compact .weather-day > div:first-child {
+  .weather-density-compact .weather-day-name {
     font-size: 11px !important;
+  }
+  .weather-density-compact .weather-day-date {
+    font-size: 9px !important;
   }
   .weather-density-compact .weather-day > div:last-child {
     font-size: 9px !important;
@@ -460,8 +482,11 @@ export default {
   .weather-card {
     padding: 10px 12px;
   }
-  .weather-day > div:first-child {
+  .weather-day-name {
     font-size: 11px !important;
+  }
+  .weather-day-date {
+    font-size: 10px !important;
   }
   .weather-icon {
     font-size: 22px !important;

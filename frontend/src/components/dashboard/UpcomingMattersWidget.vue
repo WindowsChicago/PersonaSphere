@@ -10,10 +10,10 @@
         v-for="m in visibleMatters"
         :key="m.matterId"
         class="upcoming-item"
-        :class="{ urgent: isUrgent(m.matterTime), tomorrow: m._days === 1, 'lg-rounded': themeStore.themeMode === 'liquidGlass' }"
+        :class="{ 'lg-rounded': themeStore.themeMode === 'liquidGlass', 'today-birthday': m._days === 0, 'tomorrow-birthday': m._days === 1 }"
         @click="goToContact(m.ctId)"
       >
-        <div class="upcoming-dot" :class="{ urgent: isUrgent(m.matterTime), tomorrow: m._days === 1 }"></div>
+        <div class="upcoming-dot"></div>
         <div class="upcoming-info">
           <div class="upcoming-text">{{ m.matter }}</div>
           <div class="upcoming-meta">
@@ -21,7 +21,7 @@
             <span v-if="m.ctName" class="upcoming-ct">· {{ m.ctName }}</span>
           </div>
         </div>
-        <span class="upcoming-days-badge" :class="{ urgent: m._days === 0, tomorrow: m._days === 1 }">{{ m._days === 0 ? '今天' : (m._days === 1 ? '明天' : m._days + '天后') }}</span>
+        <span class="upcoming-days-badge" :class="{ today: m._days === 0, tomorrow: m._days === 1 }">{{ m._days === 0 ? '今天' : (m._days === 1 ? '明天' : m._days + '天后') }}</span>
       </div>
     </div>
 
@@ -56,10 +56,10 @@
                 v-for="m in folderMatters"
                 :key="m.matterId"
                 class="folder-matter-item"
-                :class="{ urgent: isUrgent(m.matterTime), tomorrow: m._days === 1 }"
+                :class="{ 'today-birthday': m._days === 0, 'tomorrow-birthday': m._days === 1 }"
                 @click="goToDetail(m)"
               >
-                <div class="upcoming-dot" :class="{ urgent: isUrgent(m.matterTime), tomorrow: m._days === 1 }" style="margin-top:6px;"></div>
+                <div class="upcoming-dot" style="margin-top:6px;"></div>
                 <div class="upcoming-info">
                   <div class="upcoming-text">{{ m.matter }}</div>
                   <div class="upcoming-meta">
@@ -67,7 +67,7 @@
                     <span v-if="m.ctName" class="upcoming-ct">· {{ m.ctName }}</span>
                   </div>
                 </div>
-                <span class="upcoming-days-badge" :class="{ urgent: m._days === 0, tomorrow: m._days === 1 }">{{ m._days === 0 ? '今天' : (m._days === 1 ? '明天' : m._days + '天后') }}</span>
+                <span class="upcoming-days-badge" :class="{ today: m._days === 0, tomorrow: m._days === 1 }">{{ m._days === 0 ? '今天' : (m._days === 1 ? '明天' : m._days + '天后') }}</span>
               </div>
             </div>
             <div class="folder-footer">
@@ -178,8 +178,14 @@ export default {
     },
     calcDays(timeStr) {
       if (!timeStr) return 99
-      const diff = new Date(timeStr.replace(' ', 'T')) - new Date()
-      return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)))
+      // 提取事项日期（仅日期部分，忽略具体时间）
+      const matterDate = new Date(timeStr.replace(' ', 'T'))
+      const md = new Date(matterDate.getFullYear(), matterDate.getMonth(), matterDate.getDate())
+      // 今天日期（仅日期部分）
+      const today = new Date()
+      const td = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+      const diff = md - td
+      return Math.max(0, Math.round(diff / (1000 * 60 * 60 * 24)))
     },
     async loadMatters() {
       try {
@@ -322,20 +328,13 @@ export default {
   transition: background 0.15s ease;
 }
 .upcoming-item:hover { background: var(--bg-card-alt); }
-.upcoming-item.urgent { background: #fff8e1; }
-.upcoming-item.urgent:hover { background: #ffecb3; }
-.upcoming-item.tomorrow { background: #e3f2fd; }
-.upcoming-item.tomorrow:hover { background: #bbdefb; }
+.upcoming-item.today-birthday { background: #fff8e1; }
+.upcoming-item.today-birthday:hover { background: #ffecb3; }
+.upcoming-item.tomorrow-birthday { background: #e3f2fd; }
+.upcoming-item.tomorrow-birthday:hover { background: #bbdefb; }
 .upcoming-dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: #1a73e8; margin-top: 6px; flex-shrink: 0;
-}
-.upcoming-dot.urgent { background: #fbbc04; animation: pulse-dot 1.5s ease-in-out infinite; }
-.upcoming-dot.tomorrow { background: #4285f4; }
-.dark-mode .upcoming-dot.tomorrow { background: #669df6; }
-@keyframes pulse-dot {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
 }
 .upcoming-info { flex: 1; min-width: 0; }
 .upcoming-text {
@@ -349,9 +348,9 @@ export default {
   background: var(--bg-card); color: var(--text-secondary);
   flex-shrink: 0; align-self: center;
 }
-.upcoming-days-badge.urgent { background: #ff9800; color: #fff; }
+.upcoming-days-badge.today { background: #ff9800; color: #fff; }
 .upcoming-days-badge.tomorrow { background: #4285f4; color: #fff; }
-.dark-mode .upcoming-days-badge.urgent { background: #e68900; }
+.dark-mode .upcoming-days-badge.today { background: #e68900; }
 .dark-mode .upcoming-days-badge.tomorrow { background: #5b9cf5; }
 .lg-rounded.upcoming-item { border-radius: 28px; }
 
@@ -452,8 +451,9 @@ export default {
   cursor: pointer; border-radius: 12px; transition: background 0.15s;
 }
 .folder-matter-item:hover { background: var(--bg-card-alt); }
-.folder-matter-item.urgent { background: #fff8e1; border-radius: 12px; }
-.folder-matter-item.tomorrow { background: #e3f2fd; border-radius: 12px; }
+.folder-matter-item.today-birthday { background: #fff8e1; border-radius: 12px; }
+.folder-matter-item.tomorrow-birthday { background: #e3f2fd; border-radius: 12px; }
+
 .folder-footer {
   padding-top: 12px; margin-top: 8px;
   flex-shrink: 0;

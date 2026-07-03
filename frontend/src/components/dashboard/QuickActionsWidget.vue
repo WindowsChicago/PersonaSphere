@@ -428,13 +428,16 @@ export default {
   border-radius: 14px;
   min-height: 80px;
   transition: transform 0.15s, box-shadow 0.15s;
+  /* 独立 GPU 合成层，避免与父级 backdrop-filter 交互产生脏快照 */
+  transform: translateZ(0);
+  will-change: transform;
 }
 .folder-btn:hover {
-  transform: translateY(-2px);
+  transform: translateY(-2px) translateZ(0);
   box-shadow: 0 6px 20px rgba(0,0,0,0.12);
 }
 .folder-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.95) translateZ(0);
 }
 .folder-btn-icon {
   font-size: 26px;

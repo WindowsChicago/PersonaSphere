@@ -62,6 +62,10 @@ export default {
     return apiClient.get('/user/info', { params: { userId } })
   },
 
+  checkUserExists(userId) {
+    return apiClient.get('/user/check', { params: { userId } })
+  },
+
   changePassword(userId, oldPassword, newPassword) {
     return apiClient.put('/user/password', { userId, oldPassword, newPassword })
   },

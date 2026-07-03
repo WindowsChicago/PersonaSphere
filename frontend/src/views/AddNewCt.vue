@@ -207,11 +207,13 @@ export default {
         return
       }
       this.avatarFile = file
+      this.avatarPreview = ''
       const reader = new FileReader()
       reader.onload = (event) => {
         this.avatarPreview = event.target.result
       }
       reader.readAsDataURL(file)
+      detailFormState.isDirty = true
     },
     resetAvatar() {
       this.avatarFile = null
@@ -220,6 +222,15 @@ export default {
       if (this.$refs.fileInput) {
         this.$refs.fileInput.value = ''
       }
+      // 重新评估脏状态（头像已重置，若仅头像变更过则表单恢复干净）
+      this._recheckDirty()
+    },
+    /** 重新检查表单脏状态（不含头像） */
+    _recheckDirty() {
+      if (!this._initialFormSnapshot) return
+      const formChanged = Object.keys(this.form).some(k => this.form[k] !== this._initialFormSnapshot[k])
+      const groupsChanged = this._checkGroupsChanged()
+      detailFormState.isDirty = formChanged || groupsChanged
     },
     validate() {
       if (!this.form.ctName.trim()) {

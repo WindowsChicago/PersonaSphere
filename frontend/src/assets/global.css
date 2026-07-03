@@ -1140,14 +1140,13 @@ tr.clickable-row.touch-pressed {
 }
 
 /* ============================================
-   自定义配色模式 —— 所有按钮统一主题色
+   自定义配色模式 —— 彩色按钮统一主题色，灰色按钮保持原色
    （仅 Metro 主题生效，液态玻璃保留各自色彩特征）
    ============================================ */
 .theme-metro.color-mode-custom .btn-primary,
 .theme-metro.color-mode-custom .btn-danger,
 .theme-metro.color-mode-custom .btn-success,
 .theme-metro.color-mode-custom .btn-warning,
-.theme-metro.color-mode-custom .btn-secondary,
 .theme-metro.color-mode-custom .btn-accent,
 /* 手机端操作按钮与标准按钮统一 */
 .theme-metro.color-mode-custom .mc-btn.mc-btn-matter,
@@ -1173,7 +1172,6 @@ tr.clickable-row.touch-pressed {
 .theme-metro.color-mode-custom .btn-danger:hover,
 .theme-metro.color-mode-custom .btn-success:hover,
 .theme-metro.color-mode-custom .btn-warning:hover,
-.theme-metro.color-mode-custom .btn-secondary:hover,
 .theme-metro.color-mode-custom .btn-accent:hover,
 .theme-metro.color-mode-custom .mc-btn.mc-btn-matter:hover,
 .theme-metro.color-mode-custom .mc-btn.mc-btn-complete:hover,

@@ -69,6 +69,27 @@ public class UserController {
         return ApiResponse.success("登录成功", result);
     }
 
+    /**
+     * 检查用户是否存在（公开接口，无需认证）
+     * 用于登录页输入用户名后加载用户头像
+     */
+    @GetMapping("/check")
+    public ApiResponse checkUser(@RequestParam String userId) {
+        if (userId == null || userId.trim().isEmpty()) {
+            return ApiResponse.error("用户ID不能为空");
+        }
+        boolean exists = dbUtil.userExists(userId.trim());
+        if (!exists) {
+            return ApiResponse.error("用户不存在");
+        }
+        String pic = dbUtil.getUserPic(userId.trim());
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("userId", userId.trim());
+        result.put("userPic", pic != null ? pic : "");
+        result.put("exists", true);
+        return ApiResponse.success(result);
+    }
+
     /** 获取用户信息 */
     @GetMapping("/info")
     public ApiResponse getInfo(@RequestParam String userId) {

@@ -179,14 +179,17 @@ export default {
   justify-content: center;
   gap: 8px;
   padding: 12px;
+  /* 独立 GPU 合成层，防止自身 backdrop-filter 缓存脏快照 */
+  transform: translateZ(0);
+  will-change: transform;
 }
 .tile-liquid-glass:hover {
-  transform: translateY(-2px);
+  transform: translateY(-2px) translateZ(0);
   background: rgba(255, 255, 255, 0.7);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.85), 0 8px 28px rgba(0,0,0,0.1);
 }
 .tile-liquid-glass:active {
-  transform: scale(0.94);
+  transform: scale(0.94) translateZ(0);
   background: rgba(255, 255, 255, 0.45);
 }
 

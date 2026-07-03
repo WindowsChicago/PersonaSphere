@@ -18,17 +18,27 @@
     <!-- 左侧品牌面板 -->
     <div class="metro-left">
       <div class="metro-left-content">
-        <div class="metro-icon">
-          <svg viewBox="0 0 96 96" fill="none">
+        <!-- Metro 风格用户头像 — 取代软件 Logo -->
+        <div class="metro-icon" :class="{ 'metro-avatar-loaded': avatarLoaded, 'metro-avatar-checking': checkingAvatar }">
+          <!-- 加载中 -->
+          <svg v-if="checkingAvatar" class="metro-avatar-spinner" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.5" opacity="0.2"/>
+            <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+          <!-- 用户头像 -->
+          <img v-else-if="avatarLoaded && avatarUrl" :src="avatarUrl" class="metro-avatar-img" alt="用户头像" @error="onAvatarError" />
+          <!-- 默认 Logo（未检测到用户时显示） -->
+          <svg v-else class="metro-default-logo" viewBox="0 0 96 96" fill="none">
             <circle cx="48" cy="30" r="16" stroke="currentColor" stroke-width="2.5"/>
             <path d="M20 80c0-16 12.5-28 28-28s28 12 28 28" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-            <circle cx="38" cy="26" r="3" fill="currentColor" opacity="0.6"/>
-            <circle cx="58" cy="26" r="3" fill="currentColor" opacity="0.6"/>
-            <circle cx="72" cy="22" r="6" stroke="currentColor" stroke-width="1.5" opacity="0.5"/>
           </svg>
         </div>
-        <h1 class="metro-title">联系人<br/>管理系统</h1>
-        <p class="metro-subtitle">Contact Management System</p>
+        <h1 class="metro-title">
+          <template v-if="avatarLoaded">{{ avatarUser }}</template>
+          <template v-else>联系人<br/>管理系统</template>
+        </h1>
+        <p class="metro-subtitle" v-if="avatarLoaded">欢迎回来</p>
+        <p class="metro-subtitle" v-else>Contact Management System</p>
       </div>
       <!-- 装饰动画圆点 -->
       <div class="metro-float-dots">
@@ -54,6 +64,7 @@
               type="text"
               placeholder="请输入用户ID"
               maxlength="10"
+              @input="onUserIdInput"
               @keyup.enter="handleLogin"
             />
           </div>
@@ -101,7 +112,7 @@
     </div>
   </div>
 
-  <!-- 液态玻璃主题登录页 -->
+  <!-- 液态玻璃主题登录页 - macOS 风格 -->
   <div v-else class="lg-login" :class="{ 'login-success': loginSuccess, 'nav-out': navigatingOut }">
     <!-- 登录成功全屏遮罩 -->
     <transition name="lg-success-overlay">
@@ -127,22 +138,34 @@
 
     <div class="lg-login-bg">
       <div class="lg-login-card">
-        <!-- 品牌标识区域 -->
-        <div class="lg-brand">
-          <div class="lg-brand-icon">
-            <svg viewBox="0 0 48 48" fill="none">
-              <circle cx="24" cy="15" r="9" stroke="currentColor" stroke-width="1.8"/>
-              <path d="M9 40c0-9 6.7-15 15-15s15 6 15 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <h1 class="lg-brand-title">联系人管理系统</h1>
-          <p class="lg-brand-subtitle">Contact Management System</p>
-
+        <!-- 软件名称标题 -->
+        <div class="lg-app-title">
+          <h1 class="lg-app-name">联系人管理系统</h1>
+          <p class="lg-app-sub">Contact Management System</p>
         </div>
 
-        <!-- 登录表单头部 -->
-        <h2 class="lg-card-title">登 录</h2>
+        <!-- macOS 风格用户头像区域 -->
+        <div class="lg-avatar-section">
+          <div class="lg-avatar-ring" :class="{ 'lg-avatar-active': avatarLoaded, 'lg-avatar-checking': checkingAvatar }">
+            <!-- 加载中动画 -->
+            <svg v-if="checkingAvatar" class="lg-avatar-spinner-svg" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2.5" opacity="0.2"/>
+              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            </svg>
+            <!-- 用户头像 -->
+            <img v-else-if="avatarLoaded && avatarUrl" :src="avatarUrl" class="lg-avatar-img" alt="用户头像" @error="onAvatarError" />
+            <!-- 默认占位图标 -->
+            <svg v-else class="lg-avatar-placeholder" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <circle cx="14" cy="9" r="5"/>
+              <path d="M4 24c0-6.5 4.5-10 10-10s10 3.5 10 10"/>
+            </svg>
+          </div>
+          <!-- 用户名 / 提示文字 -->
+          <p v-if="avatarLoaded" class="lg-avatar-name">{{ avatarUser }}</p>
+          <p v-else class="lg-avatar-hint">输入用户名以登录</p>
+        </div>
 
+        <!-- 错误提示 -->
         <div v-if="errorMsg" class="lg-error">{{ errorMsg }}</div>
 
         <!-- 用户ID -->
@@ -150,7 +173,7 @@
           <label class="lg-label">用户ID</label>
           <div class="lg-input-wrap">
             <svg class="lg-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            <input v-model="userId" class="lg-input" type="text" placeholder="请输入用户ID" maxlength="10" @keyup.enter="handleLogin" />
+            <input v-model="userId" class="lg-input" type="text" placeholder="请输入用户ID" maxlength="10" @input="onUserIdInput" @keyup.enter="handleLogin" />
           </div>
         </div>
 
@@ -199,6 +222,9 @@
 import api from '../api'
 import { theme, loadUserSettings } from '../store/theme'
 
+let avatarCheckTimer = null
+const AVATAR_CHECK_DELAY = 500 // 输入停止 500ms 后检测用户头像
+
 export default {
   name: 'Login',
   data() {
@@ -210,7 +236,13 @@ export default {
       errorMsg: '',
       loading: false,
       loginSuccess: false,
-      navigatingOut: false
+      navigatingOut: false,
+      // 液态玻璃 macOS 风格：用户头像相关
+      avatarLoaded: false,
+      avatarUrl: '',
+      avatarUser: '',
+      checkingAvatar: false,
+      lastCheckedUserId: ''
     }
   },
   computed: {
@@ -226,9 +258,88 @@ export default {
       this.userId = savedId
       this.password = savedPwd || ''
       this.rememberMe = true
+      // 延迟检测已记住用户的头像
+      this.$nextTick(() => {
+        this.checkAvatar()
+      })
     }
   },
   methods: {
+    /** 用户ID输入事件 — 防抖检测头像 */
+    onUserIdInput() {
+      // 清除之前的错误提示（因为用户名变了）
+      if (this.errorMsg) {
+        this.errorMsg = ''
+      }
+      // 如果输入被清空，重置头像状态
+      if (!this.userId.trim()) {
+        this.resetAvatar()
+        return
+      }
+      // 如果和上次检测的用户ID相同，跳过
+      if (this.userId.trim() === this.lastCheckedUserId) {
+        return
+      }
+      // 防抖检测
+      clearTimeout(avatarCheckTimer)
+      avatarCheckTimer = setTimeout(() => {
+        this.checkAvatar()
+      }, AVATAR_CHECK_DELAY)
+    },
+
+    /** 调用后端检查用户是否存在并加载头像 */
+    async checkAvatar() {
+      const uid = this.userId.trim()
+      if (!uid || uid.length > 10) {
+        this.resetAvatar()
+        return
+      }
+      // 避免重复请求同一个 userId
+      if (uid === this.lastCheckedUserId && this.avatarLoaded) {
+        return
+      }
+
+      this.checkingAvatar = true
+      try {
+        const res = await api.checkUserExists(uid)
+        if (res.code === 200 && res.data) {
+          this.avatarLoaded = true
+          this.avatarUser = res.data.userId || uid
+          const pic = res.data.userPic
+          if (pic) {
+            this.avatarUrl = `/uploads/${pic}`
+          } else {
+            // 无自定义头像则使用默认占位图标
+            this.avatarUrl = ''
+          }
+          this.lastCheckedUserId = uid
+        } else {
+          // 用户不存在
+          this.resetAvatar()
+          this.lastCheckedUserId = uid
+        }
+      } catch (e) {
+        // 网络错误等，静默处理
+        this.resetAvatar()
+        this.lastCheckedUserId = uid
+      } finally {
+        this.checkingAvatar = false
+      }
+    },
+
+    /** 头像加载失败 — 回退到占位图标 */
+    onAvatarError() {
+      this.avatarUrl = ''
+    },
+
+    /** 重置头像为默认状态 */
+    resetAvatar() {
+      this.avatarLoaded = false
+      this.avatarUrl = ''
+      this.avatarUser = ''
+      this.checkingAvatar = false
+      this.lastCheckedUserId = ''
+    },
     async handleLogin() {
       this.errorMsg = ''
 
@@ -340,17 +451,56 @@ export default {
   animation: fadeInUp 1s 0.2s both;
 }
 
+/* 头像 / Logo 容器 — 方形瓷砖，白色边框 */
 .metro-icon {
-  width: 110px;
-  height: 110px;
+  width: 96px;
+  height: 96px;
   margin: 0 auto 24px;
   color: rgba(255, 255, 255, 0.9);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: all 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+}
+
+/* 默认 Logo SVG */
+.metro-icon .metro-default-logo {
+  width: 100%;
+  height: 100%;
   animation: iconPulse 3s ease-in-out infinite;
 }
 
-.metro-icon svg {
+/* 头像已加载 — 放大瓷砖 + 实心白边框 */
+.metro-icon.metro-avatar-loaded {
+  width: 104px;
+  height: 104px;
+  border-color: rgba(255, 255, 255, 0.85);
+  border-width: 3px;
+  box-shadow: 6px 6px 0 0 rgba(0, 0, 0, 0.2);
+  animation: metroTileReveal 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* 检测中 — 白色边框闪烁 */
+.metro-icon.metro-avatar-checking {
+  animation: metroTilePulseLight 1s ease-in-out infinite;
+}
+
+/* 头像图片 — 填满 */
+.metro-icon .metro-avatar-img {
   width: 100%;
   height: 100%;
+  object-fit: cover;
+}
+
+/* 加载旋转器 */
+.metro-icon .metro-avatar-spinner {
+  width: 32px;
+  height: 32px;
+  color: rgba(255, 255, 255, 0.8);
+  animation: spin 0.8s linear infinite;
 }
 
 .metro-title {
@@ -416,6 +566,23 @@ export default {
   font-size: 14px;
   color: var(--text-muted);
   margin: 0 0 28px;
+}
+
+/* ============================================
+   Metro 头像动画关键帧
+   ============================================ */
+
+/* 头像瓷砖出现 */
+@keyframes metroTileReveal {
+  0% { transform: scale(0.7); opacity: 0; }
+  55% { transform: scale(1.06); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* 检测中白色边框闪烁 */
+@keyframes metroTilePulseLight {
+  0%, 100% { border-color: rgba(255, 255, 255, 0.35); box-shadow: none; }
+  50% { border-color: rgba(255, 255, 255, 0.9); box-shadow: 6px 6px 0 0 rgba(255, 255, 255, 0.15); }
 }
 
 /* --- 错误提示 --- */
@@ -888,11 +1055,27 @@ export default {
   }
 
   .metro-icon {
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
     margin: 0;
     flex-shrink: 0;
+    border: 1.5px solid rgba(255, 255, 255, 0.3);
+  }
+
+  .metro-icon.metro-avatar-loaded {
+    width: 56px;
+    height: 56px;
+    border-width: 2px;
+    box-shadow: 4px 4px 0 0 rgba(0, 0, 0, 0.2);
+  }
+
+  .metro-icon .metro-default-logo {
     animation: iconPulse 3s ease-in-out infinite;
+  }
+
+  .metro-icon .metro-avatar-spinner {
+    width: 24px;
+    height: 24px;
   }
 
   .metro-title {
@@ -998,8 +1181,21 @@ export default {
   }
 
   .metro-icon {
+    width: 40px;
+    height: 40px;
+    border-width: 1.5px;
+  }
+
+  .metro-icon.metro-avatar-loaded {
     width: 44px;
     height: 44px;
+    border-width: 2px;
+    box-shadow: 3px 3px 0 0 rgba(0, 0, 0, 0.2);
+  }
+
+  .metro-icon .metro-avatar-spinner {
+    width: 20px;
+    height: 20px;
   }
 
   .metro-title {
@@ -1102,12 +1298,12 @@ export default {
 /* --- 玻璃卡片 --- */
 .lg-login-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 360px;
   background: rgba(255,255,255,0.48);
   backdrop-filter: blur(calc(54px * var(--glass-blur-scale))) saturate(200%);
   -webkit-backdrop-filter: blur(calc(54px * var(--glass-blur-scale))) saturate(200%);
-  border-radius: 32px;
-  padding: 40px 32px 36px;
+  border-radius: 28px;
+  padding: 28px 28px 24px;
   border: 1px solid transparent;
   background-clip: padding-box;
   box-shadow:
@@ -1125,7 +1321,7 @@ export default {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 32px;
+  border-radius: 28px;
   padding: 1px;
   background: linear-gradient(
     145deg,
@@ -1143,78 +1339,125 @@ export default {
 }
 
 /* ============================================
-   品牌区域
+   软件名称标题 — 轻盈玻璃风格
    ============================================ */
-.lg-brand {
+.lg-app-title {
   text-align: center;
-  margin-bottom: 8px;
+  margin-bottom: 14px;
 }
 
-.lg-brand-icon {
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 12px;
-  color: var(--theme-primary);
-  animation: lgIconFloat 5s ease-in-out infinite;
-  position: relative;
-}
-
-.lg-brand-icon::after {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--theme-primary-glass) 0%, transparent 70%);
-  animation: lgIconGlow 3s ease-in-out infinite alternate;
-}
-
-.lg-brand-icon svg {
-  width: 100%;
-  height: 100%;
-  position: relative;
-  z-index: 1;
-  filter: drop-shadow(0 2px 8px var(--theme-primary-glow));
-}
-
-.lg-brand-title {
+.lg-app-name {
   font-size: 22px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin: 0 0 4px;
-  letter-spacing: 3px;
-}
-
-.lg-brand-subtitle {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin: 0 0 16px;
-  letter-spacing: 1.5px;
   font-weight: 300;
+  color: var(--text-primary);
+  margin: 0 0 3px;
+  letter-spacing: 2.5px;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
 }
 
-.lg-brand-divider {
+.lg-app-sub {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-muted);
+  margin: 0;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+/* ============================================
+   用户头像区域 — macOS 风格
+   ============================================ */
+.lg-avatar-section {
+  text-align: center;
+  margin-bottom: 6px;
+}
+
+/* 头像圆环容器 */
+.lg-avatar-ring {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 8px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.55);
+  backdrop-filter: blur(calc(16px * var(--glass-blur-scale)));
+  -webkit-backdrop-filter: blur(calc(16px * var(--glass-blur-scale)));
+  border: 2px solid rgba(0,0,0,0.06);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-bottom: 20px;
+  overflow: hidden;
+  transition: all 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  position: relative;
+  box-shadow:
+    0 4px 24px rgba(0,0,0,0.06),
+    inset 0 1px 0 rgba(255,255,255,0.8);
 }
 
-/* --- 标题 --- */
-.lg-card-title {
-  text-align: center;
-  font-size: 22px;
-  font-weight: 500;
+/* 头像已加载状态 */
+.lg-avatar-ring.lg-avatar-active {
+  width: 72px;
+  height: 72px;
+  border-color: rgba(0,0,0,0.1);
+  box-shadow:
+    0 6px 24px rgba(0,0,0,0.1),
+    0 0 0 3px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.9);
+  animation: lgAvatarReveal 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* 检测中状态：呼吸光晕 */
+.lg-avatar-ring.lg-avatar-checking {
+  animation: lgAvatarPulse 1.2s ease-in-out infinite;
+}
+
+/* 头像图片 */
+.lg-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+/* 默认占位图标 */
+.lg-avatar-placeholder {
+  width: 32px;
+  height: 32px;
+  color: var(--text-muted);
+  opacity: 0.5;
+  transition: all 0.3s ease;
+}
+
+.lg-avatar-ring.lg-avatar-active .lg-avatar-placeholder {
+  opacity: 0.7;
+  color: var(--theme-primary);
+}
+
+/* 加载旋转动画 */
+.lg-avatar-spinner-svg {
+  width: 26px;
+  height: 26px;
+  color: var(--theme-primary);
+  animation: spin 0.8s linear infinite;
+}
+
+/* 用户名文字 */
+.lg-avatar-name {
+  font-size: 15px;
+  font-weight: 600;
   color: var(--text-primary);
-  margin: 0 0 4px;
-  letter-spacing: 4px;
+  margin: 0;
+  letter-spacing: 0.3px;
+  animation: lgFadeIn 0.3s ease;
 }
 
-.lg-card-desc {
-  text-align: center;
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin: 0 0 24px;
+/* 提示文字 */
+.lg-avatar-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0;
+  font-weight: 400;
+  letter-spacing: 0.2px;
 }
 
 /* --- 错误提示（玻璃风格） --- */
@@ -1223,28 +1466,28 @@ export default {
   border: 1px solid rgba(234,67,53,0.2);
   backdrop-filter: blur(calc(12px * var(--glass-blur-scale)));
   -webkit-backdrop-filter: blur(calc(12px * var(--glass-blur-scale)));
-  border-radius: 16px;
+  border-radius: 14px;
   color: #cf1322;
-  padding: 10px 16px;
-  margin-bottom: 18px;
-  font-size: 13px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  font-size: 12px;
   text-align: center;
   animation: shake 0.5s ease;
 }
 
 /* --- 输入字段 --- */
 .lg-field {
-  margin-bottom: 18px;
+  margin-bottom: 12px;
 }
 
 .lg-label {
   display: block;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--text-secondary);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   margin-left: 4px;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
 }
 
 .lg-input-wrap {
@@ -1255,7 +1498,7 @@ export default {
   backdrop-filter: blur(calc(10px * var(--glass-blur-scale)));
   -webkit-backdrop-filter: blur(calc(10px * var(--glass-blur-scale)));
   border: 1px solid rgba(0,0,0,0.08);
-  border-radius: 18px;
+  border-radius: 14px;
   transition: all 0.25s ease;
   overflow: hidden;
 }
@@ -1269,9 +1512,9 @@ export default {
 }
 
 .lg-input-icon {
-  width: 18px;
-  height: 18px;
-  margin-left: 14px;
+  width: 16px;
+  height: 16px;
+  margin-left: 12px;
   color: var(--text-muted);
   flex-shrink: 0;
   transition: color 0.25s;
@@ -1286,8 +1529,8 @@ export default {
   border: none;
   outline: none;
   background: transparent;
-  padding: 13px 14px 13px 10px;
-  font-size: 15px;
+  padding: 10px 12px 10px 8px;
+  font-size: 14px;
   color: var(--text-primary);
   font-family: inherit;
   min-width: 0;
@@ -1319,7 +1562,7 @@ export default {
 
 /* --- 记住登录 --- */
 .lg-remember {
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .lg-checkbox {
@@ -1367,12 +1610,12 @@ export default {
 /* --- 登录按钮（玻璃胶囊） --- */
 .lg-btn {
   width: 100%;
-  height: 48px;
-  font-size: 16px;
+  height: 42px;
+  font-size: 15px;
   font-weight: 500;
-  letter-spacing: 4px;
+  letter-spacing: 3px;
   border: none;
-  border-radius: 24px;
+  border-radius: 21px;
   background: var(--theme-primary);
   color: #fff;
   cursor: pointer;
@@ -1404,7 +1647,7 @@ export default {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: 24px;
+  border-radius: 21px;
   background: linear-gradient(
     180deg,
     rgba(255,255,255,0.2) 0%,
@@ -1430,12 +1673,12 @@ export default {
 /* --- 注册链接 --- */
 .lg-register {
   text-align: center;
-  margin-top: 22px;
+  margin-top: 14px;
 }
 
 .lg-register a {
   color: var(--theme-primary);
-  font-size: 13px;
+  font-size: 12px;
   text-decoration: none;
   transition: opacity 0.2s;
   font-weight: 500;
@@ -1521,16 +1764,23 @@ export default {
   }
 }
 
-/* --- 图标悬浮动画 --- */
-@keyframes lgIconFloat {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-4px); }
+/* --- 头像出现动画 --- */
+@keyframes lgAvatarReveal {
+  0% { transform: scale(0.8); opacity: 0; }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); opacity: 1; }
 }
 
-/* --- 图标光晕动画 --- */
-@keyframes lgIconGlow {
-  0% { transform: scale(1); opacity: 0.5; }
-  100% { transform: scale(1.2); opacity: 0.8; }
+/* --- 头像检测中呼吸动画 --- */
+@keyframes lgAvatarPulse {
+  0%, 100% { box-shadow: 0 4px 24px rgba(0,0,0,0.06), 0 0 0 0 var(--theme-primary-glow), inset 0 1px 0 rgba(255,255,255,0.8); }
+  50% { box-shadow: 0 4px 24px rgba(0,0,0,0.06), 0 0 0 6px transparent, inset 0 1px 0 rgba(255,255,255,0.8); }
+}
+
+/* --- 文字淡入 --- */
+@keyframes lgFadeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* --- 玻璃浮动元素动画 --- */
@@ -1623,47 +1873,38 @@ export default {
     display: none;
   }
 
-  /* 品牌区域微调 */
-  .lg-brand-icon {
-    width: 48px;
-    height: 48px;
+  /* 头像区域微调 */
+  .lg-avatar-ring {
+    width: 64px;
+    height: 64px;
   }
 
-  .lg-brand-title {
-    font-size: 18px;
-    letter-spacing: 2px;
+  .lg-avatar-ring.lg-avatar-active {
+    width: 68px;
+    height: 68px;
   }
 
-  .lg-brand-subtitle {
+  .lg-avatar-name {
+    font-size: 14px;
+  }
+
+  .lg-avatar-hint {
     font-size: 11px;
-    margin-bottom: 12px;
-  }
-
-  .lg-brand-divider {
-    margin-bottom: 16px;
-  }
-
-  .lg-card-title {
-    font-size: 20px;
-  }
-
-  .lg-card-desc {
-    margin-bottom: 20px;
   }
 
   .lg-input {
     font-size: 16px;
-    padding: 12px 12px 12px 8px;
+    padding: 10px 12px 10px 8px;
   }
 
   .lg-btn {
-    height: 46px;
+    height: 44px;
     font-size: 16px;
-    border-radius: 23px;
+    border-radius: 22px;
   }
 
   .lg-input-wrap {
-    border-radius: 16px;
+    border-radius: 14px;
   }
 }
 </style>
@@ -1681,6 +1922,10 @@ export default {
     inset 0 -1px 0 rgba(0,0,0,0.2);
 }
 
+.dark-mode .lg-app-name {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
 .dark-mode .lg-login-card::before {
   background: linear-gradient(
     145deg,
@@ -1695,6 +1940,22 @@ export default {
 .dark-mode .lg-input-wrap {
   background: rgba(255,255,255,0.06);
   border-color: rgba(255,255,255,0.08);
+}
+
+.dark-mode .lg-avatar-ring {
+  background: rgba(255,255,255,0.08);
+  border-color: rgba(255,255,255,0.1);
+  box-shadow:
+    0 4px 24px rgba(0,0,0,0.3),
+    inset 0 1px 0 rgba(255,255,255,0.06);
+}
+
+.dark-mode .lg-avatar-ring.lg-avatar-active {
+  border-color: rgba(255,255,255,0.15);
+  box-shadow:
+    0 8px 32px rgba(0,0,0,0.35),
+    0 0 0 4px var(--theme-primary-glow),
+    inset 0 1px 0 rgba(255,255,255,0.08);
 }
 
 /* 深色模式下的玻璃装饰 blob */

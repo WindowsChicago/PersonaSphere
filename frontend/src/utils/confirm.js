@@ -30,6 +30,11 @@ const dialogState = reactive({
   cancelText: '取消'
 })
 
+/**
+ * 当前对话框响应式状态（直接导出，供组件绑定以建立正确的响应式依赖链）
+ */
+export const dialogStateRef = dialogState
+
 export const confirm = {
   get current() {
     return dialogState
@@ -55,10 +60,13 @@ export const confirm = {
    * })
    */
   show(options) {
-    // 如果已有对话框在显示，先关闭旧的
-    if (dialogState.show && _resolve) {
-      _resolve(false)
+    // 清理任何残留状态（无论 _resolve 是否存在，确保状态干净）
+    if (dialogState.show) {
+      const cb = _resolve
       _resolve = null
+      // 先关再开，确保 Vue 响应式能检测到 show 的变化
+      dialogState.show = false
+      if (cb) cb(false)
     }
 
     // 归一化参数
@@ -66,12 +74,16 @@ export const confirm = {
       ? { message: options }
       : options
 
+    // 使用 $nextTick 等价方式：先设置数据，再设置 show=true
+    // 分两步确保 Vue 能检测到所有属性的变化
     dialogState.id = ++_id
     dialogState.message = opts.message || ''
     dialogState.title = opts.title || ''
     dialogState.type = opts.type || 'info'
     dialogState.confirmText = opts.confirmText || '确定'
     dialogState.cancelText = opts.cancelText || '取消'
+
+    // 确保 show 从 false 变为 true，触发 Vue 的响应式更新
     dialogState.show = true
 
     return new Promise((resolve) => {

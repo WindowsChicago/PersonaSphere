@@ -75,21 +75,21 @@
 </template>
 
 <script>
-import { confirm } from '../utils/confirm'
+import { confirm, dialogStateRef } from '../utils/confirm'
 import { theme } from '../store/theme'
 
 export default {
   name: 'ConfirmDialog',
   data() {
     return {
-      confirm,
+      dialogState: dialogStateRef,
       theme,
       focusBtn: 'ok'
     }
   },
   computed: {
     dialog() {
-      return confirm.current || { show: false }
+      return this.dialogState
     },
     themeMode() {
       return this.theme.themeMode === 'liquidGlass' ? 'liquidGlass' : 'metro'

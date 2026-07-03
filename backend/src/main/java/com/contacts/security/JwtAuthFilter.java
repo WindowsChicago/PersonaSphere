@@ -46,7 +46,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     /** 白名单路径 — 不需 Token 认证 */
     private static final String[] WHITE_LIST = {
         "/api/user/login",
-        "/api/user/register"
+        "/api/user/register",
+        "/api/user/check"
     };
 
     @Override
@@ -107,26 +108,32 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String paramUserId = null;
 
         if ("POST".equalsIgnoreCase(method) || "PUT".equalsIgnoreCase(method)) {
-            // 包装请求以缓存请求体，然后解析 JSON 中的 userId
-            CachedBodyRequestWrapper cachedRequest = new CachedBodyRequestWrapper(request);
-            request = cachedRequest;
-            try {
-                String body = cachedRequest.getBodyAsString();
-                if (StringUtils.hasText(body)) {
-                    JsonNode jsonNode = OBJECT_MAPPER.readTree(body);
-                    if (jsonNode.has("userId")) {
-                        paramUserId = jsonNode.get("userId").asText();
+            // 检查是否为 multipart 文件上传请求
+            // 若是则不能包装请求体（CachedBodyRequestWrapper 会消耗 InputStream），
+            // 否则 Spring MultipartResolver 无法解析文件部分
+            String contentType = request.getContentType();
+            boolean isMultipart = contentType != null && contentType.toLowerCase().startsWith("multipart/");
+
+            if (isMultipart) {
+                // multipart 请求：userId 作为 form 参数传递，通过 getParameter 读取
+                paramUserId = request.getParameter("userId");
+            } else {
+                // 非 multipart 请求：包装请求以缓存请求体，然后解析 JSON 中的 userId
+                CachedBodyRequestWrapper cachedRequest = new CachedBodyRequestWrapper(request);
+                request = cachedRequest;
+                try {
+                    String body = cachedRequest.getBodyAsString();
+                    if (StringUtils.hasText(body)) {
+                        JsonNode jsonNode = OBJECT_MAPPER.readTree(body);
+                        if (jsonNode.has("userId")) {
+                            paramUserId = jsonNode.get("userId").asText();
+                        }
+                        // 也检查 data 嵌套对象中的 userId（部分 API 使用此结构）
+                        if (paramUserId == null && jsonNode.has("data") && jsonNode.get("data").has("userId")) {
+                            paramUserId = jsonNode.get("data").get("userId").asText();
+                        }
                     }
-                    // 也检查 data 嵌套对象中的 userId（部分 API 使用此结构）
-                    if (paramUserId == null && jsonNode.has("data") && jsonNode.get("data").has("userId")) {
-                        paramUserId = jsonNode.get("data").get("userId").asText();
-                    }
-                }
-            } catch (Exception e) {
-                // JSON 解析失败：可能是 multipart/form-data 上传（文件上传 API），
-                // 这类请求的 userId 作为 form 参数传递，在 Filter 层级无法读取，
-                // 但文件上传 API 有 controller 层级的 userId 校验
-                if (!path.contains("upload") && !path.contains("import")) {
+                } catch (Exception e) {
                     LOGGER.warn("无法解析 POST/PUT 请求体中的 userId, path: {}", path);
                 }
             }

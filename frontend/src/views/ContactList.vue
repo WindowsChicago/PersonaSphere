@@ -1319,7 +1319,7 @@ th.col-checkbox input[type="checkbox"] {
 }
 .theme-metro .group-tag-more {
   background: transparent;
-  border: 1px dashed var(--theme-primary, #1a73e8);
+  border: 1px solid var(--theme-primary, #1a73e8);
   color: var(--theme-primary, #1a73e8);
 }
 .theme-metro.dark-mode .group-tag-more {
