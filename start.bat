@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
-title Contacts 一键启动
+title PersonaSphere 一键启动
 
 echo ============================================
-echo    Contacts Application - 一键启动中...
+echo    PersonaSphere - 一键启动中...
 echo ============================================
 echo.
 
